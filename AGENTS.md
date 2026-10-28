@@ -89,6 +89,10 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 
 ## 7. Universal UI/UX Invariants
 
+- **Right-Side Inspector Drawer (`PersonInspectorDrawer.tsx`)**:
+  - Clicking any person avatar or card never opens a centered popup modal. Instead, it opens a right-side docked inspector tab (`w-[420px]`) displaying their photo, vital dates, and bio.
+  - Adding a relative via `+` handles instantly generates a temporary **empty placeholder box** on the canvas connected to the anchor person. Clicking that placeholder box focuses the right-side inspector.
+  - For non-admins/proposers, the relative is only permanently saved and propagated to the shared lineage tree once approved by an admin.
 - **Dark & Light Mode Parity**: Semantic CSS variables and Tailwind classes (`dark:bg-zinc-950`, `dark:text-zinc-100`, `dark:border-zinc-800`). Never hardcode arbitrary grays that break theme parity.
 - **Production Cleanliness (Zero Demo Clutter)**: Production user interfaces must not display intrusive "Load demo" badges, pills, or duplicate buttons.
 - **Single-Action Rule**: Every user intent on any screen must have exactly one canonical trigger. No duplicate CTAs in the same viewport.
