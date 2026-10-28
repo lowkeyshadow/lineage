@@ -148,10 +148,19 @@ export function App() {
   const [proposalsOpen, setProposalsOpen] = useState(false);
   const [adminsOpen, setAdminsOpen] = useState(false);
   const [lineageModalOpen, setLineageModalOpen] = useState(false);
+  const [lineageToEdit, setLineageToEdit] = useState<Lineage | null>(null);
 
   const notify = useCallback((text: string, kind: 'error' | 'success' = 'success') => {
     setNotice({ kind, text });
   }, []);
+
+  const setBrowserUrl = (lineageId: string | null) => {
+    if (typeof window === 'undefined') return;
+    const target = lineageId ? `/p/${lineageId}` : '/';
+    if (window.location.pathname !== target || window.location.search) {
+      window.history.replaceState({}, '', target);
+    }
+  };
 
   useEffect(() => {
     if (!notice) return;
@@ -194,7 +203,13 @@ export function App() {
         if (cancelled) return;
         setLineages(list.lineages);
 
-        const param = new URLSearchParams(window.location.search).get('lineage');
+        const pathname = window.location.pathname;
+        const pathMatch = pathname.match(/^\/(?:p|tree|t)\/([^/]+)/);
+        const searchParam =
+          new URLSearchParams(window.location.search).get('lineage') ||
+          new URLSearchParams(window.location.search).get('id');
+        const param = pathMatch ? decodeURIComponent(pathMatch[1]) : searchParam;
+
         const initial = param
           ? list.lineages.find(
               (lineage) => lineage.id === param || lineage.slug === param,
@@ -202,11 +217,13 @@ export function App() {
           : list.lineages[0];
         if (initial) {
           setCurrent(initial);
+          setBrowserUrl(initial.id);
         } else if (param) {
           try {
             const data = await api.getTree(param);
             if (!cancelled) {
               setCurrent(data.lineage);
+              setBrowserUrl(data.lineage.id);
               setLineages((existing) =>
                 existing.some((lineage) => lineage.id === data.lineage.id)
                   ? existing
@@ -270,10 +287,8 @@ export function App() {
     setEditTarget(null);
     setProposalsOpen(false);
     setAdminsOpen(false);
-    const url = new URL(window.location.href);
-    url.searchParams.delete('lineage');
-    window.history.replaceState({}, '', url);
-    notify('Demo family tree loaded. Try the + handles and pending proposals.', 'success');
+    setBrowserUrl(null);
+    notify('Sample family tree loaded.', 'success');
   }, [notify]);
 
   const exitDemo = useCallback(() => {
@@ -286,14 +301,10 @@ export function App() {
     const first = lineages[0];
     if (first) {
       setCurrent(first);
-      const url = new URL(window.location.href);
-      url.searchParams.set('lineage', first.slug || first.id);
-      window.history.replaceState({}, '', url);
+      setBrowserUrl(first.id);
     } else {
       setCurrent(null);
-      const url = new URL(window.location.href);
-      url.searchParams.delete('lineage');
-      window.history.replaceState({}, '', url);
+      setBrowserUrl(null);
     }
   }, [lineages]);
 
@@ -315,9 +326,7 @@ export function App() {
       setShareOpen(false);
       setProposalsOpen(false);
       setAdminsOpen(false);
-      const url = new URL(window.location.href);
-      url.searchParams.set('lineage', found.slug || found.id);
-      window.history.replaceState({}, '', url);
+      setBrowserUrl(found.id);
     },
     [lineages, loadDemo],
   );
@@ -355,6 +364,7 @@ export function App() {
           setRole(null);
           setPermissions(NO_PERMISSIONS);
           setProposals([]);
+          setBrowserUrl(null);
         }
       }
       notify('Signed out.', 'success');
@@ -377,10 +387,24 @@ export function App() {
     setProposals([]);
     setRole('owner');
     setPermissions(result.lineage.permissions ?? DEMO_PERMISSIONS);
-    const url = new URL(window.location.href);
-    url.searchParams.set('lineage', result.lineage.slug || result.lineage.id);
-    window.history.replaceState({}, '', url);
+    setBrowserUrl(result.lineage.id);
     notify('Lineage created. Add the first person to begin.', 'success');
+  };
+
+  const handleUpdateLineage = async (input: {
+    name: string;
+    description: string;
+    visibility: Visibility;
+  }) => {
+    if (!current) return;
+    const result = await api.updateLineage(current.id, input);
+    setCurrent(result.lineage);
+    setLineages((existing) =>
+      existing.map((item) =>
+        item.id === result.lineage.id ? result.lineage : item,
+      ),
+    );
+    notify('Lineage name and settings updated.', 'success');
   };
 
   const handleAddRelation = (
@@ -717,9 +741,18 @@ export function App() {
         showAdmins={showAdmins}
         environment={config?.environment ?? 'production'}
         onSelectLineage={selectLineage}
-        onCreateLineage={() => setLineageModalOpen(true)}
-        onLoadDemo={loadDemo}
-        onExitDemo={exitDemo}
+        onCreateLineage={() => {
+          setLineageToEdit(null);
+          setLineageModalOpen(true);
+        }}
+        onEditLineage={
+          canEdit && current && !demoMode
+            ? () => {
+                setLineageToEdit(current);
+                setLineageModalOpen(true);
+              }
+            : undefined
+        }
         onAutoAlign={() => setAutoAlignSignal((value) => value + 1)}
         onShare={() => setShareOpen(true)}
         onOpenProposals={() => setProposalsOpen(true)}
@@ -863,8 +896,13 @@ export function App() {
 
       <LineageModal
         open={lineageModalOpen}
-        onClose={() => setLineageModalOpen(false)}
+        onClose={() => {
+          setLineageModalOpen(false);
+          setLineageToEdit(null);
+        }}
         onCreate={handleCreateLineage}
+        onUpdate={handleUpdateLineage}
+        lineageToEdit={lineageToEdit}
         signedIn={Boolean(user)}
       />
     </div>
@@ -962,18 +1000,28 @@ function Landing({
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={onLoadDemo}
-              className="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-parchment shadow-lg shadow-ink/10 transition hover:bg-ink/90 dark:bg-zinc-100 dark:text-zinc-900 dark:shadow-black/40 dark:hover:bg-zinc-200"
-            >
-              <Sparkles className="h-4 w-4" /> Load Demo Family Tree
-            </button>
-            <button
-              type="button"
               onClick={onCreateLineage}
-              className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-white/80 px-5 py-2.5 text-sm font-medium text-ink transition hover:bg-white dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-100 dark:hover:bg-zinc-800"
+              className="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-parchment shadow-lg shadow-ink/10 transition hover:bg-ink/90 dark:bg-zinc-100 dark:text-zinc-900 dark:shadow-black/40 dark:hover:bg-zinc-200"
             >
               <Plus className="h-4 w-4" /> Start a lineage
             </button>
+            {!signedIn ? (
+              <button
+                type="button"
+                onClick={onSignIn}
+                className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-white/80 px-5 py-2.5 text-sm font-medium text-ink transition hover:bg-white dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-100 dark:hover:bg-zinc-800"
+              >
+                Sign in with Google
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onLoadDemo}
+                className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-white/80 px-5 py-2.5 text-sm font-medium text-ink transition hover:bg-white dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-100 dark:hover:bg-zinc-800"
+              >
+                Explore sample tree
+              </button>
+            )}
           </div>
           {!signedIn && (
             <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-ink/45 dark:text-zinc-500">

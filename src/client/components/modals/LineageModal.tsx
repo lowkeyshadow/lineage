@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import type { Visibility } from '../../lib/types';
+import type { Lineage, Visibility } from '../../lib/types';
 import { Modal, ModalButton } from '../ui/Modal';
 import { inputClass } from './AddPersonModal';
 
@@ -12,6 +12,12 @@ interface LineageModalProps {
     description: string;
     visibility: Visibility;
   }) => Promise<void>;
+  onUpdate?: (input: {
+    name: string;
+    description: string;
+    visibility: Visibility;
+  }) => Promise<void>;
+  lineageToEdit?: Lineage | null;
   signedIn: boolean;
 }
 
@@ -19,6 +25,8 @@ export function LineageModal({
   open,
   onClose,
   onCreate,
+  onUpdate,
+  lineageToEdit,
   signedIn,
 }: LineageModalProps) {
   const [name, setName] = useState('');
@@ -27,14 +35,22 @@ export function LineageModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const isEditing = Boolean(lineageToEdit);
+
   useEffect(() => {
     if (!open) return;
-    setName('');
-    setDescription('');
-    setVisibility('private');
+    if (lineageToEdit) {
+      setName(lineageToEdit.name);
+      setDescription(lineageToEdit.description || '');
+      setVisibility(lineageToEdit.visibility);
+    } else {
+      setName('');
+      setDescription('');
+      setVisibility('private');
+    }
     setBusy(false);
     setError(null);
-  }, [open]);
+  }, [open, lineageToEdit]);
 
   const submit = async () => {
     if (!name.trim()) {
@@ -44,14 +60,22 @@ export function LineageModal({
     setBusy(true);
     setError(null);
     try {
-      await onCreate({
-        name: name.trim(),
-        description: description.trim(),
-        visibility,
-      });
+      if (isEditing && onUpdate) {
+        await onUpdate({
+          name: name.trim(),
+          description: description.trim(),
+          visibility,
+        });
+      } else {
+        await onCreate({
+          name: name.trim(),
+          description: description.trim(),
+          visibility,
+        });
+      }
       onClose();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to create lineage');
+      setError(caught instanceof Error ? caught.message : 'Unable to save lineage');
     } finally {
       setBusy(false);
     }
@@ -61,25 +85,28 @@ export function LineageModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Start a new lineage"
-      description="A shared family tree you can build with relatives and trusted researchers."
+      title={isEditing ? 'Rename & edit lineage' : 'Start a new lineage'}
+      description={
+        isEditing
+          ? 'Update the name, description, or visibility for this family tree.'
+          : 'A shared family tree you can build with relatives and trusted researchers.'
+      }
       size="md"
       footer={
         <>
           <ModalButton variant="secondary" onClick={onClose} disabled={busy}>
             Cancel
           </ModalButton>
-          <ModalButton onClick={submit} disabled={busy || !signedIn}>
+          <ModalButton onClick={submit} disabled={busy || (!isEditing && !signedIn)}>
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-            Create lineage
+            {isEditing ? 'Save changes' : 'Create lineage'}
           </ModalButton>
         </>
       }
     >
-      {!signedIn ? (
+      {!signedIn && !isEditing ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
-          Sign in with Google to create and manage a lineage. You can still explore
-          the demo tree without an account.
+          Sign in with Google to create and manage a lineage.
         </div>
       ) : (
         <div className="space-y-4">
@@ -116,9 +143,9 @@ export function LineageModal({
               onChange={(event) => setVisibility(event.target.value as Visibility)}
               className={inputClass}
             >
-              <option value="private">Private — admins only</option>
-              <option value="unlisted">Unlisted — anyone with the link</option>
-              <option value="public">Public — discoverable</option>
+              <option value="private">Private — only invited members and admins</option>
+              <option value="unlisted">Unlisted — anyone with the unguessable link</option>
+              <option value="public">Public — open to everyone</option>
             </select>
           </label>
           {error && (

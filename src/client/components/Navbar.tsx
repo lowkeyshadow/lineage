@@ -4,14 +4,13 @@ import {
   GitPullRequestArrow,
   LogOut,
   Moon,
+  Pencil,
   Plus,
   Share2,
   ShieldCheck,
-  Sparkles,
   Sun,
   Trees,
   Wand2,
-  X,
 } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import type { Lineage, User } from '../lib/types';
@@ -28,8 +27,7 @@ interface NavbarProps {
   environment: string;
   onSelectLineage: (lineageId: string) => void;
   onCreateLineage: () => void;
-  onLoadDemo: () => void;
-  onExitDemo: () => void;
+  onEditLineage?: () => void;
   onAutoAlign: () => void;
   onShare: () => void;
   onOpenProposals: () => void;
@@ -50,8 +48,7 @@ export function Navbar({
   environment,
   onSelectLineage,
   onCreateLineage,
-  onLoadDemo,
-  onExitDemo,
+  onEditLineage,
   onAutoAlign,
   onShare,
   onOpenProposals,
@@ -89,13 +86,12 @@ export function Navbar({
       <div className="flex min-w-0 flex-1 items-center gap-1.5">
         <div className="relative min-w-0">
           <select
-            value={demoMode ? 'demo' : (current?.id ?? '')}
+            value={current?.id ?? ''}
             onChange={(event) => onSelectLineage(event.target.value)}
             className="h-9 w-full min-w-0 max-w-[200px] appearance-none truncate rounded-full border border-ink/15 bg-white pl-3 pr-7 text-xs font-medium text-ink outline-none transition hover:border-sepia/50 focus:border-sepia dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-sepia/60"
             aria-label="Switch lineage"
           >
             {!current && <option value="">Select a lineage…</option>}
-            <option value="demo">Demo family tree</option>
             {lineages.map((lineage) => (
               <option key={lineage.id} value={lineage.id}>
                 {lineage.name}
@@ -115,18 +111,16 @@ export function Navbar({
           <span className="hidden md:inline">New</span>
         </button>
 
-        {demoMode && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 py-1 pl-2 pr-1 text-[10px] font-semibold text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
-            <Sparkles className="h-3 w-3" /> Demo
-            <button
-              type="button"
-              onClick={onExitDemo}
-              title="Exit demo tree"
-              className="rounded-full p-0.5 transition hover:bg-violet-200 dark:hover:bg-violet-900/60"
-            >
-              <X className="h-3 w-3" />
-            </button>
-          </span>
+        {current && onEditLineage && (
+          <button
+            type="button"
+            onClick={onEditLineage}
+            title="Rename / Edit lineage"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ink/15 bg-white px-2.5 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            <span className="hidden lg:inline">Edit name</span>
+          </button>
         )}
 
         {current && (
@@ -168,17 +162,7 @@ export function Navbar({
           <span className="hidden lg:inline">Share</span>
         </button>
 
-        {!demoMode && (
-          <button
-            type="button"
-            onClick={onLoadDemo}
-            title="Load demo tree"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-violet-700 transition hover:bg-violet-50 dark:text-violet-300 dark:hover:bg-violet-950/50"
-          >
-            <Sparkles className="h-4 w-4" />
-            <span className="hidden xl:inline">Demo</span>
-          </button>
-        )}
+
 
         {showProposals && current && (
           <button
@@ -264,16 +248,7 @@ export function Navbar({
                 </p>
               </div>
               <div className="p-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onLoadDemo();
-                  }}
-                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs text-ink/70 transition hover:bg-parchment dark:text-zinc-300 dark:hover:bg-zinc-800"
-                >
-                  <Sparkles className="h-3.5 w-3.5" /> Load demo tree
-                </button>
+
                 {showAdmins && current && (
                   <button
                     type="button"
