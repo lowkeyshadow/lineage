@@ -450,7 +450,7 @@ export function App() {
         if (cancelled) return;
         setConfig(configResult);
         setUser(meResult.user);
-        setLineages(listResult.lineages);
+        setLineages(meResult.user ? listResult.lineages : []);
 
         if (treeResult) {
           lastLoadedTreeIdRef.current = treeResult.lineage.id;
@@ -465,11 +465,13 @@ export function App() {
           setRole(treeResult.role ?? null);
           setPermissions(treeResult.permissions ?? NO_PERMISSIONS);
           setBrowserUrl(treeResult.lineage.id);
-          setLineages((existing) =>
-            existing.some((l) => l.id === treeResult.lineage.id)
-              ? existing
-              : [treeResult.lineage, ...existing],
-          );
+          if (meResult.user) {
+            setLineages((existing) =>
+              existing.some((l) => l.id === treeResult.lineage.id)
+                ? existing
+                : [treeResult.lineage, ...existing],
+            );
+          }
           setTreeInCache(treeResult.lineage.id, {
             lineage: treeResult.lineage,
             role: treeResult.role ?? null,
@@ -619,20 +621,15 @@ export function App() {
     try {
       await api.logout();
       setUser(null);
-      const list = await api.listLineages();
-      setLineages(list.lineages);
+      setLineages([]);
       if (!demoMode) {
-        if (current && list.lineages.some((lineage) => lineage.id === current.id)) {
-          await loadTreeData(current.id);
-        } else {
-          setCurrent(null);
-          setPersons([]);
-          setRelationships([]);
-          setRole(null);
-          setPermissions(NO_PERMISSIONS);
-          setProposals([]);
-          setBrowserUrl(null);
-        }
+        setCurrent(null);
+        setPersons([]);
+        setRelationships([]);
+        setRole(null);
+        setPermissions(NO_PERMISSIONS);
+        setProposals([]);
+        setBrowserUrl(null);
       }
       notify('Signed out.', 'success');
     } catch (error) {
