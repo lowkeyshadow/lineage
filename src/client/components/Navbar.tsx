@@ -28,6 +28,7 @@ interface NavbarProps {
   canEdit: boolean;
   canDelete: boolean;
   binCount: number;
+  unseenBinCount?: number;
   onGoHome: () => void;
   onGoLanding?: () => void;
   onSelectLineage: (lineageId: string) => void;
@@ -54,6 +55,7 @@ export function Navbar({
   canEdit,
   canDelete,
   binCount,
+  unseenBinCount = 0,
   onGoHome,
   onGoLanding,
   onSelectLineage,
@@ -203,7 +205,11 @@ export function Navbar({
             <button
               type="button"
               onClick={() => setActionsMenuOpen((value) => !value)}
-              title="Actions (Add person, Recycle bin)"
+              title={
+                unseenBinCount > 0
+                  ? `Actions (${unseenBinCount} new in bin)`
+                  : 'Actions (Add person, Recycle bin)'
+              }
               className={cn(
                 'relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-ink/10 bg-white text-ink/70 transition hover:border-sepia/40 hover:text-ink dark:border-zinc-800 dark:bg-zinc-900/90 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200',
                 actionsMenuOpen &&
@@ -211,9 +217,9 @@ export function Navbar({
               )}
             >
               <Menu className="h-4 w-4" />
-              {canDelete && binCount > 0 && (
+              {canDelete && unseenBinCount > 0 && (
                 <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold leading-none text-white">
-                  {binCount > 99 ? '99+' : binCount}
+                  {unseenBinCount > 99 ? '99+' : unseenBinCount}
                 </span>
               )}
             </button>
@@ -241,18 +247,26 @@ export function Navbar({
                       setActionsMenuOpen(false);
                       onOpenBin();
                     }}
-                    title="Open recycle bin"
+                    title={
+                      unseenBinCount > 0
+                        ? `Open recycle bin (${unseenBinCount} new)`
+                        : 'Open recycle bin'
+                    }
                     className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-ink/70 transition hover:bg-ink/5 dark:text-zinc-300 dark:hover:bg-zinc-800"
                   >
                     <span className="flex items-center gap-1.5">
                       <Trash2 className="h-4 w-4" />
                       <span>Recycle bin</span>
                     </span>
-                    {binCount > 0 && (
+                    {unseenBinCount > 0 ? (
                       <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold leading-none text-white">
+                        {unseenBinCount > 99 ? '99+' : unseenBinCount}
+                      </span>
+                    ) : binCount > 0 ? (
+                      <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-ink/10 px-1 text-[9px] font-medium leading-none text-ink/60 dark:bg-zinc-800 dark:text-zinc-400">
                         {binCount > 99 ? '99+' : binCount}
                       </span>
-                    )}
+                    ) : null}
                   </button>
                 )}
               </div>

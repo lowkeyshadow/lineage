@@ -304,6 +304,43 @@ function persistStoredProposals(
   }
 }
 
+function getSeenBinKey(lineageId: string, userId: string | null): string {
+  return `lineage_bin_seen_${lineageId}_${userId ?? 'guest'}`;
+}
+
+function loadSeenBinCount(
+  lineageId: string | null,
+  userId: string | null,
+): number {
+  if (typeof window === 'undefined' || !lineageId) return 0;
+  try {
+    const raw = localStorage.getItem(getSeenBinKey(lineageId, userId));
+    if (raw !== null) {
+      const parsed = parseInt(raw, 10);
+      if (!Number.isNaN(parsed)) return Math.max(0, parsed);
+    }
+  } catch {
+    // storage quota or private window
+  }
+  return 0;
+}
+
+function persistSeenBinCount(
+  lineageId: string | null,
+  userId: string | null,
+  count: number,
+) {
+  if (typeof window === 'undefined' || !lineageId) return;
+  try {
+    localStorage.setItem(
+      getSeenBinKey(lineageId, userId),
+      String(Math.max(0, count)),
+    );
+  } catch {
+    // storage quota or private window
+  }
+}
+
 export function App() {
   const initialRouteInfo = useRef(parseInitialRoute());
   const initialTargetId = useMemo(() => initialRouteInfo.current.lineageId, []);
@@ -336,9 +373,13 @@ export function App() {
   const [binOpen, setBinOpen] = useState(false);
   const [binItems, setBinItems] = useState<BinnedPerson[]>([]);
   const [binCount, setBinCount] = useState(0);
+  const [seenBinCount, setSeenBinCount] = useState(0);
   const [binBusyId, setBinBusyId] = useState<string | null>(null);
   const [binEmptying, setBinEmptying] = useState(false);
   const [demoBinned, setDemoBinned] = useState<BinnedPerson[]>([]);
+
+  const effectiveSeenBinCount = Math.min(seenBinCount, binCount);
+  const unseenBinCount = Math.max(0, binCount - effectiveSeenBinCount);
 
   const lastLoadedTreeIdRef = useRef<string | null>(
     cachedInitial ? cachedInitial.lineage.id : null,
@@ -467,12 +508,23 @@ export function App() {
     const data = await api.getTree(lineageId);
     setPersons(data.persons);
     setRelationships(data.relationships);
-    setBinCount(data.binCount ?? 0);
+    const bCount = data.binCount ?? 0;
+    setBinCount(bCount);
     if (binOpen) {
+      setSeenBinCount(bCount);
+      persistSeenBinCount(lineageId, user?.id ?? null, bCount);
       api
         .getBin(lineageId)
-        .then((result) => setBinItems(result.bin))
+        .then((result) => {
+          setBinItems(result.bin);
+          setBinCount(result.bin.length);
+          setSeenBinCount(result.bin.length);
+          persistSeenBinCount(lineageId, user?.id ?? null, result.bin.length);
+        })
         .catch(() => {});
+    } else {
+      const storedSeen = loadSeenBinCount(lineageId, user?.id ?? null);
+      setSeenBinCount(Math.min(storedSeen, bCount));
     }
     if (!user) {
       saveGuestHistory(data.lineage);
@@ -531,7 +583,13 @@ export function App() {
           setCurrent(treeResult.lineage);
           setPersons(treeResult.persons);
           setRelationships(treeResult.relationships);
-          setBinCount(treeResult.binCount ?? 0);
+          const bCount = treeResult.binCount ?? 0;
+          setBinCount(bCount);
+          const storedSeen = loadSeenBinCount(
+            treeResult.lineage.id,
+            meResult.user?.id ?? null,
+          );
+          setSeenBinCount(Math.min(storedSeen, bCount));
           pruneFulfilledProposals(
             treeResult.persons,
             treeResult.lineage.id,
@@ -636,6 +694,7 @@ export function App() {
     setPermissions(DEMO_PERMISSIONS);
     setBinItems([]);
     setBinCount(0);
+    setSeenBinCount(0);
     setDemoBinned([]);
     setBinOpen(false);
     setInspector(null);
@@ -653,6 +712,7 @@ export function App() {
     setRelationships([]);
     setBinItems([]);
     setBinCount(0);
+    setSeenBinCount(0);
     setDemoBinned([]);
     setBinOpen(false);
     setInspector(null);
@@ -716,6 +776,7 @@ export function App() {
 
       setBinItems([]);
       setBinCount(0);
+      setSeenBinCount(0);
       setDemoBinned([]);
       setBinOpen(false);
       setInspector(null);
@@ -1330,19 +1391,26 @@ export function App() {
     try {
       const result = await api.getBin(current.id);
       setBinItems(result.bin);
+      setBinCount(result.bin.length);
+      setSeenBinCount(result.bin.length);
+      persistSeenBinCount(current.id, user?.id ?? null, result.bin.length);
     } catch (error) {
       notify(errorMessage(error), 'error');
     }
-  }, [current, notify]);
+  }, [current, notify, user?.id]);
 
   const handleOpenBin = useCallback(() => {
     setBinOpen(true);
+    setSeenBinCount(binCount);
+    if (current) {
+      persistSeenBinCount(current.id, user?.id ?? null, binCount);
+    }
     if (demoMode) {
       setBinItems(demoBinned);
       return;
     }
     handleLoadBin();
-  }, [demoMode, demoBinned, handleLoadBin]);
+  }, [binCount, current, demoBinned, demoMode, handleLoadBin, user?.id]);
 
   const handleRestoreFromBin = async (personId: string) => {
     if (!current) return;
@@ -1379,7 +1447,14 @@ export function App() {
             },
           ]);
         }
-        setBinCount((value) => Math.max(0, value - 1));
+        setBinCount((value) => {
+          const next = Math.max(0, value - 1);
+          setSeenBinCount((seen) => Math.min(seen, next));
+          if (current) {
+            persistSeenBinCount(current.id, user?.id ?? null, next);
+          }
+          return next;
+        });
       } else {
         await api.restorePerson(current.id, personId);
         await loadTreeData(current.id);
@@ -1403,7 +1478,14 @@ export function App() {
         setBinItems((currentItems) =>
           currentItems.filter((item) => item.id !== personId),
         );
-        setBinCount((value) => Math.max(0, value - 1));
+        setBinCount((value) => {
+          const next = Math.max(0, value - 1);
+          setSeenBinCount((seen) => Math.min(seen, next));
+          if (current) {
+            persistSeenBinCount(current.id, user?.id ?? null, next);
+          }
+          return next;
+        });
       } else {
         await api.purgePerson(current.id, personId);
         setBinItems((currentItems) =>
@@ -1427,9 +1509,18 @@ export function App() {
         setDemoBinned([]);
         setBinItems([]);
         setBinCount(0);
+        setSeenBinCount(0);
+        if (current) {
+          persistSeenBinCount(current.id, user?.id ?? null, 0);
+        }
       } else {
         await api.emptyBin(current.id);
         setBinItems([]);
+        setBinCount(0);
+        setSeenBinCount(0);
+        if (current) {
+          persistSeenBinCount(current.id, user?.id ?? null, 0);
+        }
         await loadTreeData(current.id);
       }
       notify('Recycle bin emptied.', 'success');
@@ -1952,6 +2043,7 @@ export function App() {
         canEdit={canEdit && Boolean(current)}
         canDelete={canDelete && Boolean(current)}
         binCount={binCount}
+        unseenBinCount={unseenBinCount}
         onGoHome={goHome}
         onGoLanding={goLanding}
         onSelectLineage={selectLineage}
@@ -1968,7 +2060,7 @@ export function App() {
             : undefined
         }
         onAddPerson={handleAddSoloPerson}
-        onOpenBin={() => setBinOpen(true)}
+        onOpenBin={handleOpenBin}
         onAutoAlign={() => setAutoAlignSignal((value) => value + 1)}
         showRelationships={showRelationships}
         onToggleRelationships={() => setShowRelationships((value) => !value)}
