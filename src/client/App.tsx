@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   GitBranch,
@@ -18,7 +18,7 @@ import { ManageAdminsModal } from './components/admin/ManageAdminsModal';
 import { GoogleIcon } from './components/ui/GoogleButton';
 import { api, ApiError } from './lib/api';
 import { createDemoData } from './lib/demo';
-import { layoutPersons } from './lib/layout';
+import { NODE_HEIGHT, NODE_WIDTH, layoutPersons } from './lib/layout';
 import type {
   AdminPermissions,
   AppConfig,
@@ -183,21 +183,88 @@ function buildDemoRelationship(
   };
 }
 
+function parseInitialLineageId(): string | null {
+  if (typeof window === 'undefined') return null;
+  const pathname = window.location.pathname;
+  const pathMatch = pathname.match(/^\/(?:l|lineage|p|tree|t)\/([^/]+)/);
+  if (pathMatch) return decodeURIComponent(pathMatch[1]);
+  const searchParam =
+    new URLSearchParams(window.location.search).get('lineage') ||
+    new URLSearchParams(window.location.search).get('id');
+  return searchParam ? decodeURIComponent(searchParam) : null;
+}
+
+interface TreeCacheEntry {
+  lineage: Lineage;
+  role: LineageRole;
+  permissions: AdminPermissions;
+  persons: Person[];
+  relationships: Relationship[];
+  timestamp: number;
+}
+
+function getTreeFromCache(lineageId: string): TreeCacheEntry | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(`lineage_tree_${lineageId}`);
+    if (!raw) return null;
+    return JSON.parse(raw) as TreeCacheEntry;
+  } catch {
+    return null;
+  }
+}
+
+function setTreeInCache(
+  lineageId: string,
+  entry: {
+    lineage: Lineage;
+    role: LineageRole;
+    permissions: AdminPermissions;
+    persons: Person[];
+    relationships: Relationship[];
+  },
+) {
+  if (typeof window === 'undefined') return;
+  try {
+    sessionStorage.setItem(
+      `lineage_tree_${lineageId}`,
+      JSON.stringify({ ...entry, timestamp: Date.now() }),
+    );
+  } catch {
+    // storage quota or private window
+  }
+}
+
 export function App() {
+  const initialTargetId = useMemo(() => parseInitialLineageId(), []);
+  const cachedInitial = useMemo(() => {
+    return initialTargetId ? getTreeFromCache(initialTargetId) : null;
+  }, [initialTargetId]);
+
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [user, setUser] = useState<User | null>(null);
-  const [lineages, setLineages] = useState<Lineage[]>([]);
-  const [current, setCurrent] = useState<Lineage | null>(null);
-  const [persons, setPersons] = useState<Person[]>([]);
-  const [relationships, setRelationships] = useState<Relationship[]>([]);
+  const [lineages, setLineages] = useState<Lineage[]>(() =>
+    cachedInitial ? [cachedInitial.lineage] : [],
+  );
+  const [current, setCurrent] = useState<Lineage | null>(() => cachedInitial?.lineage ?? null);
+  const [persons, setPersons] = useState<Person[]>(() => cachedInitial?.persons ?? []);
+  const [relationships, setRelationships] = useState<Relationship[]>(
+    () => cachedInitial?.relationships ?? [],
+  );
   const [proposals, setProposals] = useState<Proposal[]>([]);
-  const [role, setRole] = useState<LineageRole>(null);
-  const [permissions, setPermissions] = useState<AdminPermissions>(NO_PERMISSIONS);
+  const [role, setRole] = useState<LineageRole>(() => cachedInitial?.role ?? null);
+  const [permissions, setPermissions] = useState<AdminPermissions>(
+    () => cachedInitial?.permissions ?? NO_PERMISSIONS,
+  );
   const [demoMode, setDemoMode] = useState(false);
-  const [booting, setBooting] = useState(true);
+  const [booting, setBooting] = useState(() => !cachedInitial);
   const [loadingTree, setLoadingTree] = useState(false);
   const [autoAlignSignal, setAutoAlignSignal] = useState(0);
   const [notice, setNotice] = useState<Notice>(null);
+
+  const lastLoadedTreeIdRef = useRef<string | null>(
+    cachedInitial ? cachedInitial.lineage.id : null,
+  );
 
   const [inspector, setInspector] = useState<InspectorTarget | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
@@ -231,6 +298,7 @@ export function App() {
   }, [notice]);
 
   const loadTreeData = useCallback(async (lineageId: string) => {
+    lastLoadedTreeIdRef.current = lineageId;
     const data = await api.getTree(lineageId);
     setPersons(data.persons);
     setRelationships(data.relationships);
@@ -239,8 +307,15 @@ export function App() {
     setCurrent((previous) =>
       previous && previous.id === data.lineage.id
         ? { ...previous, ...data.lineage }
-        : previous,
+        : data.lineage,
     );
+    setTreeInCache(data.lineage.id, {
+      lineage: data.lineage,
+      role: data.role ?? null,
+      permissions: data.permissions ?? NO_PERMISSIONS,
+      persons: data.persons,
+      relationships: data.relationships,
+    });
     if (data.role === 'owner' || data.role === 'admin') {
       const result = await api.listProposals(lineageId);
       setProposals(result.proposals);
@@ -251,49 +326,68 @@ export function App() {
 
   useEffect(() => {
     let cancelled = false;
+    const param = parseInitialLineageId();
+
     (async () => {
       try {
-        const [configResult, meResult] = await Promise.all([
+        const treePromise = param
+          ? api.getTree(param).catch((err) => {
+              console.debug('Failed to pre-fetch tree', err);
+              return null;
+            })
+          : Promise.resolve(null);
+
+        const [configResult, meResult, listResult, treeResult] = await Promise.all([
           api.getConfig(),
           api.getMe(),
+          api.listLineages().catch(() => ({ lineages: [] })),
+          treePromise,
         ]);
+
         if (cancelled) return;
         setConfig(configResult);
         setUser(meResult.user);
+        setLineages(listResult.lineages);
 
-        const list = await api.listLineages();
-        if (cancelled) return;
-        setLineages(list.lineages);
+        if (treeResult) {
+          lastLoadedTreeIdRef.current = treeResult.lineage.id;
+          setCurrent(treeResult.lineage);
+          setPersons(treeResult.persons);
+          setRelationships(treeResult.relationships);
+          setRole(treeResult.role ?? null);
+          setPermissions(treeResult.permissions ?? NO_PERMISSIONS);
+          setBrowserUrl(treeResult.lineage.id);
+          setLineages((existing) =>
+            existing.some((l) => l.id === treeResult.lineage.id)
+              ? existing
+              : [treeResult.lineage, ...existing],
+          );
+          setTreeInCache(treeResult.lineage.id, {
+            lineage: treeResult.lineage,
+            role: treeResult.role ?? null,
+            permissions: treeResult.permissions ?? NO_PERMISSIONS,
+            persons: treeResult.persons,
+            relationships: treeResult.relationships,
+          });
 
-        const pathname = window.location.pathname;
-        const pathMatch = pathname.match(/^\/(?:l|lineage|p|tree|t)\/([^/]+)/);
-        const searchParam =
-          new URLSearchParams(window.location.search).get('lineage') ||
-          new URLSearchParams(window.location.search).get('id');
-        const param = pathMatch ? decodeURIComponent(pathMatch[1]) : searchParam;
+          if (treeResult.role === 'owner' || treeResult.role === 'admin') {
+            api
+              .listProposals(treeResult.lineage.id)
+              .then((r) => {
+                if (!cancelled) setProposals(r.proposals);
+              })
+              .catch(() => {});
+          }
+        } else {
+          const initial = param
+            ? listResult.lineages.find(
+                (lineage) => lineage.id === param || lineage.slug === param,
+              )
+            : listResult.lineages[0];
 
-        const initial = param
-          ? list.lineages.find(
-              (lineage) => lineage.id === param || lineage.slug === param,
-            )
-          : list.lineages[0];
-        if (initial) {
-          setCurrent(initial);
-          setBrowserUrl(initial.id);
-        } else if (param) {
-          try {
-            const data = await api.getTree(param);
-            if (!cancelled) {
-              setCurrent(data.lineage);
-              setBrowserUrl(data.lineage.id);
-              setLineages((existing) =>
-                existing.some((lineage) => lineage.id === data.lineage.id)
-                  ? existing
-                  : [...existing, data.lineage],
-              );
-            }
-          } catch {
-            // Private or missing lineage: stay on the landing screen.
+          if (initial) {
+            setCurrent(initial);
+            setBrowserUrl(initial.id);
           }
         }
       } catch (error) {
@@ -311,6 +405,8 @@ export function App() {
 
   useEffect(() => {
     if (!current || demoMode) return;
+    if (lastLoadedTreeIdRef.current === current.id) return;
+
     let cancelled = false;
     setLoadingTree(true);
     (async () => {
@@ -494,6 +590,66 @@ export function App() {
 
     const now = new Date().toISOString();
     const draftGender: Person['gender'] = gender ?? 'unknown';
+    const anchorX = anchor.positionX ?? 0;
+    const anchorY = anchor.positionY ?? 0;
+    const rowNodes = persons.filter(
+      (person) =>
+        person.id !== anchor.id &&
+        person.positionY != null &&
+        Math.abs(person.positionY - anchorY) < 1,
+    );
+    const rightmostX = rowNodes.reduce(
+      (rightmost, person) =>
+        Math.max(rightmost, person.positionX ?? anchorX),
+      anchorX,
+    );
+
+    let draftX = anchorX;
+    let draftY = anchorY;
+
+    if (relation === 'sibling') {
+      draftY = anchorY;
+      draftX = rightmostX + NODE_WIDTH + 56;
+    } else if (relation === 'spouse') {
+      draftY = anchorY;
+      const hasNodeOnRight = rowNodes.some(
+        (person) => (person.positionX ?? 0) > anchorX,
+      );
+      draftX = hasNodeOnRight
+        ? anchorX - (NODE_WIDTH + 56)
+        : anchorX + (NODE_WIDTH + 56);
+    } else if (relation === 'child') {
+      draftY = anchorY + NODE_HEIGHT + 112;
+      const childIds = relationships
+        .filter(
+          (relationship) =>
+            relationship.type === 'parent' &&
+            relationship.fromPersonId === anchor.id,
+        )
+        .map((relationship) => relationship.toPersonId);
+      const childrenOnRow = persons.filter(
+        (person) =>
+          childIds.includes(person.id) &&
+          person.positionY != null &&
+          Math.abs(person.positionY - draftY) < 1,
+      );
+      if (childrenOnRow.length > 0) {
+        const rightmostChildX = childrenOnRow.reduce(
+          (rightmost, person) =>
+            Math.max(rightmost, person.positionX ?? anchorX),
+          anchorX,
+        );
+        draftX = rightmostChildX + NODE_WIDTH + 56;
+      } else {
+        draftX = anchorX;
+      }
+    } else if (relation === 'parent') {
+      draftY = anchorY - (NODE_HEIGHT + 112);
+      const offset =
+        draftGender === 'male' ? -100 : draftGender === 'female' ? 100 : 0;
+      draftX = anchorX + offset;
+    }
+
     const draftPerson: Person = {
       id: `draft-${crypto.randomUUID()}`,
       lineageId: current.id,
@@ -506,8 +662,8 @@ export function App() {
       deathPlace: null,
       bio: null,
       photoKey: null,
-      positionX: null,
-      positionY: null,
+      positionX: draftX,
+      positionY: draftY,
       createdBy: user?.id ?? null,
       createdAt: now,
       updatedAt: now,

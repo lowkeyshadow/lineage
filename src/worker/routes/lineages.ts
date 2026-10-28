@@ -17,6 +17,15 @@ const lineagesRoute = new Hono<AppEnv>();
 const VISIBILITIES = ['public', 'unlisted', 'private'] as const;
 type Visibility = (typeof VISIBILITIES)[number];
 
+function quickHash(str: string): string {
+  let hash = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i);
+    hash += (hash << 1) + (hash << 4) + (hash << 7) + (hash << 8) + (hash << 24);
+  }
+  return (hash >>> 0).toString(36);
+}
+
 function slugify(value: string): string {
   const base = value
     .normalize('NFKD')
@@ -221,6 +230,31 @@ lineagesRoute.get('/:id/tree', async (c) => {
   requireLineageView(c, access);
 
   const lineageId = access!.lineage.id;
+  const isPublicViewer =
+    !c.var.user &&
+    (access!.lineage.visibility === 'public' || access!.lineage.visibility === 'unlisted');
+
+  const cache = (caches as unknown as { default: Cache }).default;
+  const cacheKey = new Request(c.req.url, { method: 'GET' });
+
+  if (isPublicViewer) {
+    const cachedResponse = await cache.match(cacheKey);
+    if (cachedResponse) {
+      const ifNoneMatch = c.req.header('if-none-match');
+      const cachedEtag = cachedResponse.headers.get('ETag');
+      if (ifNoneMatch && cachedEtag && ifNoneMatch === cachedEtag) {
+        return new Response(null, {
+          status: 304,
+          headers: {
+            ETag: cachedEtag,
+            'Cache-Control': 'public, max-age=15, stale-while-revalidate=120',
+          },
+        });
+      }
+      return cachedResponse;
+    }
+  }
+
   const [treePersons, treeRelationships] = await Promise.all([
     c.var.db
       .select()
@@ -234,13 +268,51 @@ lineagesRoute.get('/:id/tree', async (c) => {
       .orderBy(relationships.createdAt),
   ]);
 
-  return c.json({
+  let maxUpdated = access!.lineage.updatedAt ? new Date(access!.lineage.updatedAt).getTime() : 0;
+  for (const p of treePersons) {
+    const t = p.updatedAt ? new Date(p.updatedAt).getTime() : 0;
+    if (t > maxUpdated) maxUpdated = t;
+  }
+  for (const r of treeRelationships) {
+    const t = r.createdAt ? new Date(r.createdAt).getTime() : 0;
+    if (t > maxUpdated) maxUpdated = t;
+  }
+
+  const tagSeed = `${lineageId}:${access!.lineage.name}:${access!.lineage.visibility}:${maxUpdated}:${treePersons.length}:${treeRelationships.length}:${access!.role ?? 'guest'}`;
+  const etag = `W/"${quickHash(tagSeed)}"`;
+
+  const cacheControl = isPublicViewer
+    ? 'public, max-age=15, stale-while-revalidate=120'
+    : 'private, no-cache';
+
+  const ifNoneMatch = c.req.header('if-none-match');
+  if (ifNoneMatch && ifNoneMatch === etag) {
+    return new Response(null, {
+      status: 304,
+      headers: {
+        ETag: etag,
+        'Cache-Control': cacheControl,
+      },
+    });
+  }
+
+  const payload = {
     lineage: access!.lineage,
     role: access!.role,
     permissions: access!.permissions,
     persons: treePersons,
     relationships: treeRelationships,
-  });
+  };
+
+  const response = c.json(payload);
+  response.headers.set('ETag', etag);
+  response.headers.set('Cache-Control', cacheControl);
+
+  if (isPublicViewer && c.executionCtx) {
+    c.executionCtx.waitUntil(cache.put(cacheKey, response.clone()));
+  }
+
+  return response;
 });
 
 lineagesRoute.get('/:id/admins', async (c) => {

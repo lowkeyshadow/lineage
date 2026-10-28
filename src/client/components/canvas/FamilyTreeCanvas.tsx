@@ -87,17 +87,46 @@ export function FamilyTreeCanvas({
   );
 
   const buildEdges = useCallback(
-    (): FamilyEdgeType[] =>
+    (
+      positions: Record<string, { x: number; y: number }>,
+    ): FamilyEdgeType[] =>
       relationships.map((relationship) => {
         const horizontal =
           relationship.type === 'spouse' || relationship.type === 'sibling';
+        const from = positions[relationship.fromPersonId] ?? { x: 0, y: 0 };
+        const to = positions[relationship.toPersonId] ?? { x: 0, y: 0 };
+        const dx = to.x - from.x;
+        const dy = to.y - from.y;
+
+        let sourceHandle: string;
+        let targetHandle: string;
+
+        if (horizontal) {
+          if (Math.abs(dy) > 180) {
+            sourceHandle = 'bottom-source';
+            targetHandle = 'top-target';
+          } else if (dx >= 0) {
+            sourceHandle = 'right-source';
+            targetHandle = 'left-target';
+          } else {
+            sourceHandle = 'left-source';
+            targetHandle = 'right-target';
+          }
+        } else if (dy >= 0) {
+          sourceHandle = 'bottom-source';
+          targetHandle = 'top-target';
+        } else {
+          sourceHandle = 'top-source';
+          targetHandle = 'bottom-target';
+        }
+
         return {
           id: relationship.id,
           type: 'family' as const,
           source: relationship.fromPersonId,
           target: relationship.toPersonId,
-          sourceHandle: horizontal ? 'right-source' : 'bottom-source',
-          targetHandle: horizontal ? 'left-target' : 'top-target',
+          sourceHandle,
+          targetHandle,
           data: {
             kind: relationship.type,
             label: relationship.label,
@@ -112,8 +141,15 @@ export function FamilyTreeCanvas({
 
   useEffect(() => {
     const positions = layoutFamilyTree(persons, relationships);
+    const actualPositions: Record<string, { x: number; y: number }> = {};
+    for (const person of persons) {
+      actualPositions[person.id] = {
+        x: person.positionX ?? positions[person.id]?.x ?? 0,
+        y: person.positionY ?? positions[person.id]?.y ?? 0,
+      };
+    }
     setNodes(buildNodes(positions));
-    setEdges(buildEdges());
+    setEdges(buildEdges(actualPositions));
   }, [buildNodes, buildEdges, persons, relationships, setNodes, setEdges]);
 
   useEffect(() => {
@@ -130,12 +166,13 @@ export function FamilyTreeCanvas({
         position: positions[node.id] ?? node.position,
       })),
     );
+    setEdges(buildEdges(positions));
     onPositionsChange?.(positions);
 
     window.setTimeout(() => {
       flowRef.current?.fitView({ padding: 0.2, duration: 450 });
     }, 60);
-  }, [autoAlignSignal, relationships, setNodes, onPositionsChange]);
+  }, [autoAlignSignal, relationships, setNodes, setEdges, buildEdges, onPositionsChange]);
 
   return (
     <div className="h-full w-full">

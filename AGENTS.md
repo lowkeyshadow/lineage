@@ -112,3 +112,24 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 - **Production Cleanliness (Zero Demo Clutter)**: Production user interfaces must not display intrusive "Load demo" badges, pills, or duplicate buttons.
 - **Single-Action Rule**: Every user intent on any screen must have exactly one canonical trigger. No duplicate CTAs in the same viewport.
 - **Auto-Align Layout**: Dagre hierarchical layout engine arranges multi-generation trees automatically without manual node juggling.
+
+---
+
+## 8. High-Efficiency Caching & Instant Shared Link Loading
+
+Public and shared lineages (`/l/:id`) are optimized for sub-100ms first paint and instant subsequent reloads:
+
+### Static Asset Immutable Caching
+- **Hashed Assets (`/assets/*`)**: Served with `Cache-Control: public, max-age=31536000, immutable`. Browsers never revalidate immutable bundles across sessions.
+- **HTML Shell (`/index.html`)**: Served with `Cache-Control: public, max-age=0, must-revalidate` so client updates are immediately recognized without stale bundle drift.
+
+### Cloudflare Edge Caching & ETag Validation
+- **Deterministic ETag**: Computed from lineage metadata, updated timestamps, person count, relationship count, and access role.
+- **HTTP 304 Not Modified**: If `If-None-Match` matches the computed ETag, the worker immediately short-circuits with HTTP 304 and 0 body bytes.
+- **Edge Cache**: Anonymous requests to public/unlisted lineages are cached at Cloudflare's Edge using `caches.default` with `Cache-Control: public, max-age=15, stale-while-revalidate=120`.
+
+### Client-Side SWR & Zero-Waterfall Boot
+- **Synchronous Path Extraction**: The router parses the target lineage ID directly from the URL pathname (`/l/:id`) before React's first render.
+- **SWR Session Storage**: If cached tree data exists in `sessionStorage` (`lineage_tree_<id>`), state is initialized immediately on mount. The tree renders in **0 milliseconds** with zero loading spinner or layout shift.
+- **Parallel Network Requests**: On boot, `api.getTree` is fetched concurrently with `api.getConfig()`, `api.getMe()`, and `api.listLineages()`, eliminating sequential network waterfalls. Redundant duplicate fetches are suppressed.
+

@@ -74,15 +74,34 @@ app.route('/api/media', mediaRoutes);
 app.route('/api', proposalRoutes);
 
 app.notFound(async (c) => {
-  if (new URL(c.req.url).pathname.startsWith('/api/')) {
+  const url = new URL(c.req.url);
+  if (url.pathname.startsWith('/api/')) {
     return c.json({ error: 'Not found' }, 404);
   }
 
   const asset = await c.env.ASSETS.fetch(c.req.raw);
-  if (asset.status !== 404) return asset;
+  if (asset.status !== 404) {
+    if (url.pathname.startsWith('/assets/')) {
+      const headers = new Headers(asset.headers);
+      headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+      return new Response(asset.body, {
+        status: asset.status,
+        statusText: asset.statusText,
+        headers,
+      });
+    }
+    return asset;
+  }
 
   const indexUrl = new URL('/index.html', c.req.url);
-  return c.env.ASSETS.fetch(new Request(indexUrl.toString(), c.req.raw));
+  const indexResp = await c.env.ASSETS.fetch(new Request(indexUrl.toString(), c.req.raw));
+  const headers = new Headers(indexResp.headers);
+  headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+  return new Response(indexResp.body, {
+    status: indexResp.status,
+    statusText: indexResp.statusText,
+    headers,
+  });
 });
 
 app.onError((error, c) => {
