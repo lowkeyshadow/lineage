@@ -451,7 +451,9 @@ export function PersonInspectorDrawer({
   const description = isDraft
     ? anchorPerson
       ? `Connected to ${anchorPerson.name}${related ? ` as ${related}` : ''}.`
-      : 'Start this lineage with its first person.'
+      : persons.length === 0
+        ? 'Start this lineage with its first person.'
+        : 'Create an independent relative in this family tree.'
     : person
       ? lifeSpan(person)
       : '';

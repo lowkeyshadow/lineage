@@ -1346,6 +1346,9 @@ export function App() {
   };
 
   const handleAddSoloPerson = useCallback(() => {
+    if (inspector?.isDraft && inspector.person?.id) {
+      removeDraftPerson(inspector.person.id);
+    }
     setInspector({
       person: null,
       isDraft: true,
@@ -1353,7 +1356,7 @@ export function App() {
       anchorPersonId: null,
       proposal: null,
     });
-  }, []);
+  }, [inspector, removeDraftPerson]);
 
   const handleConnectRelative = async (
     fromPersonId: string,

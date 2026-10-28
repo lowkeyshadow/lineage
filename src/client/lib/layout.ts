@@ -100,9 +100,34 @@ export function layoutFamilyTree(
     (r) => personIds.has(r.fromPersonId) && personIds.has(r.toPersonId),
   );
 
-  const generation = computeGenerations(persons, validEdges);
-  const maxGen = persons.length
-    ? Math.max(...persons.map((p) => generation.get(p.id) ?? 0))
+  // Partition connected members from independent/solo individuals with 0 relationships.
+  // Hierarchical generation trees are calculated strictly on connected members so that
+  // adding or placing independent nodes never perturbs or distorts the family tree edges.
+  const connectedIds = new Set<string>();
+  for (const r of validEdges) {
+    connectedIds.add(r.fromPersonId);
+    connectedIds.add(r.toPersonId);
+  }
+
+  const connectedPersons = persons.filter((p) => connectedIds.has(p.id));
+  const independentPersons = persons.filter((p) => !connectedIds.has(p.id));
+
+  // If there are no relationships yet, arrange independent relatives in a shelf
+  if (connectedPersons.length === 0) {
+    const step = width + nodeSep;
+    const positions: Record<string, { x: number; y: number }> = {};
+    persons.forEach((person, index) => {
+      positions[person.id] = {
+        x: marginX + index * step,
+        y: marginY,
+      };
+    });
+    return positions;
+  }
+
+  const generation = computeGenerations(connectedPersons, validEdges);
+  const maxGen = connectedPersons.length
+    ? Math.max(...connectedPersons.map((p) => generation.get(p.id) ?? 0))
     : 0;
 
   const parentsByChild = new Map<string, Set<string>>();
@@ -110,7 +135,7 @@ export function layoutFamilyTree(
   const spousesOf = new Map<string, Set<string>>();
   const siblingsOf = new Map<string, Set<string>>();
 
-  for (const p of persons) {
+  for (const p of connectedPersons) {
     parentsByChild.set(p.id, new Set());
     childrenByParent.set(p.id, new Set());
     spousesOf.set(p.id, new Set());
@@ -131,7 +156,7 @@ export function layoutFamilyTree(
   }
 
   // Deduce siblings who share at least one parent
-  for (const p of persons) {
+  for (const p of connectedPersons) {
     const parents = parentsByChild.get(p.id) ?? new Set();
     for (const parentId of parents) {
       for (const siblingId of childrenByParent.get(parentId) ?? []) {
@@ -162,7 +187,7 @@ export function layoutFamilyTree(
   // Group nodes by generation
   const byGen = new Map<number, string[]>();
   for (let l = 0; l <= maxGen; l += 1) byGen.set(l, []);
-  for (const p of persons) {
+  for (const p of connectedPersons) {
     const l = generation.get(p.id) ?? 0;
     byGen.get(l)?.push(p.id);
   }
@@ -357,15 +382,15 @@ export function layoutFamilyTree(
   const shiftSubtree = (
     parentId: string,
     shiftAmount: number,
-    visited = new Set<string>(),
+    visited: Set<string>,
   ) => {
-    if (visited.has(parentId)) return;
-    visited.add(parentId);
     for (const childId of childrenByParent.get(parentId) ?? []) {
-      if (posX.has(childId)) {
+      if (posX.has(childId) && !visited.has(childId)) {
+        visited.add(childId);
         posX.set(childId, (posX.get(childId) ?? 0) + shiftAmount);
         for (const sp of spousesOf.get(childId) ?? []) {
           if (posX.has(sp) && !visited.has(sp)) {
+            visited.add(sp);
             posX.set(sp, (posX.get(sp) ?? 0) + shiftAmount);
           }
         }
@@ -386,10 +411,14 @@ export function layoutFamilyTree(
         const requiredX = prevX + width + nodeSep;
         if (currX < requiredX) {
           const shift = requiredX - currX;
+          const shiftedInSweep = new Set<string>();
           for (let j = i; j < nodes.length; j += 1) {
             const nId = nodes[j];
-            posX.set(nId, (posX.get(nId) ?? 0) + shift);
-            shiftSubtree(nId, shift);
+            if (!shiftedInSweep.has(nId)) {
+              shiftedInSweep.add(nId);
+              posX.set(nId, (posX.get(nId) ?? 0) + shift);
+            }
+            shiftSubtree(nId, shift, shiftedInSweep);
           }
         }
       }
@@ -403,12 +432,29 @@ export function layoutFamilyTree(
   const xOffset = Number.isFinite(globalMinX) ? marginX - globalMinX : 0;
 
   const positions: Record<string, { x: number; y: number }> = {};
-  for (const person of persons) {
+  for (const person of connectedPersons) {
     const l = generation.get(person.id) ?? 0;
     positions[person.id] = {
       x: Math.round((posX.get(person.id) ?? marginX) + xOffset),
       y: Math.round(marginY + l * (height + rankSep)),
     };
+  }
+
+  // Position independent persons cleanly to the right of the connected family tree
+  if (independentPersons.length > 0) {
+    const treeMaxX = Math.max(
+      ...connectedPersons.map((p) => positions[p.id].x + width),
+    );
+    const soloStartX = treeMaxX + nodeSep * 1.5;
+    const maxRows = Math.max(3, maxGen + 1);
+    independentPersons.forEach((person, index) => {
+      const col = Math.floor(index / maxRows);
+      const row = index % maxRows;
+      positions[person.id] = {
+        x: Math.round(soloStartX + col * (width + nodeSep)),
+        y: Math.round(marginY + row * (height + rankSep)),
+      };
+    });
   }
 
   return positions;
