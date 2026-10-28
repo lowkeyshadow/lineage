@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
+  LayoutGrid,
   LogOut,
   Menu,
   Moon,
@@ -147,11 +148,32 @@ export function Navbar({
               <Plus className="h-3.5 w-3.5" />
               <span className="hidden md:inline">New</span>
             </button>
+
+            <button
+              type="button"
+              onClick={onGoHome}
+              title="All Lineages (/home)"
+              className="inline-flex h-9 items-center gap-1 rounded-full border border-ink/15 bg-white px-2.5 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Home</span>
+            </button>
           </>
         ) : current ? (
-          <span className="truncate text-xs font-semibold text-ink dark:text-zinc-100">
-            {current.name}
-          </span>
+          <>
+            <span className="truncate text-xs font-semibold text-ink dark:text-zinc-100">
+              {current.name}
+            </span>
+            <button
+              type="button"
+              onClick={onGoHome}
+              title="All Lineages (/home)"
+              className="inline-flex h-9 items-center gap-1 rounded-full border border-ink/15 bg-white px-2.5 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Home</span>
+            </button>
+          </>
         ) : null}
 
         {current && onEditLineage && (

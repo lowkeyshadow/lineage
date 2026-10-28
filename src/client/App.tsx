@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   GitBranch,
+  LayoutGrid,
   Loader2,
   Plus,
   Sparkles,
@@ -15,9 +16,17 @@ import { LineageModal } from './components/modals/LineageModal';
 import { RecycleBinModal } from './components/modals/RecycleBinModal';
 import { ShareModal } from './components/modals/ShareModal';
 import { ManageAdminsModal } from './components/admin/ManageAdminsModal';
+import { HomeDashboard } from './components/dashboard/HomeDashboard';
 import { GoogleIcon } from './components/ui/GoogleButton';
 import { api, ApiError } from './lib/api';
 import { createDemoData } from './lib/demo';
+import {
+  clearGuestHistory,
+  getGuestHistory,
+  removeGuestHistory,
+  saveGuestHistory,
+  type GuestHistoryEntry,
+} from './lib/guestHistory';
 import { NODE_HEIGHT, NODE_WIDTH, layoutPersons } from './lib/layout';
 import type {
   AdminPermissions,
@@ -205,6 +214,16 @@ function parseInitialLineageId(): string | null {
   return searchParam ? decodeURIComponent(searchParam) : null;
 }
 
+type AppRoute = 'landing' | 'home' | 'tree';
+
+function parseInitialRoute(): { route: AppRoute; lineageId: string | null } {
+  if (typeof window === 'undefined') return { route: 'landing', lineageId: null };
+  const lineageId = parseInitialLineageId();
+  if (lineageId) return { route: 'tree', lineageId };
+  if (window.location.pathname === '/home') return { route: 'home', lineageId: null };
+  return { route: 'landing', lineageId: null };
+}
+
 interface TreeCacheEntry {
   lineage: Lineage;
   role: LineageRole;
@@ -286,11 +305,14 @@ function persistStoredProposals(
 }
 
 export function App() {
-  const initialTargetId = useMemo(() => parseInitialLineageId(), []);
+  const initialRouteInfo = useRef(parseInitialRoute());
+  const initialTargetId = useMemo(() => initialRouteInfo.current.lineageId, []);
   const cachedInitial = useMemo(() => {
     return initialTargetId ? getTreeFromCache(initialTargetId) : null;
   }, [initialTargetId]);
 
+  const [route, setRoute] = useState<AppRoute>(initialRouteInfo.current.route);
+  const [guestHistory, setGuestHistory] = useState<GuestHistoryEntry[]>(() => getGuestHistory());
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [lineages, setLineages] = useState<Lineage[]>([]);
@@ -344,12 +366,38 @@ export function App() {
     setProposals([]);
     setRole(null);
     setPermissions(NO_PERMISSIONS);
-    window.history.pushState(null, '', '/');
+    setRoute('home');
+    if (typeof window !== 'undefined' && window.location.pathname !== '/home') {
+      window.history.pushState(null, '', '/home');
+    }
   }, []);
+
+  const goLanding = useCallback(() => {
+    setInspector(null);
+    setCurrent(null);
+    lastLoadedTreeIdRef.current = null;
+    setPersons([]);
+    setRelationships([]);
+    setProposals([]);
+    setRole(null);
+    setPermissions(NO_PERMISSIONS);
+    setRoute('landing');
+    if (typeof window !== 'undefined' && window.location.pathname !== '/') {
+      window.history.pushState(null, '', '/');
+    }
+  }, []);
+
+  const handleBrandClick = useCallback(() => {
+    if (user || guestHistory.length > 0) {
+      goHome();
+    } else {
+      goLanding();
+    }
+  }, [user, guestHistory.length, goHome, goLanding]);
 
   const setBrowserUrl = (lineageId: string | null) => {
     if (typeof window === 'undefined') return;
-    const target = lineageId ? `/l/${lineageId}` : '/';
+    const target = lineageId ? `/l/${lineageId}` : route === 'home' ? '/home' : '/';
     if (window.location.pathname !== target || window.location.search) {
       window.history.replaceState({}, '', target);
     }
@@ -426,6 +474,10 @@ export function App() {
         .then((result) => setBinItems(result.bin))
         .catch(() => {});
     }
+    if (!user) {
+      saveGuestHistory(data.lineage);
+      setGuestHistory(getGuestHistory());
+    }
     pruneFulfilledProposals(data.persons, data.lineage.id, user);
     setRole(data.role ?? null);
     setPermissions(data.permissions ?? NO_PERMISSIONS);
@@ -487,6 +539,7 @@ export function App() {
           );
           setRole(treeResult.role ?? null);
           setPermissions(treeResult.permissions ?? NO_PERMISSIONS);
+          setRoute('tree');
           setBrowserUrl(treeResult.lineage.id);
           if (meResult.user) {
             setLineages((existing) =>
@@ -494,6 +547,9 @@ export function App() {
                 ? existing
                 : [treeResult.lineage, ...existing],
             );
+          } else {
+            saveGuestHistory(treeResult.lineage);
+            setGuestHistory(getGuestHistory());
           }
           setTreeInCache(treeResult.lineage.id, {
             lineage: treeResult.lineage,
@@ -518,8 +574,13 @@ export function App() {
 
           if (initial) {
             setCurrent(initial);
+            setRoute('tree');
             setBrowserUrl(initial.id);
           }
+        } else if (initialRouteInfo.current.route === 'home') {
+          setRoute('home');
+        } else {
+          setRoute('landing');
         }
       } catch (error) {
         if (!cancelled) {
@@ -633,6 +694,7 @@ export function App() {
         loadDemo();
         return;
       }
+      setRoute('tree');
       const found = lineages.find((lineage) => lineage.id === lineageId);
       setDemoMode(false);
       setProposals([]);
@@ -681,15 +743,45 @@ export function App() {
   useEffect(() => {
     const handlePopState = () => {
       const targetId = parseInitialLineageId();
-      if (!targetId) {
-        goHome();
-        return;
+      if (targetId) {
+        setRoute('tree');
+        selectLineage(targetId);
+      } else if (window.location.pathname === '/home') {
+        setCurrent(null);
+        setRoute('home');
+      } else {
+        setCurrent(null);
+        setRoute('landing');
       }
-      selectLineage(targetId);
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [goHome, selectLineage]);
+  }, [selectLineage]);
+
+  const handleRemoveFromHistory = useCallback(
+    async (lineageId: string) => {
+      if (user) {
+        try {
+          await api.removeLineageHistory(lineageId);
+          setLineages((prev) => prev.filter((l) => l.id !== lineageId));
+          if (current?.id === lineageId) {
+            goHome();
+          }
+          notify('Removed from your lineages.', 'success');
+        } catch (error) {
+          notify(errorMessage(error), 'error');
+        }
+      } else {
+        removeGuestHistory(lineageId);
+        setGuestHistory(getGuestHistory());
+        if (current?.id === lineageId) {
+          goHome();
+        }
+        notify('Removed from device history.', 'success');
+      }
+    },
+    [user, current?.id, goHome, notify],
+  );
 
   const handleDevSignIn = async () => {
     try {
@@ -721,6 +813,7 @@ export function App() {
         setRole(null);
         setPermissions(NO_PERMISSIONS);
         setProposals([]);
+        setRoute('landing');
         setBrowserUrl(null);
       }
       notify('Signed out.', 'success');
@@ -735,16 +828,18 @@ export function App() {
     visibility: Visibility;
   }) => {
     const result = await api.createLineage(input);
-    setLineages((currentList) => [...currentList, result.lineage]);
+    const created = { ...result.lineage, role: 'owner' as const };
+    setLineages((currentList) => [created, ...currentList]);
     setDemoMode(false);
-    lastLoadedTreeIdRef.current = result.lineage.id;
-    setCurrent(result.lineage);
+    lastLoadedTreeIdRef.current = created.id;
+    setCurrent(created);
     setPersons([]);
     setRelationships([]);
     setProposals([]);
     setRole('owner');
-    setPermissions(result.lineage.permissions ?? DEMO_PERMISSIONS);
-    setBrowserUrl(result.lineage.id);
+    setPermissions(created.permissions ?? DEMO_PERMISSIONS);
+    setRoute('tree');
+    setBrowserUrl(created.id);
     notify('Lineage created. Add the first person to begin.', 'success');
   };
 
@@ -1857,7 +1952,7 @@ export function App() {
         canEdit={canEdit && Boolean(current)}
         canDelete={canDelete && Boolean(current)}
         binCount={binCount}
-        onGoHome={goHome}
+        onGoHome={handleBrandClick}
         onSelectLineage={selectLineage}
         onCreateLineage={() => {
           setLineageToEdit(null);
@@ -1950,11 +2045,28 @@ export function App() {
               }
             />
           )
+        ) : route === 'home' ? (
+          <HomeDashboard
+            user={user}
+            lineages={lineages}
+            guestHistory={guestHistory}
+            onStartLineage={() => {
+              setLineageToEdit(null);
+              setLineageModalOpen(true);
+            }}
+            onOpenLineage={(lineage) => selectLineage(lineage.id)}
+            onRemoveFromHistory={handleRemoveFromHistory}
+            onSignIn={handleSignIn}
+          />
         ) : (
           <Landing
             signedIn={Boolean(user)}
             canDevSignIn={(config?.environment ?? 'production') !== 'production'}
-            onCreateLineage={() => setLineageModalOpen(true)}
+            onCreateLineage={() => {
+              setLineageToEdit(null);
+              setLineageModalOpen(true);
+            }}
+            onGoDashboard={goHome}
             onSignIn={handleSignIn}
             onDevSignIn={handleDevSignIn}
           />
@@ -2100,12 +2212,14 @@ function Landing({
   signedIn,
   canDevSignIn,
   onCreateLineage,
+  onGoDashboard,
   onSignIn,
   onDevSignIn,
 }: {
   signedIn: boolean;
   canDevSignIn: boolean;
   onCreateLineage: () => void;
+  onGoDashboard?: () => void;
   onSignIn: () => void;
   onDevSignIn: () => void;
 }) {
@@ -2133,6 +2247,15 @@ function Landing({
             >
               <Plus className="h-4 w-4" /> Start a lineage
             </button>
+            {signedIn && onGoDashboard && (
+              <button
+                type="button"
+                onClick={onGoDashboard}
+                className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-white/80 px-5 py-2.5 text-sm font-medium text-ink transition hover:bg-white dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-100 dark:hover:bg-zinc-800"
+              >
+                <LayoutGrid className="h-4 w-4" /> Go to Dashboard
+              </button>
+            )}
             {!signedIn && (
               <button
                 type="button"

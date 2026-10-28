@@ -241,11 +241,32 @@ export const usersRelations = relations(users, ({ many }) => ({
   authoredLineages: many(lineages),
   adminRoles: many(lineageAdmins),
   proposals: many(proposals),
+  lineageViews: many(userLineageViews),
 }));
 
 export const sessionsRelations = relations(sessions, ({ one }) => ({
   user: one(users, { fields: [sessions.userId], references: [users.id] }),
 }));
+
+export const userLineageViews = sqliteTable(
+  'user_lineage_views',
+  {
+    id: id(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    lineageId: text('lineage_id')
+      .notNull()
+      .references(() => lineages.id, { onDelete: 'cascade' }),
+    viewedAt: integer('viewed_at', { mode: 'timestamp' })
+      .notNull()
+      .default(sql`(unixepoch())`),
+  },
+  (t) => [
+    uniqueIndex('user_lineage_views_user_lineage_idx').on(t.userId, t.lineageId),
+    index('user_lineage_views_user_id_idx').on(t.userId),
+  ],
+);
 
 export const lineagesRelations = relations(lineages, ({ one, many }) => ({
   creator: one(users, {
@@ -256,6 +277,7 @@ export const lineagesRelations = relations(lineages, ({ one, many }) => ({
   persons: many(persons),
   relationships: many(relationships),
   proposals: many(proposals),
+  views: many(userLineageViews),
 }));
 
 export const lineageAdminsRelations = relations(lineageAdmins, ({ one }) => ({
@@ -266,6 +288,17 @@ export const lineageAdminsRelations = relations(lineageAdmins, ({ one }) => ({
   user: one(users, {
     fields: [lineageAdmins.userId],
     references: [users.id],
+  }),
+}));
+
+export const userLineageViewsRelations = relations(userLineageViews, ({ one }) => ({
+  user: one(users, {
+    fields: [userLineageViews.userId],
+    references: [users.id],
+  }),
+  lineage: one(lineages, {
+    fields: [userLineageViews.lineageId],
+    references: [lineages.id],
   }),
 }));
 
@@ -328,3 +361,5 @@ export type Proposal = typeof proposals.$inferSelect;
 export type NewProposal = typeof proposals.$inferInsert;
 export type ProposalChange = typeof proposalChanges.$inferSelect;
 export type NewProposalChange = typeof proposalChanges.$inferInsert;
+export type UserLineageView = typeof userLineageViews.$inferSelect;
+export type NewUserLineageView = typeof userLineageViews.$inferInsert;

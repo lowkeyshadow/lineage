@@ -1,8 +1,9 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { and, count, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
-import { lineageAdmins, lineages, persons, relationships, users } from '../db/schema';
+import { and, count, desc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm';
+import { lineageAdmins, lineages, persons, relationships, userLineageViews, users } from '../db/schema';
 import {
+  canViewLineage,
   getLineageAccess,
   requireLineageAdmin,
   requireLineageOwner,
@@ -16,6 +17,7 @@ const lineagesRoute = new Hono<AppEnv>();
 
 const VISIBILITIES = ['public', 'unlisted', 'private'] as const;
 type Visibility = (typeof VISIBILITIES)[number];
+type DashboardLineageRole = 'owner' | 'admin' | 'member' | 'shared';
 
 function quickHash(str: string): string {
   let hash = 2166136261;
@@ -79,9 +81,19 @@ lineagesRoute.get('/', async (c) => {
     memberships.map((membership) => [membership.lineageId, membership.role]),
   );
 
+  const viewed = await db
+    .select({ lineageId: userLineageViews.lineageId })
+    .from(userLineageViews)
+    .where(eq(userLineageViews.userId, user.id));
+
+  const viewedLineageIds = viewed.map((v) => v.lineageId);
+
   const scopes = [eq(lineages.createdBy, user.id)];
   if (memberships.length > 0) {
     scopes.push(inArray(lineages.id, memberships.map((m) => m.lineageId)));
+  }
+  if (viewedLineageIds.length > 0) {
+    scopes.push(inArray(lineages.id, viewedLineageIds));
   }
 
   const rows = await db
@@ -91,10 +103,24 @@ lineagesRoute.get('/', async (c) => {
     .orderBy(desc(lineages.updatedAt));
 
   return c.json({
-    lineages: rows.map((lineage) => ({
-      ...lineage,
-      role: roleByLineage.get(lineage.id) ?? null,
-    })),
+    lineages: rows
+      .filter((lineage) => {
+        if (lineage.visibility === 'private') {
+          return lineage.createdBy === user.id || roleByLineage.has(lineage.id);
+        }
+        return true;
+      })
+      .map((lineage) => {
+        let role: DashboardLineageRole;
+        if (lineage.createdBy === user.id) {
+          role = 'owner';
+        } else if (roleByLineage.has(lineage.id)) {
+          role = roleByLineage.get(lineage.id) as DashboardLineageRole;
+        } else {
+          role = 'shared';
+        }
+        return { ...lineage, role };
+      }),
   });
 });
 
@@ -227,9 +253,73 @@ lineagesRoute.delete('/:id', async (c) => {
   return c.json({ ok: true });
 });
 
+lineagesRoute.delete('/:id/history', async (c) => {
+  const user = requireUser(c);
+  const { db } = c.var;
+
+  const lineage = await db
+    .select()
+    .from(lineages)
+    .where(
+      or(eq(lineages.id, c.req.param('id')), eq(lineages.slug, c.req.param('id'))),
+    )
+    .get();
+
+  if (!lineage) {
+    throw new HTTPException(404, { message: 'Lineage not found' });
+  }
+
+  if (lineage.createdBy === user.id) {
+    throw new HTTPException(400, {
+      message: 'Cannot remove your own lineage from history. Use delete lineage instead.',
+    });
+  }
+
+  await db
+    .delete(userLineageViews)
+    .where(
+      and(
+        eq(userLineageViews.userId, user.id),
+        eq(userLineageViews.lineageId, lineage.id),
+      ),
+    );
+
+  await db
+    .delete(lineageAdmins)
+    .where(
+      and(
+        eq(lineageAdmins.userId, user.id),
+        eq(lineageAdmins.lineageId, lineage.id),
+        ne(lineageAdmins.role, 'owner'),
+      ),
+    );
+
+  return c.json({ ok: true });
+});
+
 lineagesRoute.get('/:id/tree', async (c) => {
   const access = await getLineageAccess(c.var.db, c.req.param('id'), c.var.user?.id ?? null);
   requireLineageView(c, access);
+
+  const user = c.var.user;
+  if (
+    user !== null &&
+    canViewLineage(access!) &&
+    access!.lineage.createdBy !== user.id
+  ) {
+    const db = c.var.db;
+    await db
+      .insert(userLineageViews)
+      .values({
+        userId: user.id,
+        lineageId: access!.lineage.id,
+        viewedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: [userLineageViews.userId, userLineageViews.lineageId],
+        set: { viewedAt: new Date() },
+      });
+  }
 
   const lineageId = access!.lineage.id;
   const isPublicViewer =

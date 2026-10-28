@@ -17,14 +17,27 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 
 ## 2. Permalinks & Route Architecture
 
-### Canonical `/l/:id` URLs
-- All lineages use permanent unguessable UUIDs: `/l/<uuid>` (e.g. `/l/a887131f-602b-445b-a9cf-6658eb240f45`).
+### Canonical Route Architecture
+- **`/` (Public Landing Page)**: The introductory onboarding and marketing page with hero value proposition, "Start a lineage", Google authentication, and guest onboarding.
+- **`/home` (Home Dashboard)**: The central hub for authenticated users and returning guests:
+  - **Signed-in Users**: Displays **My Lineages** (owned/administered lineages) and **Shared with Me** (lineages where user is a member or visited via shared link). Each shared lineage card provides a **Remove from list** action (`DELETE /api/lineages/:id/history`).
+  - **Guest Users**: Displays **Recently Viewed on this Device** backed by browser `localStorage` (`lineage_guest_history`), with one-click **Remove** per tree, plus a prompt to sign in with Google to sync across devices.
+- **`/l/:id` (Lineage Canvas)**: All lineages use permanent unguessable UUIDs: `/l/<uuid>` (e.g. `/l/a887131f-602b-445b-a9cf-6658eb240f45`).
 - **Never use `/pub/` or `/priv/` in URLs**:
   - Tree visibility can change at any time (public $\leftrightarrow$ private). URLs must remain permanent so shared links, emails, and bookmarks never break.
   - Opaque URLs prevent leaking privacy metadata to network monitors or referrer headers.
 - **Never use raw slugs in URLs**: Raw names in URLs can be guessed, collide, or change upon renaming.
 - **Backward Compatibility**: The client router gracefully handles legacy `/p/:id`, `/tree/:id`, and `?lineage=<id>` parameters.
-- **Brand Home Action**: Clicking the Lineage logo/brand in the navbar always resets to the root landing/dashboard (`/`).
+- **Brand Home Action**: Clicking the Lineage logo/brand in the navbar navigates to `/home` for authenticated users (or `/` for unauthenticated visitors without history).
+
+### Shared Lineages History & Removal Protocol
+- **Automatic Visit Tracking (Signed-in Users)**: When an authenticated user accesses any shared public or unlisted lineage (`/l/:id`), the backend auto-records/touches their view in `user_lineage_views`.
+- **Unified Lineage Listing**: `GET /api/lineages` aggregates:
+  1. Authored lineages (`role: 'owner'`).
+  2. Member/admin assignments (`role: 'admin' | 'member'`).
+  3. Shared lineages visited by the user (`role: 'shared'`).
+- **History Removal**: Authenticated users can remove any shared or viewed lineage from their list via `DELETE /api/lineages/:id/history`. If the user is an invited `member`, it removes their membership; if viewed, it deletes their `user_lineage_views` record. Owners cannot remove their own authored lineages via this endpoint (they must use lineage deletion).
+- **Guest Local History**: Unauthenticated visitors store recently viewed lineage metadata in `localStorage` under `lineage_guest_history`. They can view their recent lineages on `/home` and remove them from browser storage at any time.
 
 ---
 

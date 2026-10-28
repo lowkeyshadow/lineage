@@ -252,6 +252,11 @@ export const api = {
       method: 'DELETE',
     }),
 
+  removeLineageHistory: (lineageId: string) =>
+    request<{ ok: boolean }>(`/api/lineages/${lineageId}/history`, {
+      method: 'DELETE',
+    }),
+
   uploadMedia: async (file: Blob, filename: string, lineageId?: string) => {
     const form = new FormData();
     form.set('file', file, filename);
