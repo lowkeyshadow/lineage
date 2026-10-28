@@ -75,6 +75,9 @@ export function FamilyTreeCanvas({
           canEdit,
           isDraft: Boolean(person.isDraft),
           draftLabel: person.draftLabel,
+          hasPendingUpdate: person.hasPendingUpdate,
+          isProposedNew: person.isProposedNew,
+          pendingProposal: person.pendingProposal,
           onAddRelation,
           onOpenPerson,
         },
@@ -95,7 +98,11 @@ export function FamilyTreeCanvas({
           target: relationship.toPersonId,
           sourceHandle: horizontal ? 'right-source' : 'bottom-source',
           targetHandle: horizontal ? 'left-target' : 'top-target',
-          data: { kind: relationship.type, label: relationship.label },
+          data: {
+            kind: relationship.type,
+            label: relationship.label,
+            isProposed: relationship.isProposed,
+          },
           selectable: false,
           focusable: false,
         };
@@ -156,13 +163,13 @@ export function FamilyTreeCanvas({
         zoomOnDoubleClick={false}
         nodesConnectable={false}
         elementsSelectable
-        className="bg-[#f6f1e7] dark:bg-zinc-950"
+        className="bg-[#f6f1e7] dark:bg-[#090909]"
       >
         <Background
           variant={BackgroundVariant.Dots}
-          gap={28}
-          size={1.4}
-          color={isDark ? '#27272a' : '#e4e4e7'}
+          gap={26}
+          size={1.2}
+          color={isDark ? 'rgba(255, 255, 255, 0.22)' : '#e4e4e7'}
         />
         <Controls
           showInteractive={false}
@@ -178,7 +185,7 @@ export function FamilyTreeCanvas({
             return isDark ? '#cdbfa8' : '#b5a68f';
           }}
           maskColor={
-            isDark ? 'rgba(9,9,11,0.75)' : 'rgba(246,241,231,0.75)'
+            isDark ? 'rgba(9,9,9,0.75)' : 'rgba(246,241,231,0.75)'
           }
           className="!rounded-xl !border !border-ink/10 !bg-white/90 dark:!border-zinc-700 dark:!bg-zinc-900/90"
         />

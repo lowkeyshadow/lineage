@@ -11,6 +11,7 @@ import { useTheme } from '../../hooks/useTheme';
 export interface FamilyEdgeData extends Record<string, unknown> {
   kind: 'parent' | 'spouse' | 'sibling' | 'guardian';
   label?: string | null;
+  isProposed?: boolean;
 }
 
 export type FamilyEdgeType = Edge<FamilyEdgeData, 'family'>;
@@ -52,7 +53,15 @@ export function FamilyEdge({
 
   const { theme } = useTheme();
   const kind = data?.kind ?? 'parent';
-  const style = theme === 'dark' ? DARK_STYLES[kind] : STYLES[kind];
+  const style = data?.isProposed
+    ? {
+        stroke: theme === 'dark' ? '#38bdf8' : '#0ea5e9',
+        strokeWidth: 2,
+        strokeDasharray: '5 4',
+      }
+    : theme === 'dark'
+      ? DARK_STYLES[kind]
+      : STYLES[kind];
 
   return (
     <>

@@ -51,6 +51,9 @@ export interface Person {
   draftLabel?: string;
   draftRelation?: RelationKind;
   draftAnchorId?: string;
+  hasPendingUpdate?: boolean;
+  isProposedNew?: boolean;
+  pendingProposal?: Proposal;
 }
 
 export interface Relationship {
@@ -62,6 +65,7 @@ export interface Relationship {
   label: string | null;
   createdAt: string;
   updatedAt: string;
+  isProposed?: boolean;
 }
 
 export interface ProposalChange {
@@ -89,6 +93,24 @@ export interface Proposal {
   createdAt: string;
   updatedAt: string;
   changes?: ProposalChange[];
+}
+
+export interface PersonHistoryEntry {
+  changeId: string;
+  proposalId: string;
+  entity: 'person' | 'relationship';
+  action: 'create' | 'update' | 'delete';
+  entityId: string | null;
+  payload: Record<string, unknown> | null;
+  changeCreatedAt: string | null;
+  status: Proposal['status'];
+  note: string | null;
+  submitterName: string | null;
+  submitterEmail: string | null;
+  userId: string | null;
+  reviewedAt: string | null;
+  rejectReason: string | null;
+  proposalCreatedAt: string | null;
 }
 
 export interface Admin {

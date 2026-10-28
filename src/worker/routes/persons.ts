@@ -1,9 +1,15 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { and, eq } from 'drizzle-orm';
-import { persons, relationships } from '../db/schema';
+import { and, desc, eq, or } from 'drizzle-orm';
+import {
+  persons,
+  proposalChanges,
+  proposals,
+  relationships,
+} from '../db/schema';
 import {
   getLineageAccess,
+  requireLineageAdmin,
   requireLineagePermission,
 } from '../lib/access';
 import type { AppEnv } from '../types';
@@ -250,6 +256,72 @@ personsRoute.patch('/:lineageId/persons/:personId', async (c) => {
     .get();
 
   return c.json({ person });
+});
+
+personsRoute.get('/:lineageId/persons/:personId/history', async (c) => {
+  const access = requireLineageAdmin(
+    await getLineageAccess(
+      c.var.db,
+      c.req.param('lineageId'),
+      c.var.user?.id ?? null,
+    ),
+  );
+  const personId = c.req.param('personId');
+
+  const rows = await c.var.db
+    .select({
+      changeId: proposalChanges.id,
+      proposalId: proposalChanges.proposalId,
+      entity: proposalChanges.entity,
+      action: proposalChanges.action,
+      entityId: proposalChanges.entityId,
+      payload: proposalChanges.payload,
+      changeCreatedAt: proposalChanges.createdAt,
+      status: proposals.status,
+      note: proposals.note,
+      submitterName: proposals.submitterName,
+      submitterEmail: proposals.submitterEmail,
+      userId: proposals.userId,
+      reviewedAt: proposals.reviewedAt,
+      rejectReason: proposals.rejectReason,
+      proposalCreatedAt: proposals.createdAt,
+    })
+    .from(proposalChanges)
+    .innerJoin(proposals, eq(proposalChanges.proposalId, proposals.id))
+    .where(
+      and(
+        eq(proposals.lineageId, access.lineage.id),
+        or(
+          eq(proposalChanges.entityId, personId),
+          eq(proposalChanges.proposalId, personId),
+        ),
+      ),
+    )
+    .orderBy(desc(proposals.createdAt));
+
+  const safePayload = (raw: unknown): Record<string, unknown> | null => {
+    if (!raw) return null;
+    if (typeof raw === 'string') {
+      try {
+        const parsed = JSON.parse(raw);
+        return typeof parsed === 'object' && parsed !== null
+          ? (parsed as Record<string, unknown>)
+          : null;
+      } catch {
+        return null;
+      }
+    }
+    return typeof raw === 'object' && raw !== null
+      ? (raw as Record<string, unknown>)
+      : null;
+  };
+
+  const history = rows.map((row) => ({
+    ...row,
+    payload: safePayload(row.payload),
+  }));
+
+  return c.json({ history });
 });
 
 personsRoute.delete('/:lineageId/persons/:personId', async (c) => {

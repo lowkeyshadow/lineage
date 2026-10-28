@@ -5,6 +5,7 @@ import type {
   Lineage,
   Person,
   PersonDraft,
+  PersonHistoryEntry,
   Proposal,
   Relationship,
   RelationKind,
@@ -123,6 +124,11 @@ export const api = {
     request<{ ok: boolean }>(
       `/api/lineages/${lineageId}/persons/${personId}`,
       { method: 'DELETE' },
+    ),
+
+  getPersonHistory: (lineageId: string, personId: string) =>
+    request<{ history: PersonHistoryEntry[] }>(
+      `/api/lineages/${lineageId}/persons/${personId}/history`,
     ),
 
   listProposals: (lineageId: string, status = 'pending') =>

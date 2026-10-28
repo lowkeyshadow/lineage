@@ -15,6 +15,7 @@ import { LineageModal } from './components/modals/LineageModal';
 import { ShareModal } from './components/modals/ShareModal';
 import { ProposalDrawer } from './components/proposals/ProposalDrawer';
 import { ManageAdminsModal } from './components/admin/ManageAdminsModal';
+import { GoogleIcon } from './components/ui/GoogleButton';
 import { api, ApiError } from './lib/api';
 import { createDemoData } from './lib/demo';
 import { layoutPersons } from './lib/layout';
@@ -51,6 +52,7 @@ interface InspectorTarget {
   isDraft: boolean;
   relation: RelationKind | null;
   anchorPersonId: string | null;
+  proposal?: Proposal | null;
 }
 
 function draftLabelFor(
@@ -531,6 +533,7 @@ export function App() {
       isDraft: true,
       relation,
       anchorPersonId: anchor.id,
+      proposal: null,
     });
   };
 
@@ -540,6 +543,7 @@ export function App() {
       isDraft: Boolean(person.isDraft),
       relation: person.draftRelation ?? null,
       anchorPersonId: person.draftAnchorId ?? null,
+      proposal: person.pendingProposal ?? null,
     });
   };
 
@@ -890,8 +894,111 @@ export function App() {
   const showProposals = Boolean(current) && (demoMode || (isAdminOrOwner && canApprove));
   const showAdmins = Boolean(current) && (demoMode || isAdminOrOwner);
 
+  const pendingProposals = proposals.filter(
+    (proposal) => proposal.status === 'pending',
+  );
+  const pendingUpdateByPerson = new Map<string, Proposal>();
+  const proposedCreates: Array<{
+    proposal: Proposal;
+    payload: Record<string, unknown>;
+  }> = [];
+
+  if (isAdminOrOwner) {
+    for (const proposal of pendingProposals) {
+      let addedCreate = false;
+      for (const change of proposal.changes ?? []) {
+        if (change.entity !== 'person') continue;
+        if (change.action === 'update' && change.entityId) {
+          if (!pendingUpdateByPerson.has(change.entityId)) {
+            pendingUpdateByPerson.set(change.entityId, proposal);
+          }
+        } else if (change.action === 'create' && !addedCreate) {
+          proposedCreates.push({ proposal, payload: change.payload ?? {} });
+          addedCreate = true;
+        }
+      }
+    }
+  }
+
+  const textOrNull = (value: unknown): string | null =>
+    typeof value === 'string' && value.length > 0 ? value : null;
+  const genderOf = (value: unknown): Person['gender'] =>
+    value === 'male' || value === 'female' || value === 'other'
+      ? value
+      : 'unknown';
+
+  const canvasPersons: Person[] = isAdminOrOwner
+    ? [
+        ...persons.map((person) => {
+          const proposal = pendingUpdateByPerson.get(person.id);
+          return proposal
+            ? { ...person, hasPendingUpdate: true, pendingProposal: proposal }
+            : person;
+        }),
+        ...proposedCreates.map(({ proposal, payload }) => ({
+          id: proposal.id,
+          lineageId: current?.id ?? '',
+          name:
+            typeof payload.name === 'string' && payload.name.trim().length > 0
+              ? payload.name
+              : 'New Person',
+          maidenName: textOrNull(payload.maidenName),
+          gender: genderOf(payload.gender),
+          birthDate: textOrNull(payload.birthDate),
+          deathDate: textOrNull(payload.deathDate),
+          birthPlace: textOrNull(payload.birthPlace),
+          deathPlace: textOrNull(payload.deathPlace),
+          bio: textOrNull(payload.bio),
+          photoKey: textOrNull(payload.photoKey),
+          positionX: null,
+          positionY: null,
+          createdBy: proposal.userId,
+          createdAt: proposal.createdAt,
+          updatedAt: proposal.updatedAt,
+          isProposedNew: true,
+          pendingProposal: proposal,
+        })),
+      ]
+    : persons;
+
+  const proposedRelationships: Relationship[] = [];
+  if (isAdminOrOwner) {
+    for (const { proposal, payload } of proposedCreates) {
+      const relation = payload.relation;
+      if (!isRecord(relation) || typeof relation.anchorPersonId !== 'string') {
+        continue;
+      }
+      let fromPersonId = proposal.id;
+      let toPersonId = relation.anchorPersonId;
+      let type: Relationship['type'] = 'parent';
+      if (relation.type === 'child') {
+        fromPersonId = relation.anchorPersonId;
+        toPersonId = proposal.id;
+      } else if (relation.type === 'spouse') {
+        type = 'spouse';
+      } else if (relation.type === 'sibling') {
+        type = 'sibling';
+      }
+      proposedRelationships.push({
+        id: `proposal-rel-${proposal.id}`,
+        lineageId: current?.id ?? '',
+        fromPersonId,
+        toPersonId,
+        type,
+        label: null,
+        createdAt: proposal.createdAt,
+        updatedAt: proposal.updatedAt,
+        isProposed: true,
+      });
+    }
+  }
+
+  const canvasRelationships: Relationship[] = isAdminOrOwner
+    ? [...relationships, ...proposedRelationships]
+    : relationships;
+
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-parchment text-ink dark:bg-zinc-950 dark:text-zinc-100">
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-parchment text-ink dark:bg-[#090909] dark:text-zinc-100">
       <Navbar
         user={user}
         lineages={lineages}
@@ -936,7 +1043,7 @@ export function App() {
             <div className="flex h-full items-center justify-center">
               <Loader2 className="h-6 w-6 animate-spin text-ink/40 dark:text-zinc-500" />
             </div>
-          ) : persons.length === 0 ? (
+          ) : canvasPersons.length === 0 ? (
             <EmptyTree
               canEdit={canEdit}
               signedIn={Boolean(user)}
@@ -946,14 +1053,15 @@ export function App() {
                   isDraft: true,
                   relation: null,
                   anchorPersonId: null,
+                  proposal: null,
                 })
               }
               onSignIn={handleSignIn}
             />
           ) : (
             <FamilyTreeCanvas
-              persons={persons}
-              relationships={relationships}
+              persons={canvasPersons}
+              relationships={canvasRelationships}
               proposals={proposals}
               canEdit={canEdit}
               autoAlignSignal={autoAlignSignal}
@@ -1018,6 +1126,10 @@ export function App() {
         user={user}
         lineageId={current?.id ?? null}
         turnstileSiteKey={config?.turnstileSiteKey ?? null}
+        proposal={inspector?.proposal ?? null}
+        isAdminOrOwner={isAdminOrOwner}
+        onApproveProposal={handleApproveProposal}
+        onRejectProposal={handleRejectProposal}
         onSavePerson={handleSavePerson}
         onSaveEdits={handleSaveEdits}
         onDeletePerson={canEdit ? handleDeletePerson : undefined}
@@ -1065,6 +1177,7 @@ export function App() {
         onUpdate={handleUpdateLineage}
         lineageToEdit={lineageToEdit}
         signedIn={Boolean(user)}
+        onSignIn={handleSignIn}
       />
     </div>
   );
@@ -1160,6 +1273,7 @@ function Landing({
                 onClick={onSignIn}
                 className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-white/80 px-5 py-2.5 text-sm font-medium text-ink transition hover:bg-white dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-100 dark:hover:bg-zinc-800"
               >
+                <GoogleIcon className="h-[18px] w-[18px]" />
                 Sign in with Google
               </button>
             )}

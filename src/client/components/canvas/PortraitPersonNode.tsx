@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { Plus, UserRound } from 'lucide-react';
-import type { Person, RelationKind } from '../../lib/types';
+import type { Person, Proposal, RelationKind } from '../../lib/types';
 import { cn, initials, lifeSpan, personImage } from '../../lib/utils';
 
 export interface PersonNodeData extends Record<string, unknown> {
@@ -10,6 +10,9 @@ export interface PersonNodeData extends Record<string, unknown> {
   canEdit: boolean;
   isDraft?: boolean;
   draftLabel?: string;
+  hasPendingUpdate?: boolean;
+  isProposedNew?: boolean;
+  pendingProposal?: Proposal;
   onAddRelation: (
     anchorPersonId: string,
     relation: RelationKind,
@@ -73,6 +76,8 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
     pendingCount,
     isDraft,
     draftLabel,
+    hasPendingUpdate,
+    isProposedNew,
     onAddRelation,
     onOpenPerson,
   } = data;
@@ -192,7 +197,8 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
         </div>
       ))}
 
-      <>
+      {!isProposedNew && (
+        <>
           {(['top', 'bottom', 'left', 'right'] as Side[]).map((side) => (
             <button
               key={side}
@@ -250,11 +256,15 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
               ))}
             </div>
           )}
-      </>
+        </>
+      )}
 
       {pendingCount > 0 && (
         <div
-          className="absolute -right-2 -top-2 z-20 flex h-6 min-w-6 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-semibold text-white shadow-md ring-2 ring-parchment dark:ring-zinc-900"
+          className={cn(
+            'absolute -right-2 -top-2 z-20 flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold text-white shadow-md ring-2 ring-parchment dark:ring-zinc-900',
+            hasPendingUpdate ? 'bg-emerald-500' : 'bg-amber-500',
+          )}
           title={`${pendingCount} pending proposal change${pendingCount === 1 ? '' : 's'}`}
         >
           {pendingCount}
@@ -267,9 +277,15 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
         className={cn(
           'relative flex w-full flex-col overflow-hidden rounded-2xl border bg-white text-left transition dark:bg-zinc-900',
           'shadow-[0_10px_30px_-18px_rgba(27,26,23,0.55)] hover:shadow-[0_18px_40px_-20px_rgba(27,26,23,0.6)] dark:shadow-black/40',
-          selected
-            ? 'border-sepia ring-2 ring-sepia/30'
-            : 'border-ink/10 hover:border-sepia/50 dark:border-zinc-700 dark:hover:border-sepia/60',
+          hasPendingUpdate &&
+            'border-emerald-500 ring-2 ring-emerald-400/50 shadow-emerald-500/30',
+          isProposedNew &&
+            'border-sky-500 ring-2 ring-sky-400/50 shadow-sky-500/30 bg-sky-50/40 dark:bg-sky-950/30',
+          !hasPendingUpdate &&
+            !isProposedNew &&
+            (selected
+              ? 'border-sepia ring-2 ring-sepia/30'
+              : 'border-ink/10 hover:border-sepia/50 dark:border-zinc-700 dark:hover:border-sepia/60'),
         )}
       >
         <div className="relative m-2.5 mb-0 aspect-[3/4] overflow-hidden rounded-xl bg-gradient-to-br from-[#e7ddca] via-[#d9cbb4] to-[#c4b395] dark:from-zinc-800 dark:via-zinc-800 dark:to-zinc-700">
@@ -307,7 +323,17 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
           <p className="mt-1 text-[11px] tracking-wide text-ink/60 dark:text-zinc-400">
             {lifeSpan(person)}
           </p>
-          {pendingCount > 0 && (
+          {hasPendingUpdate && (
+            <p className="mt-1.5 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+              Proposed edit
+            </p>
+          )}
+          {isProposedNew && (
+            <p className="mt-1.5 inline-flex rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-sky-950/50 dark:text-sky-300">
+              Proposed relative
+            </p>
+          )}
+          {!hasPendingUpdate && !isProposedNew && pendingCount > 0 && (
             <p className="mt-1.5 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
               Proposed change
             </p>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { Lineage, Visibility } from '../../lib/types';
 import { Modal, ModalButton } from '../ui/Modal';
+import { GoogleButton } from '../ui/GoogleButton';
 import { inputClass } from './AddPersonModal';
 
 interface LineageModalProps {
@@ -19,6 +20,7 @@ interface LineageModalProps {
   }) => Promise<void>;
   lineageToEdit?: Lineage | null;
   signedIn: boolean;
+  onSignIn?: () => void;
 }
 
 export function LineageModal({
@@ -28,6 +30,7 @@ export function LineageModal({
   onUpdate,
   lineageToEdit,
   signedIn,
+  onSignIn,
 }: LineageModalProps) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -93,20 +96,36 @@ export function LineageModal({
       }
       size="md"
       footer={
-        <>
-          <ModalButton variant="secondary" onClick={onClose} disabled={busy}>
+        !signedIn && !isEditing ? (
+          <ModalButton variant="secondary" onClick={onClose}>
             Cancel
           </ModalButton>
-          <ModalButton onClick={submit} disabled={busy || (!isEditing && !signedIn)}>
-            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-            {isEditing ? 'Save changes' : 'Create lineage'}
-          </ModalButton>
-        </>
+        ) : (
+          <>
+            <ModalButton variant="secondary" onClick={onClose} disabled={busy}>
+              Cancel
+            </ModalButton>
+            <ModalButton onClick={submit} disabled={busy}>
+              {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+              {isEditing ? 'Save changes' : 'Create lineage'}
+            </ModalButton>
+          </>
+        )
       }
     >
       {!signedIn && !isEditing ? (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
-          Sign in with Google to create and manage a lineage.
+        <div className="rounded-2xl border border-ink/10 bg-gradient-to-br from-white/90 to-parchment/60 px-6 py-8 text-center shadow-sm dark:border-zinc-700 dark:from-zinc-800/80 dark:to-zinc-900/60">
+          <h3 className="font-display text-xl font-semibold text-ink dark:text-zinc-100">
+            Sign in to create your lineage
+          </h3>
+          <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-ink/60 dark:text-zinc-400">
+            Sign in with your Google account to create, preserve, and
+            collaborate on family trees.
+          </p>
+          <GoogleButton
+            onClick={onSignIn ?? (() => { window.location.href = '/api/auth/google'; })}
+            className="mt-6 w-full"
+          />
         </div>
       ) : (
         <div className="space-y-4">
