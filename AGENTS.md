@@ -55,8 +55,23 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 
 ## 4. Proposals & Diff Auditing Protocol
 
-### Backend Enriched Changes
-- When `GET /api/lineages/:id/proposals` is called by an authorized admin/owner, it must query `proposal_changes` for the proposal IDs and return them enriched with parsed JSON payloads.
+### Visual Canvas Proposal Highlighting (Admins & Creators Only)
+- **Modified Existing Cards (Emerald Green)**:
+  - If a pending proposal edits an existing person, that card renders with an **emerald green border & glowing ring** (`border-emerald-500 ring-2 ring-emerald-400/50 shadow-emerald-500/30`) and a *"Proposed edit"* badge.
+  - Clicking this card opens the right-side inspector drawer focused directly on the proposal diff (side-by-side photos and field diffs) with in-drawer **Approve** and **Reject** buttons.
+- **Brand New Cards (Sky Blue)**:
+  - If a pending proposal introduces a whole new relative (`action === 'create'`), it appears directly on the canvas as a **sky blue card** (`border-sky-500 ring-2 ring-sky-400/50 shadow-sky-500/30 bg-sky-50/40 dark:bg-sky-950/30`) connected by a dashed lineage edge to its anchor relative.
+  - Clicking the blue card opens the right-side inspector with its proposed vital details and one-click **Approve** / **Reject**.
+- **Proposal Isolation**: Regular members and anonymous visitors NEVER see green or blue proposal cards; they see only confirmed, approved lineage nodes.
+
+### Person Revision History & Commit Log
+- The right-side inspector drawer includes a dedicated **History** button (strictly gated to `owner` and `admin`).
+- Clicking **History** fetches the person's revision timeline via `GET /api/lineages/:id/persons/:id/history`.
+- Displays commit cards detailing:
+  - Date and exact timestamp.
+  - Author/submitter name or email.
+  - Commit status badge (Approved / Pending / Rejected).
+  - Granular field-level changes applied in that revision (only changed fields, old strikethrough $\rightarrow$ new bold).
 
 ### Visual Before/After Diffs
 - The review drawer (`ProposalDrawer.tsx`) must display:
