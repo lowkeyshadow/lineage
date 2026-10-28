@@ -553,6 +553,7 @@ export function App() {
           setRole(null);
           setPermissions(NO_PERMISSIONS);
           setProposals([]);
+          lastLoadedTreeIdRef.current = null;
         }
       } finally {
         if (!cancelled) setLoadingTree(false);
@@ -677,6 +678,19 @@ export function App() {
     [lineages, loadDemo, goHome, loadTreeData],
   );
 
+  useEffect(() => {
+    const handlePopState = () => {
+      const targetId = parseInitialLineageId();
+      if (!targetId) {
+        goHome();
+        return;
+      }
+      selectLineage(targetId);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [goHome, selectLineage]);
+
   const handleDevSignIn = async () => {
     try {
       const result = await api.devLogin();
@@ -701,6 +715,7 @@ export function App() {
       setLineages([]);
       if (!demoMode) {
         setCurrent(null);
+        lastLoadedTreeIdRef.current = null;
         setPersons([]);
         setRelationships([]);
         setRole(null);
@@ -722,6 +737,7 @@ export function App() {
     const result = await api.createLineage(input);
     setLineages((currentList) => [...currentList, result.lineage]);
     setDemoMode(false);
+    lastLoadedTreeIdRef.current = result.lineage.id;
     setCurrent(result.lineage);
     setPersons([]);
     setRelationships([]);
