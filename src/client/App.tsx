@@ -161,7 +161,7 @@ export function App() {
 
   const setBrowserUrl = (lineageId: string | null) => {
     if (typeof window === 'undefined') return;
-    const target = lineageId ? `/p/${lineageId}` : '/';
+    const target = lineageId ? `/l/${lineageId}` : '/';
     if (window.location.pathname !== target || window.location.search) {
       window.history.replaceState({}, '', target);
     }
@@ -209,7 +209,7 @@ export function App() {
         setLineages(list.lineages);
 
         const pathname = window.location.pathname;
-        const pathMatch = pathname.match(/^\/(?:p|tree|t)\/([^/]+)/);
+        const pathMatch = pathname.match(/^\/(?:l|lineage|p|tree|t)\/([^/]+)/);
         const searchParam =
           new URLSearchParams(window.location.search).get('lineage') ||
           new URLSearchParams(window.location.search).get('id');

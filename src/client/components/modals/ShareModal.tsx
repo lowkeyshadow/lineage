@@ -63,7 +63,7 @@ export function ShareModal({
 
   const publicUrl =
     typeof window !== 'undefined'
-      ? `${window.location.origin}/p/${lineage.id}`
+      ? `${window.location.origin}/l/${lineage.id}`
       : '';
 
   const copy = async () => {
