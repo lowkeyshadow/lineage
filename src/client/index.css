@@ -37,9 +37,5 @@ body {
 }
 
 .react-flow__attribution {
-  @apply bg-parchment/80 text-ink/50 dark:bg-zinc-900/80 dark:text-zinc-500;
-}
-
-.react-flow__attribution a {
-  @apply text-inherit;
+  display: none !important;
 }

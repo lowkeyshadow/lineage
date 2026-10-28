@@ -243,6 +243,45 @@ function setTreeInCache(
   }
 }
 
+function getMyProposalsKey(lineageId: string, userId: string): string {
+  return `lineage_my_proposals_${lineageId}_${userId}`;
+}
+
+function loadStoredProposals(
+  lineageId: string | null,
+  userId: string | null,
+): Proposal[] {
+  if (typeof window === 'undefined' || !lineageId || !userId) return [];
+  try {
+    const raw = localStorage.getItem(getMyProposalsKey(lineageId, userId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as Proposal[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistStoredProposals(
+  lineageId: string | null,
+  userId: string | null,
+  list: Proposal[],
+) {
+  if (typeof window === 'undefined' || !lineageId || !userId) return;
+  try {
+    if (list.length === 0) {
+      localStorage.removeItem(getMyProposalsKey(lineageId, userId));
+    } else {
+      localStorage.setItem(
+        getMyProposalsKey(lineageId, userId),
+        JSON.stringify(list),
+      );
+    }
+  } catch {
+    // storage quota or private window
+  }
+}
+
 export function App() {
   const initialTargetId = useMemo(() => parseInitialLineageId(), []);
   const cachedInitial = useMemo(() => {
@@ -251,15 +290,14 @@ export function App() {
 
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [user, setUser] = useState<User | null>(null);
-  const [lineages, setLineages] = useState<Lineage[]>(() =>
-    cachedInitial ? [cachedInitial.lineage] : [],
-  );
+  const [lineages, setLineages] = useState<Lineage[]>([]);
   const [current, setCurrent] = useState<Lineage | null>(() => cachedInitial?.lineage ?? null);
   const [persons, setPersons] = useState<Person[]>(() => cachedInitial?.persons ?? []);
   const [relationships, setRelationships] = useState<Relationship[]>(
     () => cachedInitial?.relationships ?? [],
   );
   const [proposals, setProposals] = useState<Proposal[]>([]);
+  const [myProposals, setMyProposals] = useState<Proposal[]>([]);
   const [role, setRole] = useState<LineageRole>(() => cachedInitial?.role ?? null);
   const [permissions, setPermissions] = useState<AdminPermissions>(
     () => cachedInitial?.permissions ?? NO_PERMISSIONS,
@@ -308,11 +346,65 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
+  useEffect(() => {
+    if (user && current) {
+      const stored = loadStoredProposals(current.id, user.id);
+      setMyProposals((prev) => {
+        const map = new Map<string, Proposal>();
+        for (const p of stored) map.set(p.id, p);
+        for (const p of prev) map.set(p.id, p);
+        const merged = Array.from(map.values());
+        persistStoredProposals(current.id, user.id, merged);
+        return merged;
+      });
+    } else if (!user) {
+      setMyProposals([]);
+    }
+  }, [current?.id, user?.id]);
+
+  const pruneFulfilledProposals = useCallback(
+    (
+      officialPersons: Person[],
+      currentLineageId: string,
+      currentUser: User | null,
+    ) => {
+      setMyProposals((prev) => {
+        if (prev.length === 0) return prev;
+        const next = prev.filter((prop) => {
+          const createChange = prop.changes?.find(
+            (c) => c.action === 'create' && c.entity === 'person',
+          );
+          if (createChange && createChange.payload) {
+            const proposedName =
+              typeof createChange.payload.name === 'string'
+                ? createChange.payload.name.trim().toLowerCase()
+                : '';
+            if (
+              proposedName &&
+              officialPersons.some(
+                (p) => p.name.trim().toLowerCase() === proposedName,
+              )
+            ) {
+              return false;
+            }
+          }
+          return true;
+        });
+        if (currentUser && currentLineageId) {
+          persistStoredProposals(currentLineageId, currentUser.id, next);
+        }
+        return next;
+      });
+    },
+    [],
+  );
+
   const loadTreeData = useCallback(async (lineageId: string) => {
     lastLoadedTreeIdRef.current = lineageId;
     const data = await api.getTree(lineageId);
     setPersons(data.persons);
     setRelationships(data.relationships);
+    pruneFulfilledProposals(data.persons, data.lineage.id, user);
     setRole(data.role ?? null);
     setPermissions(data.permissions ?? NO_PERMISSIONS);
     setCurrent((previous) =>
@@ -333,7 +425,7 @@ export function App() {
     } else {
       setProposals([]);
     }
-  }, []);
+  }, [pruneFulfilledProposals, user]);
 
   useEffect(() => {
     let cancelled = false;
@@ -365,6 +457,11 @@ export function App() {
           setCurrent(treeResult.lineage);
           setPersons(treeResult.persons);
           setRelationships(treeResult.relationships);
+          pruneFulfilledProposals(
+            treeResult.persons,
+            treeResult.lineage.id,
+            meResult.user,
+          );
           setRole(treeResult.role ?? null);
           setPermissions(treeResult.permissions ?? NO_PERMISSIONS);
           setBrowserUrl(treeResult.lineage.id);
@@ -802,7 +899,7 @@ export function App() {
       return;
     }
 
-    await api.submitProposal(current.id, {
+    const result = await api.submitProposal(current.id, {
       changes: [
         {
           entity: 'person',
@@ -821,9 +918,50 @@ export function App() {
       note: 'Proposed addition from the family tree canvas.',
     });
     if (draftId) removeDraftPerson(draftId);
-    setProposals([]);
+
+    const createdProposal: Proposal = {
+      id: result.proposal.id,
+      lineageId: current.id,
+      userId: user?.id ?? null,
+      submitterName: user?.name ?? 'Anonymous contributor',
+      submitterEmail: user?.email ?? null,
+      note: 'Proposed addition from the family tree canvas.',
+      status: 'pending',
+      turnstileVerified: true,
+      reviewedBy: null,
+      reviewedAt: null,
+      rejectReason: null,
+      createdAt: result.proposal.createdAt || new Date().toISOString(),
+      updatedAt: result.proposal.updatedAt || new Date().toISOString(),
+      changes: [
+        {
+          entity: 'person',
+          action: 'create',
+          entityId: null,
+          payload: {
+            ...draft,
+            ...(anchorPersonId && relation
+              ? { relation: { type: relation, anchorPersonId } }
+              : {}),
+          },
+        },
+      ],
+    };
+
+    setMyProposals((prev) => {
+      const next = [
+        ...prev.filter((p) => p.id !== createdProposal.id),
+        createdProposal,
+      ];
+      if (user && current) {
+        persistStoredProposals(current.id, user.id, next);
+      }
+      return next;
+    });
+
+    setInspector(null);
     notify(
-      'Proposal submitted. The new relative will appear once a lineage admin approves it.',
+      'Proposal submitted. It will appear on your canvas and will be permanently shared once approved.',
       'success',
     );
   };
@@ -897,7 +1035,7 @@ export function App() {
       return;
     }
 
-    await api.submitProposal(current.id, {
+    const result = await api.submitProposal(current.id, {
       changes: [
         {
           entity: 'person',
@@ -911,7 +1049,43 @@ export function App() {
       turnstileToken,
       note: 'Proposed edit from the family tree canvas.',
     });
-    setProposals([]);
+
+    const createdProposal: Proposal = {
+      id: result.proposal.id,
+      lineageId: current.id,
+      userId: user?.id ?? null,
+      submitterName: user?.name ?? 'Anonymous contributor',
+      submitterEmail: user?.email ?? null,
+      note: 'Proposed edit from the family tree canvas.',
+      status: 'pending',
+      turnstileVerified: true,
+      reviewedBy: null,
+      reviewedAt: null,
+      rejectReason: null,
+      createdAt: result.proposal.createdAt || new Date().toISOString(),
+      updatedAt: result.proposal.updatedAt || new Date().toISOString(),
+      changes: [
+        {
+          entity: 'person',
+          action: 'update',
+          entityId: person.id,
+          payload,
+        },
+      ],
+    };
+
+    setMyProposals((prev) => {
+      const next = [
+        ...prev.filter((p) => p.id !== createdProposal.id),
+        createdProposal,
+      ];
+      if (user && current) {
+        persistStoredProposals(current.id, user.id, next);
+      }
+      return next;
+    });
+
+    setInspector(null);
     notify('Edit proposal submitted for review.', 'success');
   };
 
@@ -1036,6 +1210,11 @@ export function App() {
     }
 
     await api.approveProposal(proposalId);
+    setMyProposals((currentProposals) => {
+      const next = currentProposals.filter((item) => item.id !== proposalId);
+      if (user && current) persistStoredProposals(current.id, user.id, next);
+      return next;
+    });
     if (current) await loadTreeData(current.id);
     notify('Proposal approved and applied.', 'success');
   };
@@ -1052,6 +1231,11 @@ export function App() {
     setProposals((currentProposals) =>
       currentProposals.filter((item) => item.id !== proposalId),
     );
+    setMyProposals((currentProposals) => {
+      const next = currentProposals.filter((item) => item.id !== proposalId);
+      if (user && current) persistStoredProposals(current.id, user.id, next);
+      return next;
+    });
     notify('Proposal rejected.', 'success');
   };
 
@@ -1078,10 +1262,11 @@ export function App() {
     notify('Visibility updated.', 'success');
   };
 
-  const pendingCount = proposals.filter(
+  const isAdminOrOwner = role === 'owner' || role === 'admin';
+  const activeProposals = isAdminOrOwner ? proposals : myProposals;
+  const pendingCount = activeProposals.filter(
     (proposal) => proposal.status === 'pending',
   ).length;
-  const isAdminOrOwner = role === 'owner' || role === 'admin';
   const canApprove =
     demoMode || (isAdminOrOwner && permissions.canApprove);
   const canEdit = demoMode || permissions.canEdit || isAdminOrOwner;
@@ -1091,7 +1276,7 @@ export function App() {
   const showProposals = Boolean(current) && (demoMode || (isAdminOrOwner && canApprove));
   const showAdmins = Boolean(current) && (demoMode || isAdminOrOwner);
 
-  const pendingProposals = proposals.filter(
+  const pendingProposals = activeProposals.filter(
     (proposal) => proposal.status === 'pending',
   );
   const pendingUpdateByPerson = new Map<string, Proposal>();
@@ -1100,19 +1285,17 @@ export function App() {
     payload: Record<string, unknown>;
   }> = [];
 
-  if (isAdminOrOwner) {
-    for (const proposal of pendingProposals) {
-      let addedCreate = false;
-      for (const change of proposal.changes ?? []) {
-        if (change.entity !== 'person') continue;
-        if (change.action === 'update' && change.entityId) {
-          if (!pendingUpdateByPerson.has(change.entityId)) {
-            pendingUpdateByPerson.set(change.entityId, proposal);
-          }
-        } else if (change.action === 'create' && !addedCreate) {
-          proposedCreates.push({ proposal, payload: change.payload ?? {} });
-          addedCreate = true;
+  for (const proposal of pendingProposals) {
+    let addedCreate = false;
+    for (const change of proposal.changes ?? []) {
+      if (change.entity !== 'person') continue;
+      if (change.action === 'update' && change.entityId) {
+        if (!pendingUpdateByPerson.has(change.entityId)) {
+          pendingUpdateByPerson.set(change.entityId, proposal);
         }
+      } else if (change.action === 'create' && !addedCreate) {
+        proposedCreates.push({ proposal, payload: change.payload ?? {} });
+        addedCreate = true;
       }
     }
   }
@@ -1124,126 +1307,123 @@ export function App() {
       ? value
       : 'unknown';
 
-  const canvasPersons: Person[] = isAdminOrOwner
-    ? [
-        ...persons.map((person) => {
-          const proposal = pendingUpdateByPerson.get(person.id);
-          return proposal
-            ? { ...person, hasPendingUpdate: true, pendingProposal: proposal }
-            : person;
-        }),
-        ...proposedCreates.map(({ proposal, payload }) => {
-          const relation = payload.relation;
-          const anchorId =
-            isRecord(relation) && typeof relation.anchorPersonId === 'string'
-              ? relation.anchorPersonId
-              : null;
-          const anchor = anchorId
-            ? persons.find((person) => person.id === anchorId) ?? null
-            : null;
-          const relType =
-            isRecord(relation) && typeof relation.type === 'string'
-              ? relation.type
-              : 'child';
-          let posX: number | null = null;
-          let posY: number | null = null;
-          if (
-            anchor &&
-            anchor.positionX != null &&
-            anchor.positionY != null
-          ) {
-            const anchorX = anchor.positionX;
-            const anchorY = anchor.positionY;
-            if (relType === 'sibling' || relType === 'spouse') {
-              posY = anchorY;
-              const rowNodes = persons.filter(
-                (person) =>
-                  person.positionY != null &&
-                  Math.abs(person.positionY - anchorY) < 100,
-              );
-              const maxX = rowNodes.reduce(
-                (max, person) => Math.max(max, person.positionX ?? anchorX),
-                anchorX,
-              );
-              posX = maxX + 236 + 56;
-            } else if (relType === 'child') {
-              posY = anchorY + 352 + 112;
-              posX = anchorX;
-            } else if (relType === 'parent') {
-              posY = anchorY - (352 + 112);
-              posX = anchorX;
-            }
-          }
-          return {
-            id: proposal.id,
-            lineageId: current?.id ?? '',
-            name:
-              typeof payload.name === 'string' &&
-              payload.name.trim().length > 0
-                ? payload.name
-                : 'New Person',
-            maidenName: textOrNull(payload.maidenName),
-            gender: genderOf(payload.gender),
-            birthDate: textOrNull(payload.birthDate),
-            deathDate: textOrNull(payload.deathDate),
-            birthPlace: textOrNull(payload.birthPlace),
-            deathPlace: textOrNull(payload.deathPlace),
-            bio: textOrNull(payload.bio),
-            photoKey: textOrNull(payload.photoKey),
-            positionX: posX,
-            positionY: posY,
-            createdBy: proposal.userId,
-            createdAt: proposal.createdAt,
-            updatedAt: proposal.updatedAt,
-            isProposedNew: true,
-            pendingProposal: proposal,
-          };
-        }),
-      ]
-    : persons;
-
-  const proposedRelationships: Relationship[] = [];
-  if (isAdminOrOwner) {
-    for (const { proposal, payload } of proposedCreates) {
+  const canvasPersons: Person[] = [
+    ...persons.map((person) => {
+      const proposal = pendingUpdateByPerson.get(person.id);
+      return proposal
+        ? { ...person, hasPendingUpdate: true, pendingProposal: proposal }
+        : person;
+    }),
+    ...proposedCreates.map(({ proposal, payload }) => {
       const relation = payload.relation;
-      if (!isRecord(relation) || typeof relation.anchorPersonId !== 'string') {
-        continue;
+      const anchorId =
+        isRecord(relation) && typeof relation.anchorPersonId === 'string'
+          ? relation.anchorPersonId
+          : null;
+      const anchor = anchorId
+        ? persons.find((person) => person.id === anchorId) ?? null
+        : null;
+      const relType =
+        isRecord(relation) && typeof relation.type === 'string'
+          ? relation.type
+          : 'child';
+      let posX: number | null = null;
+      let posY: number | null = null;
+      if (
+        anchor &&
+        anchor.positionX != null &&
+        anchor.positionY != null
+      ) {
+        const anchorX = anchor.positionX;
+        const anchorY = anchor.positionY;
+        if (relType === 'sibling' || relType === 'spouse') {
+          posY = anchorY;
+          const rowNodes = persons.filter(
+            (person) =>
+              person.positionY != null &&
+              Math.abs(person.positionY - anchorY) < 100,
+          );
+          const maxX = rowNodes.reduce(
+            (max, person) => Math.max(max, person.positionX ?? anchorX),
+            anchorX,
+          );
+          posX = maxX + 236 + 56;
+        } else if (relType === 'child') {
+          posY = anchorY + 352 + 112;
+          posX = anchorX;
+        } else if (relType === 'parent') {
+          posY = anchorY - (352 + 112);
+          posX = anchorX;
+        }
       }
-      let fromPersonId = proposal.id;
-      let toPersonId = relation.anchorPersonId;
-      let type: Relationship['type'] = 'parent';
-      if (relation.type === 'child') {
-        fromPersonId = relation.anchorPersonId;
-        toPersonId = proposal.id;
-      } else if (relation.type === 'spouse') {
-        type = 'spouse';
-      } else if (relation.type === 'sibling') {
-        type = 'sibling';
-      }
-      proposedRelationships.push({
-        id: `proposal-rel-${proposal.id}`,
+      return {
+        id: proposal.id,
         lineageId: current?.id ?? '',
-        fromPersonId,
-        toPersonId,
-        type,
-        label:
-          type === 'spouse'
-            ? 'Spouse'
-            : type === 'sibling'
-              ? 'Sibling'
-              : relation.type === 'child'
-                ? 'Child'
-                : 'Parent',
+        name:
+          typeof payload.name === 'string' &&
+          payload.name.trim().length > 0
+            ? payload.name
+            : 'New Person',
+        maidenName: textOrNull(payload.maidenName),
+        gender: genderOf(payload.gender),
+        birthDate: textOrNull(payload.birthDate),
+        deathDate: textOrNull(payload.deathDate),
+        birthPlace: textOrNull(payload.birthPlace),
+        deathPlace: textOrNull(payload.deathPlace),
+        bio: textOrNull(payload.bio),
+        photoKey: textOrNull(payload.photoKey),
+        positionX: posX,
+        positionY: posY,
+        createdBy: proposal.userId,
         createdAt: proposal.createdAt,
         updatedAt: proposal.updatedAt,
-        isProposed: true,
-      });
+        isProposedNew: true,
+        pendingProposal: proposal,
+      };
+    }),
+  ];
+
+  const proposedRelationships: Relationship[] = [];
+  for (const { proposal, payload } of proposedCreates) {
+    const relation = payload.relation;
+    if (!isRecord(relation) || typeof relation.anchorPersonId !== 'string') {
+      continue;
     }
+    let fromPersonId = proposal.id;
+    let toPersonId = relation.anchorPersonId;
+    let type: Relationship['type'] = 'parent';
+    if (relation.type === 'child') {
+      fromPersonId = relation.anchorPersonId;
+      toPersonId = proposal.id;
+    } else if (relation.type === 'spouse') {
+      type = 'spouse';
+    } else if (relation.type === 'sibling') {
+      type = 'sibling';
+    }
+    proposedRelationships.push({
+      id: `proposal-rel-${proposal.id}`,
+      lineageId: current?.id ?? '',
+      fromPersonId,
+      toPersonId,
+      type,
+      label:
+        type === 'spouse'
+          ? 'Spouse'
+          : type === 'sibling'
+            ? 'Sibling'
+            : relation.type === 'child'
+              ? 'Child'
+              : 'Parent',
+      createdAt: proposal.createdAt,
+      updatedAt: proposal.updatedAt,
+      isProposed: true,
+    });
   }
 
-  const canvasRelationships: Relationship[] = isAdminOrOwner
-    ? [...relationships, ...proposedRelationships]
-    : relationships;
+  const canvasRelationships: Relationship[] = [
+    ...relationships,
+    ...proposedRelationships,
+  ];
 
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-parchment text-ink dark:bg-[#090909] dark:text-zinc-100">
@@ -1309,7 +1489,7 @@ export function App() {
             <FamilyTreeCanvas
               persons={canvasPersons}
               relationships={canvasRelationships}
-              proposals={proposals}
+              proposals={activeProposals}
               canEdit={canEdit}
               autoAlignSignal={autoAlignSignal}
               showRelationships={showRelationships}

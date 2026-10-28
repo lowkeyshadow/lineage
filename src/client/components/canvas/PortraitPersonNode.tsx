@@ -278,9 +278,9 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
           'relative flex w-full flex-col overflow-hidden rounded-2xl border bg-white text-left transition dark:bg-zinc-900',
           'shadow-[0_10px_30px_-18px_rgba(27,26,23,0.55)] hover:shadow-[0_18px_40px_-20px_rgba(27,26,23,0.6)] dark:shadow-black/40',
           hasPendingUpdate &&
-            'border-emerald-500 ring-2 ring-emerald-400/50 shadow-emerald-500/30',
+            'border-emerald-500 ring-2 ring-emerald-400/50 shadow-emerald-500/30 animate-pulse hover:animate-none',
           isProposedNew &&
-            'border-sky-500 ring-2 ring-sky-400/50 shadow-sky-500/30 bg-sky-50/40 dark:bg-sky-950/30',
+            'border-sky-500 ring-2 ring-sky-400/50 shadow-sky-500/30 bg-sky-50/40 dark:bg-sky-950/30 animate-pulse hover:animate-none',
           !hasPendingUpdate &&
             !isProposedNew &&
             (selected
@@ -331,11 +331,6 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
           {isProposedNew && (
             <p className="mt-1.5 inline-flex rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-sky-950/50 dark:text-sky-300">
               Proposed relative
-            </p>
-          )}
-          {!hasPendingUpdate && !isProposedNew && pendingCount > 0 && (
-            <p className="mt-1.5 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
-              Proposed change
             </p>
           )}
         </div>

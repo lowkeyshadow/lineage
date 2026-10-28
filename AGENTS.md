@@ -62,7 +62,17 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 - **Brand New Cards (Sky Blue)**:
   - If a pending proposal introduces a whole new relative (`action === 'create'`), it appears directly on the canvas as a **sky blue card** (`border-sky-500 ring-2 ring-sky-400/50 shadow-sky-500/30 bg-sky-50/40 dark:bg-sky-950/30`) connected by a dashed lineage edge to its anchor relative.
   - Clicking the blue card opens the exact same right-side avatar inspector displaying the proposed portrait and all vital details, with one-click **Approve** / **Reject** in the footer.
-- **Proposal Isolation**: Regular members and anonymous visitors NEVER see green or blue proposal cards; they see only confirmed, approved lineage nodes.
+- **Proposal Isolation**: Regular members and anonymous visitors NEVER see other users' pending proposals; they see only confirmed, approved lineage nodes, plus their own submitted proposals (see Contributor Proposal Persistence below).
+
+### Contributor Proposal Persistence & Live Canvas Feedback
+- **Submitted Proposal Retained on Canvas**: When a non-admin (logged-in member or guest) submits a proposal (either creating a new relative or editing an existing person), the proposed change does NOT vanish. It renders immediately on their canvas in blinking pulsing styling (`animate-pulse hover:animate-none`):
+  - **Proposed Relative**: Sky blue card with "Proposed relative" badge connected to its anchor relative.
+  - **Proposed Edit**: Emerald green glowing ring on the person's card with "Proposed edit" badge.
+- **In-Drawer Contributor View**: Clicking their own proposed node opens the standard avatar inspector drawer displaying their proposed fields and photo diff, with a footer stating *"Pending review by admin"* alongside a *"Close"* button (Approve and Reject buttons remain strictly admin-only).
+- **Session & Refresh Persistence Rules**:
+  - **Logged-In Contributor**: Their submitted proposals persist in `localStorage` under `lineage_my_proposals_${lineageId}_${userId}` so across page refreshes their proposed cards remain visible until an admin approves them.
+  - **Anonymous Guest**: Proposals exist strictly in memory for the duration of the page session. If the guest refreshes the page, the proposals are automatically cleared.
+- **Auto-Pruning on Approval**: When official tree data loads from the server and includes an approved person or update, matching locally tracked proposals are automatically pruned from client storage.
 
 ### Person Revision History & Commit Log
 - The right-side inspector drawer includes a dedicated **History** button (strictly gated to `owner` and `admin`).

@@ -832,44 +832,59 @@ export function PersonInspectorDrawer({
               </div>
             </>
           ) : proposal ? (
-            <>
-              <button
-                type="button"
-                onClick={() => actOnProposal('reject')}
-                disabled={Boolean(proposalBusy)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-60 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70"
-              >
-                {proposalBusy === 'reject' ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <X className="h-3.5 w-3.5" />
-                )}
-                Reject
-              </button>
-              <div className="ml-auto flex items-center gap-2">
+            isAdminOrOwner ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => actOnProposal('reject')}
+                  disabled={Boolean(proposalBusy)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-60 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70"
+                >
+                  {proposalBusy === 'reject' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <X className="h-3.5 w-3.5" />
+                  )}
+                  Reject
+                </button>
+                <div className="ml-auto flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    disabled={Boolean(proposalBusy)}
+                    className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => actOnProposal('approve')}
+                    disabled={Boolean(proposalBusy)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-60"
+                  >
+                    {proposalBusy === 'approve' ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Check className="h-3.5 w-3.5" />
+                    )}
+                    Approve
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="flex w-full items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-600 dark:text-amber-400">
+                  <Clock className="h-3.5 w-3.5" /> Pending review by admin
+                </span>
                 <button
                   type="button"
                   onClick={onClose}
-                  disabled={Boolean(proposalBusy)}
-                  className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                  className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                 >
                   Close
                 </button>
-                <button
-                  type="button"
-                  onClick={() => actOnProposal('approve')}
-                  disabled={Boolean(proposalBusy)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-60"
-                >
-                  {proposalBusy === 'approve' ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Check className="h-3.5 w-3.5" />
-                  )}
-                  Approve
-                </button>
               </div>
-            </>
+            )
           ) : (
             <>
           {isDraft && onDiscardDraft && (

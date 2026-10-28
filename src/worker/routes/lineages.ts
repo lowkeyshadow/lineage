@@ -66,18 +66,20 @@ function parseVisibility(value: unknown, fallback: Visibility = 'private'): Visi
 
 lineagesRoute.get('/', async (c) => {
   const { db, user } = c.var;
-  const memberships = user
-    ? await db
-        .select({ lineageId: lineageAdmins.lineageId, role: lineageAdmins.role })
-        .from(lineageAdmins)
-        .where(eq(lineageAdmins.userId, user.id))
-    : [];
+  if (!user) {
+    return c.json({ lineages: [] });
+  }
+
+  const memberships = await db
+    .select({ lineageId: lineageAdmins.lineageId, role: lineageAdmins.role })
+    .from(lineageAdmins)
+    .where(eq(lineageAdmins.userId, user.id));
 
   const roleByLineage = new Map(
     memberships.map((membership) => [membership.lineageId, membership.role]),
   );
 
-  const scopes = [eq(lineages.visibility, 'public')];
+  const scopes = [eq(lineages.createdBy, user.id)];
   if (memberships.length > 0) {
     scopes.push(inArray(lineages.id, memberships.map((m) => m.lineageId)));
   }

@@ -1,4 +1,3 @@
-import dagre from 'dagre';
 import type { Person, Relationship } from './types';
 
 export const NODE_WIDTH = 236;
@@ -20,7 +19,7 @@ export interface PositionedNode {
   y: number;
 }
 
-function computeGenerations(
+export function computeGenerations(
   persons: Person[],
   relationships: Relationship[],
 ): Map<string, number> {
@@ -29,7 +28,7 @@ function computeGenerations(
     generation.set(person.id, 0);
   }
 
-  const edges = relationships.filter(
+  const validEdges = relationships.filter(
     (relationship) =>
       generation.has(relationship.fromPersonId) &&
       generation.has(relationship.toPersonId),
@@ -39,7 +38,7 @@ function computeGenerations(
   for (let iteration = 0; iteration < maxIterations; iteration += 1) {
     let changed = false;
 
-    for (const relationship of edges) {
+    for (const relationship of validEdges) {
       const fromGen = generation.get(relationship.fromPersonId) ?? 0;
       const toGen = generation.get(relationship.toPersonId) ?? 0;
 
@@ -90,193 +89,325 @@ export function layoutFamilyTree(
   const rankSep = options.rankSep ?? 112;
   const marginX = options.marginX ?? 48;
   const marginY = options.marginY ?? 48;
-  const rankdir = options.rankdir ?? 'TB';
 
-  const generation = computeGenerations(persons, relationships);
-  const maxGeneration = persons.length
-    ? Math.max(...persons.map((person) => generation.get(person.id) ?? 0))
-    : 0;
-
-  const graph = new dagre.graphlib.Graph({ multigraph: true });
-  graph.setGraph({ rankdir, nodesep: nodeSep, ranksep: rankSep, marginx: marginX, marginy: marginY });
-  graph.setDefaultEdgeLabel(() => ({}));
-
-  for (const person of persons) {
-    graph.setNode(person.id, { width, height });
+  if (persons.length === 0) return {};
+  if (persons.length === 1) {
+    return { [persons[0].id]: { x: marginX, y: marginY } };
   }
 
-  const validRelationships = relationships.filter(
-    (relationship) =>
-      graph.hasNode(relationship.fromPersonId) &&
-      graph.hasNode(relationship.toPersonId),
+  const personIds = new Set(persons.map((p) => p.id));
+  const validEdges = relationships.filter(
+    (r) => personIds.has(r.fromPersonId) && personIds.has(r.toPersonId),
   );
 
-  const spineIds: string[] = [];
-  for (let level = 0; level <= maxGeneration; level += 1) {
-    const spineId = `__spine_${level}`;
-    spineIds.push(spineId);
-    graph.setNode(spineId, { width: 1, height: 1 });
-  }
-
-  for (let level = 0; level < maxGeneration; level += 1) {
-    graph.setEdge(
-      spineIds[level],
-      spineIds[level + 1],
-      { weight: 100, minlen: 1 },
-      `spine-${level}`,
-    );
-  }
-
-  for (const person of persons) {
-    const level = generation.get(person.id) ?? 0;
-    if (level === 0) {
-      graph.setEdge(
-        spineIds[0],
-        person.id,
-        { weight: 10, minlen: 0 },
-        `anchor-${person.id}`,
-      );
-    } else {
-      graph.setEdge(
-        spineIds[level - 1],
-        person.id,
-        { weight: 10, minlen: 1 },
-        `anchor-${person.id}`,
-      );
-    }
-  }
-
-  let edgeCounter = 0;
-  const parentEdgePairs = new Set<string>();
-  const addParentEdge = (
-    fromId: string,
-    toId: string,
-    weight: number,
-    minlen: number,
-  ) => {
-    const key = `${fromId}->${toId}`;
-    if (parentEdgePairs.has(key)) return;
-    parentEdgePairs.add(key);
-    edgeCounter += 1;
-    graph.setEdge(
-      fromId,
-      toId,
-      { minlen, weight },
-      `bridge-${edgeCounter}-${key}`,
-    );
-  };
+  const generation = computeGenerations(persons, validEdges);
+  const maxGen = persons.length
+    ? Math.max(...persons.map((p) => generation.get(p.id) ?? 0))
+    : 0;
 
   const parentsByChild = new Map<string, Set<string>>();
-  for (const relationship of validRelationships) {
-    if (relationship.type !== 'parent') continue;
-    const existing = parentsByChild.get(relationship.toPersonId) ?? new Set();
-    existing.add(relationship.fromPersonId);
-    parentsByChild.set(relationship.toPersonId, existing);
+  const childrenByParent = new Map<string, Set<string>>();
+  const spousesOf = new Map<string, Set<string>>();
+  const siblingsOf = new Map<string, Set<string>>();
+
+  for (const p of persons) {
+    parentsByChild.set(p.id, new Set());
+    childrenByParent.set(p.id, new Set());
+    spousesOf.set(p.id, new Set());
+    siblingsOf.set(p.id, new Set());
   }
 
-  for (const relationship of validRelationships) {
-    if (relationship.type === 'parent') {
-      addParentEdge(relationship.fromPersonId, relationship.toPersonId, 3, 1);
+  for (const r of validEdges) {
+    if (r.type === 'parent') {
+      parentsByChild.get(r.toPersonId)?.add(r.fromPersonId);
+      childrenByParent.get(r.fromPersonId)?.add(r.toPersonId);
+    } else if (r.type === 'spouse') {
+      spousesOf.get(r.fromPersonId)?.add(r.toPersonId);
+      spousesOf.get(r.toPersonId)?.add(r.fromPersonId);
+    } else if (r.type === 'sibling') {
+      siblingsOf.get(r.fromPersonId)?.add(r.toPersonId);
+      siblingsOf.get(r.toPersonId)?.add(r.fromPersonId);
     }
   }
 
-  const addVirtualParent = (
-    personsInGroup: string[],
-    key: string,
-  ): void => {
-    if (personsInGroup.length < 2) return;
-    const level = generation.get(personsInGroup[0]) ?? 0;
-    const virtualId = `__vparent_${key}`;
-    graph.setNode(virtualId, { width: 1, height: 1 });
+  // Deduce siblings who share at least one parent
+  for (const p of persons) {
+    const parents = parentsByChild.get(p.id) ?? new Set();
+    for (const parentId of parents) {
+      for (const siblingId of childrenByParent.get(parentId) ?? []) {
+        if (siblingId !== p.id) {
+          siblingsOf.get(p.id)?.add(siblingId);
+          siblingsOf.get(siblingId)?.add(p.id);
+        }
+      }
+    }
+  }
 
-    const virtualLevel = Math.max(level - 1, 0);
-    if (virtualLevel === 0) {
-      graph.setEdge(
-        spineIds[0],
-        virtualId,
-        { weight: 10, minlen: 0 },
-        `vanchor-${key}`,
-      );
-    } else {
-      graph.setEdge(
-        spineIds[virtualLevel - 1],
-        virtualId,
-        { weight: 10, minlen: 1 },
-        `vanchor-${key}`,
-      );
+  // Propagate parents to siblings if one sibling has parents and another does not
+  for (const [id, sibs] of siblingsOf) {
+    const parents = parentsByChild.get(id);
+    if (parents && parents.size > 0) {
+      for (const sib of sibs) {
+        const sibParents = parentsByChild.get(sib);
+        if (sibParents && sibParents.size === 0) {
+          for (const parentId of parents) {
+            sibParents.add(parentId);
+            childrenByParent.get(parentId)?.add(sib);
+          }
+        }
+      }
+    }
+  }
+
+  // Group nodes by generation
+  const byGen = new Map<number, string[]>();
+  for (let l = 0; l <= maxGen; l += 1) byGen.set(l, []);
+  for (const p of persons) {
+    const l = generation.get(p.id) ?? 0;
+    byGen.get(l)?.push(p.id);
+  }
+
+  // Logical ordering per generation
+  const orderedByGen = new Map<number, string[]>();
+  for (let l = 0; l <= maxGen; l += 1) {
+    const nodesInLevel = byGen.get(l) ?? [];
+    const ordered: string[] = [];
+    const visited = new Set<string>();
+
+    if (l > 0) {
+      const prevLevelNodes = orderedByGen.get(l - 1) ?? [];
+      for (const parentId of prevLevelNodes) {
+        const children = [...(childrenByParent.get(parentId) ?? [])].filter(
+          (c) => generation.get(c) === l,
+        );
+
+        for (const childId of children) {
+          if (!visited.has(childId)) {
+            const cluster = [childId];
+            visited.add(childId);
+            for (const sib of siblingsOf.get(childId) ?? []) {
+              if (generation.get(sib) === l && !visited.has(sib)) {
+                cluster.push(sib);
+                visited.add(sib);
+              }
+            }
+
+            for (const member of cluster) {
+              ordered.push(member);
+              for (const sp of spousesOf.get(member) ?? []) {
+                if (generation.get(sp) === l && !visited.has(sp)) {
+                  ordered.push(sp);
+                  visited.add(sp);
+                }
+              }
+            }
+          }
+        }
+      }
     }
 
-    const childMinlen = level > 0 ? 1 : 0;
-    for (const personId of personsInGroup) {
-      addParentEdge(virtualId, personId, 2, childMinlen);
+    for (const personId of nodesInLevel) {
+      if (!visited.has(personId)) {
+        ordered.push(personId);
+        visited.add(personId);
+        for (const sp of spousesOf.get(personId) ?? []) {
+          if (generation.get(sp) === l && !visited.has(sp)) {
+            ordered.push(sp);
+            visited.add(sp);
+          }
+        }
+      }
+    }
+    orderedByGen.set(l, ordered);
+  }
+
+  const posX = new Map<string, number>();
+  const step = width + nodeSep;
+
+  // Initial placement for Generation 0
+  const gen0 = orderedByGen.get(0) ?? [];
+  let currentX = marginX;
+  for (const id of gen0) {
+    posX.set(id, currentX);
+    currentX += step;
+  }
+
+  // Top-down placement for Generations 1..maxGen
+  for (let l = 1; l <= maxGen; l += 1) {
+    const nodes = orderedByGen.get(l) ?? [];
+    let curX = marginX;
+    let i = 0;
+
+    while (i < nodes.length) {
+      const id = nodes[i];
+      const parents = [...(parentsByChild.get(id) ?? [])];
+
+      if (parents.length > 0) {
+        const group = [id];
+        let j = i + 1;
+        while (j < nodes.length) {
+          const nextId = nodes[j];
+          const nextParents = parentsByChild.get(nextId) ?? new Set();
+          const isSpouseOfGroup = group.some((m) =>
+            spousesOf.get(m)?.has(nextId),
+          );
+          const sharesParent = parents.some((p) => nextParents.has(p));
+          if (sharesParent || isSpouseOfGroup) {
+            group.push(nextId);
+            j += 1;
+          } else {
+            break;
+          }
+        }
+
+        // Parent center calculation
+        const parentCenters: number[] = [];
+        for (const pid of parents) {
+          const px = posX.get(pid);
+          if (px !== undefined) {
+            const spouse = [...(spousesOf.get(pid) ?? [])].find((sp) =>
+              posX.has(sp),
+            );
+            if (spouse) {
+              const sx = posX.get(spouse)!;
+              parentCenters.push(
+                (Math.min(px, sx) + Math.max(px, sx) + width) / 2,
+              );
+            } else {
+              parentCenters.push(px + width / 2);
+            }
+          }
+        }
+
+        const parentCenter =
+          parentCenters.length > 0
+            ? parentCenters.reduce((a, b) => a + b, 0) / parentCenters.length
+            : curX + (group.length * step - nodeSep) / 2;
+
+        const groupWidth = group.length * width + (group.length - 1) * nodeSep;
+        const groupStartX = Math.max(curX, parentCenter - groupWidth / 2);
+
+        for (let k = 0; k < group.length; k += 1) {
+          posX.set(group[k], groupStartX + k * step);
+        }
+        curX = groupStartX + groupWidth + nodeSep;
+        i = j;
+      } else {
+        let placedSpouse: string | null = null;
+        for (const sp of spousesOf.get(id) ?? []) {
+          if (posX.has(sp)) {
+            placedSpouse = sp;
+            break;
+          }
+        }
+
+        if (placedSpouse) {
+          const spX = posX.get(placedSpouse)!;
+          const idealX = Math.max(curX, spX + step);
+          posX.set(id, idealX);
+          curX = idealX + step;
+        } else {
+          posX.set(id, curX);
+          curX += step;
+        }
+        i += 1;
+      }
+    }
+  }
+
+  // Bottom-up: Center parents over children
+  for (let l = maxGen - 1; l >= 0; l -= 1) {
+    const parents = orderedByGen.get(l) ?? [];
+    for (const parentId of parents) {
+      const children = [...(childrenByParent.get(parentId) ?? [])].filter(
+        (c) => generation.get(c) === l + 1,
+      );
+      if (children.length > 0) {
+        const childXs = children
+          .map((c) => posX.get(c))
+          .filter((x): x is number => x !== undefined);
+        const minCX = Math.min(...childXs);
+        const maxCX = Math.max(...childXs);
+        const childrenCenter = (minCX + maxCX + width) / 2;
+
+        const spouse = [...(spousesOf.get(parentId) ?? [])].find(
+          (s) => generation.get(s) === l && posX.has(s),
+        );
+
+        if (spouse) {
+          const coupleWidth = width * 2 + nodeSep;
+          const leftX = childrenCenter - coupleWidth / 2;
+          const pX = posX.get(parentId) ?? 0;
+          const sX = posX.get(spouse) ?? 0;
+          if (pX < sX) {
+            posX.set(parentId, leftX);
+            posX.set(spouse, leftX + step);
+          } else {
+            posX.set(spouse, leftX);
+            posX.set(parentId, leftX + step);
+          }
+        } else {
+          posX.set(parentId, childrenCenter - width / 2);
+        }
+      }
+    }
+  }
+
+  // Multi-pass collision resolution sweeps to guarantee 0 overlaps
+  const shiftSubtree = (
+    parentId: string,
+    shiftAmount: number,
+    visited = new Set<string>(),
+  ) => {
+    if (visited.has(parentId)) return;
+    visited.add(parentId);
+    for (const childId of childrenByParent.get(parentId) ?? []) {
+      if (posX.has(childId)) {
+        posX.set(childId, (posX.get(childId) ?? 0) + shiftAmount);
+        for (const sp of spousesOf.get(childId) ?? []) {
+          if (posX.has(sp) && !visited.has(sp)) {
+            posX.set(sp, (posX.get(sp) ?? 0) + shiftAmount);
+          }
+        }
+        shiftSubtree(childId, shiftAmount, visited);
+      }
     }
   };
 
-  const virtualizedPairs = new Set<string>();
-
-  for (const relationship of validRelationships) {
-    if (relationship.type !== 'sibling') continue;
-
-    const fromId = relationship.fromPersonId;
-    const toId = relationship.toPersonId;
-    const pairKey = [fromId, toId].sort().join('::');
-    const fromParents = parentsByChild.get(fromId) ?? new Set<string>();
-    const toParents = parentsByChild.get(toId) ?? new Set<string>();
-    const commonParents = [...fromParents].filter((parentId) =>
-      toParents.has(parentId),
-    );
-
-    if (commonParents.length > 0) {
-      for (const parentId of commonParents) {
-        addParentEdge(parentId, fromId, 3, 1);
-        addParentEdge(parentId, toId, 3, 1);
+  for (let pass = 0; pass < 3; pass += 1) {
+    for (let l = 0; l <= maxGen; l += 1) {
+      const nodes = orderedByGen.get(l) ?? [];
+      nodes.sort((a, b) => (posX.get(a) ?? 0) - (posX.get(b) ?? 0));
+      for (let i = 1; i < nodes.length; i += 1) {
+        const prevId = nodes[i - 1];
+        const currId = nodes[i];
+        const prevX = posX.get(prevId) ?? 0;
+        const currX = posX.get(currId) ?? 0;
+        const requiredX = prevX + width + nodeSep;
+        if (currX < requiredX) {
+          const shift = requiredX - currX;
+          for (let j = i; j < nodes.length; j += 1) {
+            const nId = nodes[j];
+            posX.set(nId, (posX.get(nId) ?? 0) + shift);
+            shiftSubtree(nId, shift);
+          }
+        }
       }
-      continue;
-    }
-
-    if (
-      fromParents.size === 0 &&
-      toParents.size === 0 &&
-      !virtualizedPairs.has(pairKey)
-    ) {
-      virtualizedPairs.add(pairKey);
-      addVirtualParent([fromId, toId], `sib-${pairKey}`);
     }
   }
 
-  for (const relationship of validRelationships) {
-    if (relationship.type !== 'spouse') continue;
-
-    const fromId = relationship.fromPersonId;
-    const toId = relationship.toPersonId;
-    const pairKey = [fromId, toId].sort().join('::');
-    const fromParents = parentsByChild.get(fromId) ?? new Set<string>();
-    const toParents = parentsByChild.get(toId) ?? new Set<string>();
-
-    if (
-      fromParents.size === 0 &&
-      toParents.size === 0 &&
-      !virtualizedPairs.has(pairKey)
-    ) {
-      virtualizedPairs.add(pairKey);
-      addVirtualParent([fromId, toId], `spo-${pairKey}`);
-    }
+  let globalMinX = Infinity;
+  for (const x of posX.values()) {
+    if (x < globalMinX) globalMinX = x;
   }
-
-  dagre.layout(graph);
+  const xOffset = Number.isFinite(globalMinX) ? marginX - globalMinX : 0;
 
   const positions: Record<string, { x: number; y: number }> = {};
   for (const person of persons) {
-    const node = graph.node(person.id) as
-      | { x?: number; y?: number }
-      | undefined;
-    if (!node || typeof node.x !== 'number') {
-      continue;
-    }
-    const level = generation.get(person.id) ?? 0;
+    const l = generation.get(person.id) ?? 0;
     positions[person.id] = {
-      x: Math.round(node.x - width / 2),
-      y: Math.round(marginY + level * (height + rankSep)),
+      x: Math.round((posX.get(person.id) ?? marginX) + xOffset),
+      y: Math.round(marginY + l * (height + rankSep)),
     };
   }
 

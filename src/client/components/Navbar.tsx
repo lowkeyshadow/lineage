@@ -87,32 +87,40 @@ export function Navbar({
       </button>
 
       <div className="flex min-w-0 flex-1 items-center gap-1.5">
-        <div className="relative min-w-0">
-          <select
-            value={current?.id ?? ''}
-            onChange={(event) => onSelectLineage(event.target.value)}
-            className="h-9 w-full min-w-0 max-w-[200px] appearance-none truncate rounded-full border border-ink/15 bg-white pl-3 pr-7 text-xs font-medium text-ink outline-none transition hover:border-sepia/50 focus:border-sepia dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-sepia/60"
-            aria-label="Switch lineage"
-          >
-            {!current && <option value="">Select a lineage…</option>}
-            {lineages.map((lineage) => (
-              <option key={lineage.id} value={lineage.id}>
-                {lineage.name}
-              </option>
-            ))}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink/40 dark:text-zinc-500" />
-        </div>
+        {user ? (
+          <>
+            <div className="relative min-w-0">
+              <select
+                value={current?.id ?? ''}
+                onChange={(event) => onSelectLineage(event.target.value)}
+                className="h-9 w-full min-w-0 max-w-[200px] appearance-none truncate rounded-full border border-ink/15 bg-white pl-3 pr-7 text-xs font-medium text-ink outline-none transition hover:border-sepia/50 focus:border-sepia dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-sepia/60"
+                aria-label="Switch lineage"
+              >
+                {!current && <option value="">Select a lineage…</option>}
+                {lineages.map((lineage) => (
+                  <option key={lineage.id} value={lineage.id}>
+                    {lineage.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink/40 dark:text-zinc-500" />
+            </div>
 
-        <button
-          type="button"
-          onClick={onCreateLineage}
-          title="Create lineage"
-          className="inline-flex h-9 items-center gap-1 rounded-full border border-ink/15 bg-white px-2.5 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          <span className="hidden md:inline">New</span>
-        </button>
+            <button
+              type="button"
+              onClick={onCreateLineage}
+              title="Create lineage"
+              className="inline-flex h-9 items-center gap-1 rounded-full border border-ink/15 bg-white px-2.5 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">New</span>
+            </button>
+          </>
+        ) : current ? (
+          <span className="truncate text-xs font-semibold text-ink dark:text-zinc-100">
+            {current.name}
+          </span>
+        ) : null}
 
         {current && onEditLineage && (
           <button
