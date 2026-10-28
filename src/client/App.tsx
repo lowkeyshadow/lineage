@@ -154,6 +154,11 @@ export function App() {
     setNotice({ kind, text });
   }, []);
 
+  const goHome = useCallback(() => {
+    setCurrent(null);
+    window.history.pushState(null, '', '/');
+  }, []);
+
   const setBrowserUrl = (lineageId: string | null) => {
     if (typeof window === 'undefined') return;
     const target = lineageId ? `/p/${lineageId}` : '/';
@@ -739,6 +744,7 @@ export function App() {
         showProposals={showProposals}
         showAdmins={showAdmins}
         environment={config?.environment ?? 'production'}
+        onGoHome={goHome}
         onSelectLineage={selectLineage}
         onCreateLineage={() => {
           setLineageToEdit(null);

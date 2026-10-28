@@ -24,6 +24,7 @@ interface NavbarProps {
   showProposals: boolean;
   showAdmins: boolean;
   environment: string;
+  onGoHome: () => void;
   onSelectLineage: (lineageId: string) => void;
   onCreateLineage: () => void;
   onEditLineage?: () => void;
@@ -44,6 +45,7 @@ export function Navbar({
   showProposals,
   showAdmins,
   environment,
+  onGoHome,
   onSelectLineage,
   onCreateLineage,
   onEditLineage,
@@ -72,14 +74,19 @@ export function Navbar({
 
   return (
     <header className="relative z-30 flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-ink/10 bg-parchment/95 px-3 py-2.5 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95 sm:flex-nowrap sm:px-4">
-      <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={onGoHome}
+        aria-label="Go to home"
+        className="flex cursor-pointer items-center gap-2 rounded-xl transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sepia/60"
+      >
         <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-ink text-parchment dark:bg-zinc-100 dark:text-zinc-900">
           <Trees className="h-4 w-4" />
         </span>
         <span className="font-display text-lg font-semibold tracking-tight text-ink dark:text-zinc-100">
           Lineage
         </span>
-      </div>
+      </button>
 
       <div className="flex min-w-0 flex-1 items-center gap-1.5">
         <div className="relative min-w-0">
