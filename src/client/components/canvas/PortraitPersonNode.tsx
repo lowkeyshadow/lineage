@@ -1,0 +1,244 @@
+import { useState, type CSSProperties } from 'react';
+import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
+import { Plus } from 'lucide-react';
+import type { Person, RelationKind } from '../../lib/types';
+import { cn, initials, lifeSpan, personImage } from '../../lib/utils';
+
+export interface PersonNodeData extends Record<string, unknown> {
+  person: Person;
+  pendingCount: number;
+  canEdit: boolean;
+  onAddRelation: (
+    anchorPersonId: string,
+    relation: RelationKind,
+    gender?: 'male' | 'female',
+  ) => void;
+  onOpenPerson: (person: Person) => void;
+}
+
+export type PersonNode = Node<PersonNodeData, 'person'>;
+
+type Side = 'top' | 'bottom' | 'left' | 'right';
+
+interface RelationOption {
+  label: string;
+  relation: RelationKind;
+  gender?: 'male' | 'female';
+}
+
+const OPTIONS: Record<Side, RelationOption[]> = {
+  top: [
+    { label: 'Father', relation: 'parent', gender: 'male' },
+    { label: 'Mother', relation: 'parent', gender: 'female' },
+  ],
+  bottom: [
+    { label: 'Son', relation: 'child', gender: 'male' },
+    { label: 'Daughter', relation: 'child', gender: 'female' },
+  ],
+  left: [{ label: 'Spouse / partner', relation: 'spouse' }],
+  right: [{ label: 'Sibling', relation: 'sibling' }],
+};
+
+const SIDE_BUTTON: Record<Side, string> = {
+  top: '-top-3 left-1/2 -translate-x-1/2',
+  bottom: '-bottom-3 left-1/2 -translate-x-1/2',
+  left: '-left-3 top-1/2 -translate-y-1/2',
+  right: '-right-3 top-1/2 -translate-y-1/2',
+};
+
+const SIDE_MENU: Record<Side, string> = {
+  top: 'bottom-full left-1/2 mb-3 -translate-x-1/2',
+  bottom: 'top-full left-1/2 mt-3 -translate-x-1/2',
+  left: 'right-full top-1/2 mr-3 -translate-y-1/2',
+  right: 'left-full top-1/2 ml-3 -translate-y-1/2',
+};
+
+function handleStyle(): CSSProperties {
+  return {
+    width: 10,
+    height: 10,
+    opacity: 0,
+    background: 'transparent',
+    border: 'none',
+    pointerEvents: 'none',
+  };
+}
+
+export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
+  const [openMenu, setOpenMenu] = useState<Side | null>(null);
+  const { person, pendingCount, canEdit, onAddRelation, onOpenPerson } = data;
+  const image = personImage(person);
+  const isDeceased = Boolean(person.deathDate);
+
+  const choose = (side: Side, option: RelationOption) => {
+    setOpenMenu(null);
+    onAddRelation(person.id, option.relation, option.gender);
+  };
+
+  return (
+    <div
+      className="group relative w-[236px]"
+      onMouseLeave={() => setOpenMenu(null)}
+    >
+      {(['top', 'bottom', 'left', 'right'] as Side[]).map((side) => (
+        <div key={`handles-${side}`}>
+          <Handle
+            id={`${side}-target`}
+            type="target"
+            position={
+              side === 'top'
+                ? Position.Top
+                : side === 'bottom'
+                  ? Position.Bottom
+                  : side === 'left'
+                    ? Position.Left
+                    : Position.Right
+            }
+            style={handleStyle()}
+            isConnectable={false}
+          />
+          <Handle
+            id={`${side}-source`}
+            type="source"
+            position={
+              side === 'top'
+                ? Position.Top
+                : side === 'bottom'
+                  ? Position.Bottom
+                  : side === 'left'
+                    ? Position.Left
+                    : Position.Right
+            }
+            style={handleStyle()}
+            isConnectable={false}
+          />
+        </div>
+      ))}
+
+      {canEdit && (
+        <>
+          {(['top', 'bottom', 'left', 'right'] as Side[]).map((side) => (
+            <button
+              key={side}
+              type="button"
+              title={
+                side === 'top'
+                  ? 'Add parent'
+                  : side === 'bottom'
+                    ? 'Add child'
+                    : side === 'left'
+                      ? 'Add spouse or partner'
+                      : 'Add sibling'
+              }
+              aria-label={
+                side === 'top'
+                  ? 'Add parent'
+                  : side === 'bottom'
+                    ? 'Add child'
+                    : side === 'left'
+                      ? 'Add spouse or partner'
+                      : 'Add sibling'
+              }
+              onClick={(event) => {
+                event.stopPropagation();
+                setOpenMenu((current) => (current === side ? null : side));
+              }}
+              className={cn(
+                'absolute z-20 flex h-6 w-6 items-center justify-center rounded-full border border-ink/15 bg-parchment text-ink shadow-md transition',
+                'opacity-0 group-hover:opacity-100 focus:opacity-100',
+                openMenu === side && 'opacity-100',
+                SIDE_BUTTON[side],
+              )}
+            >
+              <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+            </button>
+          ))}
+
+          {openMenu && (
+            <div
+              className={cn(
+                'absolute z-30 flex flex-col gap-1 rounded-xl border border-ink/10 bg-white/95 p-1.5 shadow-xl backdrop-blur',
+                SIDE_MENU[openMenu],
+              )}
+              onClick={(event) => event.stopPropagation()}
+            >
+              {OPTIONS[openMenu].map((option) => (
+                <button
+                  key={option.label}
+                  type="button"
+                  onClick={() => choose(openMenu, option)}
+                  className="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-ink transition hover:bg-parchment"
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {pendingCount > 0 && (
+        <div
+          className="absolute -right-2 -top-2 z-20 flex h-6 min-w-6 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-semibold text-white shadow-md ring-2 ring-parchment"
+          title={`${pendingCount} pending proposal change${pendingCount === 1 ? '' : 's'}`}
+        >
+          {pendingCount}
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={() => onOpenPerson(person)}
+        className={cn(
+          'relative flex w-full flex-col overflow-hidden rounded-2xl border bg-white text-left transition',
+          'shadow-[0_10px_30px_-18px_rgba(27,26,23,0.55)] hover:shadow-[0_18px_40px_-20px_rgba(27,26,23,0.6)]',
+          selected
+            ? 'border-sepia ring-2 ring-sepia/30'
+            : 'border-ink/10 hover:border-sepia/50',
+        )}
+      >
+        <div className="relative m-2.5 mb-0 aspect-[3/4] overflow-hidden rounded-xl bg-gradient-to-br from-[#e7ddca] via-[#d9cbb4] to-[#c4b395]">
+          {image ? (
+            <img
+              src={image}
+              alt={person.name}
+              className="h-full w-full object-cover"
+              loading="lazy"
+              draggable={false}
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center">
+              <span className="font-display text-4xl tracking-wide text-ink/40">
+                {initials(person.name)}
+              </span>
+            </div>
+          )}
+          {isDeceased && (
+            <span className="absolute left-2 top-2 rounded-full bg-ink/70 px-2 py-0.5 text-[9px] font-medium uppercase tracking-[0.16em] text-parchment">
+              In memory
+            </span>
+          )}
+        </div>
+
+        <div className="px-3.5 pb-3.5 pt-3">
+          <h3 className="truncate font-display text-[15px] font-semibold leading-tight text-ink">
+            {person.name}
+          </h3>
+          {person.maidenName && (
+            <p className="truncate text-[11px] italic text-ink/50">
+              née {person.maidenName}
+            </p>
+          )}
+          <p className="mt-1 text-[11px] tracking-wide text-ink/60">
+            {lifeSpan(person)}
+          </p>
+          {pendingCount > 0 && (
+            <p className="mt-1.5 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">
+              Proposed change
+            </p>
+          )}
+        </div>
+      </button>
+    </div>
+  );
+}

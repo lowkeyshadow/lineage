@@ -1,0 +1,120 @@
+export type Visibility = 'public' | 'unlisted' | 'private';
+export type LineageRole = 'owner' | 'admin' | null;
+export type RelationKind = 'parent' | 'child' | 'spouse' | 'sibling';
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  avatarUrl: string | null;
+  role: 'user' | 'admin';
+}
+
+export interface AdminPermissions {
+  canApprove: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
+}
+
+export interface Lineage {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  coverImageKey: string | null;
+  visibility: Visibility;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  role?: LineageRole;
+  permissions?: AdminPermissions;
+}
+
+export interface Person {
+  id: string;
+  lineageId: string;
+  name: string;
+  maidenName: string | null;
+  gender: 'male' | 'female' | 'other' | 'unknown';
+  birthDate: string | null;
+  deathDate: string | null;
+  birthPlace: string | null;
+  deathPlace: string | null;
+  bio: string | null;
+  photoKey: string | null;
+  positionX: number | null;
+  positionY: number | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Relationship {
+  id: string;
+  lineageId: string;
+  fromPersonId: string;
+  toPersonId: string;
+  type: 'parent' | 'spouse' | 'sibling' | 'guardian';
+  label: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProposalChange {
+  id?: string;
+  proposalId?: string;
+  entity: 'person' | 'relationship';
+  action: 'create' | 'update' | 'delete';
+  entityId: string | null;
+  payload: Record<string, unknown> | null;
+  createdAt?: string;
+}
+
+export interface Proposal {
+  id: string;
+  lineageId: string;
+  userId: string | null;
+  submitterName: string | null;
+  submitterEmail: string | null;
+  note: string | null;
+  status: 'pending' | 'approved' | 'rejected' | 'withdrawn';
+  turnstileVerified: boolean;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  rejectReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  changes?: ProposalChange[];
+}
+
+export interface Admin {
+  id: string;
+  userId: string;
+  email: string;
+  name: string;
+  avatarUrl: string | null;
+  role: 'owner' | 'admin';
+  canApprove: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
+  createdAt: string;
+}
+
+export interface AppConfig {
+  environment: string;
+  turnstileSiteKey: string | null;
+}
+
+export interface PersonDraft {
+  name: string;
+  maidenName: string;
+  gender: 'male' | 'female' | 'other' | 'unknown';
+  birthDate: string;
+  deathDate: string;
+  birthPlace: string;
+  deathPlace: string;
+  bio: string;
+  photoKey: string | null;
+  positionX?: number | null;
+  positionY?: number | null;
+}

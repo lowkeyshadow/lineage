@@ -1,0 +1,426 @@
+import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
+import { and, desc, eq, inArray, or } from 'drizzle-orm';
+import { lineageAdmins, lineages, persons, relationships, users } from '../db/schema';
+import {
+  getLineageAccess,
+  requireLineageAdmin,
+  requireLineageOwner,
+  requireLineagePermission,
+  requireLineageView,
+} from '../lib/access';
+import { requireUser } from '../lib/auth';
+import type { AppEnv } from '../types';
+
+const lineagesRoute = new Hono<AppEnv>();
+
+const VISIBILITIES = ['public', 'unlisted', 'private'] as const;
+type Visibility = (typeof VISIBILITIES)[number];
+
+function slugify(value: string): string {
+  const base = value
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+  return base || 'lineage';
+}
+
+async function uniqueSlug(
+  db: AppEnv['Variables']['db'],
+  name: string,
+): Promise<string> {
+  const base = slugify(name);
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const candidate =
+      attempt === 0
+        ? base
+        : `${base}-${Math.random().toString(36).slice(2, 8)}`;
+    const existing = await db
+      .select({ id: lineages.id })
+      .from(lineages)
+      .where(eq(lineages.slug, candidate))
+      .get();
+    if (!existing) return candidate;
+  }
+  return `${base}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
+function parseVisibility(value: unknown, fallback: Visibility = 'private'): Visibility {
+  if (typeof value === 'string' && VISIBILITIES.includes(value as Visibility)) {
+    return value as Visibility;
+  }
+  return fallback;
+}
+
+lineagesRoute.get('/', async (c) => {
+  const { db, user } = c.var;
+  const memberships = user
+    ? await db
+        .select({ lineageId: lineageAdmins.lineageId, role: lineageAdmins.role })
+        .from(lineageAdmins)
+        .where(eq(lineageAdmins.userId, user.id))
+    : [];
+
+  const roleByLineage = new Map(
+    memberships.map((membership) => [membership.lineageId, membership.role]),
+  );
+
+  const scopes = [eq(lineages.visibility, 'public')];
+  if (memberships.length > 0) {
+    scopes.push(inArray(lineages.id, memberships.map((m) => m.lineageId)));
+  }
+
+  const rows = await db
+    .select()
+    .from(lineages)
+    .where(or(...scopes))
+    .orderBy(desc(lineages.updatedAt));
+
+  return c.json({
+    lineages: rows.map((lineage) => ({
+      ...lineage,
+      role: roleByLineage.get(lineage.id) ?? null,
+    })),
+  });
+});
+
+lineagesRoute.post('/', async (c) => {
+  const user = requireUser(c);
+  const { db } = c.var;
+
+  const body = await c.req.json<{
+    name?: unknown;
+    description?: unknown;
+    visibility?: unknown;
+    coverImageKey?: unknown;
+  }>();
+
+  if (typeof body.name !== 'string' || body.name.trim().length === 0) {
+    throw new HTTPException(400, { message: 'Lineage name is required' });
+  }
+  const name = body.name.trim().slice(0, 120);
+  const id = crypto.randomUUID();
+  const slug = await uniqueSlug(db, name);
+
+  await db.batch([
+    db.insert(lineages).values({
+      id,
+      slug,
+      name,
+      description:
+        typeof body.description === 'string'
+          ? body.description.trim().slice(0, 2000)
+          : null,
+      visibility: parseVisibility(body.visibility),
+      coverImageKey:
+        typeof body.coverImageKey === 'string' ? body.coverImageKey : null,
+      createdBy: user.id,
+    }),
+    db.insert(lineageAdmins).values({
+      lineageId: id,
+      userId: user.id,
+      role: 'owner',
+      invitedBy: user.id,
+    }),
+  ]);
+
+  const lineage = await db.select().from(lineages).where(eq(lineages.id, id)).get();
+  return c.json(
+    {
+      lineage: {
+        ...lineage,
+        role: 'owner' as const,
+        permissions: { canApprove: true, canEdit: true, canDelete: true },
+      },
+    },
+    201,
+  );
+});
+
+lineagesRoute.get('/:id', async (c) => {
+  const access = await getLineageAccess(c.var.db, c.req.param('id'), c.var.user?.id ?? null);
+  requireLineageView(c, access);
+  return c.json({
+    lineage: access!.lineage,
+    role: access!.role,
+    permissions: access!.permissions,
+  });
+});
+
+lineagesRoute.patch('/:id', async (c) => {
+  const access = requireLineagePermission(
+    await getLineageAccess(c.var.db, c.req.param('id'), c.var.user?.id ?? null),
+    'canEdit',
+  );
+  const { db } = c.var;
+
+  const body = await c.req.json<{
+    name?: unknown;
+    description?: unknown;
+    visibility?: unknown;
+    coverImageKey?: unknown;
+  }>();
+
+  const patch: Partial<typeof lineages.$inferInsert> = { updatedAt: new Date() };
+
+  if (body.name !== undefined) {
+    if (typeof body.name !== 'string' || body.name.trim().length === 0) {
+      throw new HTTPException(400, { message: 'Lineage name cannot be empty' });
+    }
+    patch.name = body.name.trim().slice(0, 120);
+  }
+  if (body.description !== undefined) {
+    patch.description =
+      typeof body.description === 'string'
+        ? body.description.trim().slice(0, 2000)
+        : null;
+  }
+  if (body.visibility !== undefined) {
+    if (
+      typeof body.visibility !== 'string' ||
+      !VISIBILITIES.includes(body.visibility as Visibility)
+    ) {
+      throw new HTTPException(400, { message: 'Invalid visibility value' });
+    }
+    patch.visibility = body.visibility as Visibility;
+  }
+  if (body.coverImageKey !== undefined) {
+    patch.coverImageKey =
+      typeof body.coverImageKey === 'string' ? body.coverImageKey : null;
+  }
+
+  const lineage = await db
+    .update(lineages)
+    .set(patch)
+    .where(eq(lineages.id, access.lineage.id))
+    .returning()
+    .get();
+
+  return c.json({
+    lineage,
+    role: access.role,
+    permissions: access.permissions,
+  });
+});
+
+lineagesRoute.delete('/:id', async (c) => {
+  const access = requireLineagePermission(
+    await getLineageAccess(c.var.db, c.req.param('id'), c.var.user?.id ?? null),
+    'canDelete',
+  );
+
+  await c.var.db.delete(lineages).where(eq(lineages.id, access.lineage.id));
+  return c.json({ ok: true });
+});
+
+lineagesRoute.get('/:id/tree', async (c) => {
+  const access = await getLineageAccess(c.var.db, c.req.param('id'), c.var.user?.id ?? null);
+  requireLineageView(c, access);
+
+  const lineageId = access!.lineage.id;
+  const [treePersons, treeRelationships] = await Promise.all([
+    c.var.db
+      .select()
+      .from(persons)
+      .where(eq(persons.lineageId, lineageId))
+      .orderBy(persons.createdAt),
+    c.var.db
+      .select()
+      .from(relationships)
+      .where(eq(relationships.lineageId, lineageId))
+      .orderBy(relationships.createdAt),
+  ]);
+
+  return c.json({
+    lineage: access!.lineage,
+    role: access!.role,
+    permissions: access!.permissions,
+    persons: treePersons,
+    relationships: treeRelationships,
+  });
+});
+
+lineagesRoute.get('/:id/admins', async (c) => {
+  const access = requireLineageAdmin(
+    await getLineageAccess(c.var.db, c.req.param('id'), c.var.user?.id ?? null),
+  );
+
+  const admins = await c.var.db
+    .select({
+      id: lineageAdmins.id,
+      userId: users.id,
+      email: users.email,
+      name: users.name,
+      avatarUrl: users.avatarUrl,
+      role: lineageAdmins.role,
+      canApprove: lineageAdmins.canApprove,
+      canEdit: lineageAdmins.canEdit,
+      canDelete: lineageAdmins.canDelete,
+      createdAt: lineageAdmins.createdAt,
+    })
+    .from(lineageAdmins)
+    .innerJoin(users, eq(lineageAdmins.userId, users.id))
+    .where(eq(lineageAdmins.lineageId, access.lineage.id))
+    .orderBy(lineageAdmins.createdAt);
+
+  return c.json({ admins });
+});
+
+lineagesRoute.post('/:id/admins', async (c) => {
+  const access = requireLineagePermission(
+    await getLineageAccess(c.var.db, c.req.param('id'), c.var.user?.id ?? null),
+    'canEdit',
+  );
+  const actor = requireUser(c);
+  const { db } = c.var;
+
+  const body = await c.req.json<{
+    email?: unknown;
+    role?: unknown;
+    canApprove?: unknown;
+    canEdit?: unknown;
+    canDelete?: unknown;
+  }>();
+  if (typeof body.email !== 'string' || !body.email.includes('@')) {
+    throw new HTTPException(400, { message: 'A valid email is required' });
+  }
+  const role = body.role === 'owner' ? 'owner' : 'admin';
+  if (role === 'owner' && access.role !== 'owner') {
+    throw new HTTPException(403, { message: 'Only the owner can add another owner' });
+  }
+
+  const email = body.email.trim().toLowerCase();
+  const invitee = await db.select().from(users).where(eq(users.email, email)).get();
+  if (!invitee) {
+    throw new HTTPException(404, {
+      message: 'That person needs to sign in to Lineage once before being invited',
+    });
+  }
+
+  const existing = await db
+    .select({ id: lineageAdmins.id })
+    .from(lineageAdmins)
+    .where(
+      and(
+        eq(lineageAdmins.lineageId, access.lineage.id),
+        eq(lineageAdmins.userId, invitee.id),
+      ),
+    )
+    .get();
+
+  if (existing) {
+    throw new HTTPException(409, { message: 'That person is already an admin' });
+  }
+
+  const admin = await db
+    .insert(lineageAdmins)
+    .values({
+      lineageId: access.lineage.id,
+      userId: invitee.id,
+      role,
+      canApprove: body.canApprove !== false,
+      canEdit: body.canEdit !== false,
+      canDelete: body.canDelete === true,
+      invitedBy: actor.id,
+    })
+    .returning()
+    .get();
+
+  return c.json(
+    {
+      admin: {
+        ...admin,
+        email: invitee.email,
+        name: invitee.name,
+        avatarUrl: invitee.avatarUrl,
+      },
+    },
+    201,
+  );
+});
+
+lineagesRoute.patch('/:id/admins/:userId', async (c) => {
+  const access = requireLineageOwner(
+    await getLineageAccess(c.var.db, c.req.param('id'), c.var.user?.id ?? null),
+  );
+  const targetUserId = c.req.param('userId');
+  const { db } = c.var;
+
+  if (targetUserId === access.lineage.createdBy) {
+    throw new HTTPException(409, {
+      message: 'The lineage owner always has full permissions',
+    });
+  }
+
+  const body = await c.req.json<{
+    canApprove?: unknown;
+    canEdit?: unknown;
+    canDelete?: unknown;
+  }>();
+
+  const patch: Partial<typeof lineageAdmins.$inferInsert> = {};
+  if (typeof body.canApprove === 'boolean') patch.canApprove = body.canApprove;
+  if (typeof body.canEdit === 'boolean') patch.canEdit = body.canEdit;
+  if (typeof body.canDelete === 'boolean') patch.canDelete = body.canDelete;
+
+  if (Object.keys(patch).length === 0) {
+    throw new HTTPException(400, { message: 'No permissions to update' });
+  }
+
+  const updated = await db
+    .update(lineageAdmins)
+    .set(patch)
+    .where(
+      and(
+        eq(lineageAdmins.lineageId, access.lineage.id),
+        eq(lineageAdmins.userId, targetUserId),
+      ),
+    )
+    .returning()
+    .get();
+
+  if (!updated) {
+    throw new HTTPException(404, { message: 'Admin not found' });
+  }
+
+  const adminUser = await db
+    .select({ email: users.email, name: users.name, avatarUrl: users.avatarUrl })
+    .from(users)
+    .where(eq(users.id, targetUserId))
+    .get();
+
+  return c.json({ admin: { ...updated, ...adminUser } });
+});
+
+lineagesRoute.delete('/:id/admins/:userId', async (c) => {
+  const access = requireLineageOwner(
+    await getLineageAccess(c.var.db, c.req.param('id'), c.var.user?.id ?? null),
+  );
+  const targetUserId = c.req.param('userId');
+
+  if (targetUserId === access.lineage.createdBy) {
+    throw new HTTPException(409, { message: 'The lineage owner cannot be removed' });
+  }
+
+  const removed = await c.var.db
+    .delete(lineageAdmins)
+    .where(
+      and(
+        eq(lineageAdmins.lineageId, access.lineage.id),
+        eq(lineageAdmins.userId, targetUserId),
+      ),
+    )
+    .returning({ id: lineageAdmins.id })
+    .get();
+
+  if (!removed) {
+    throw new HTTPException(404, { message: 'Admin not found' });
+  }
+
+  return c.json({ ok: true });
+});
+
+export default lineagesRoute;

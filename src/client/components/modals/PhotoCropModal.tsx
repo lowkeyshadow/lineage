@@ -1,0 +1,109 @@
+import { useEffect, useState } from 'react';
+import Cropper, { type Area } from 'react-easy-crop';
+import { Loader2 } from 'lucide-react';
+import { cropImage, type CroppedImage } from '../../lib/crop';
+import { Modal, ModalButton } from '../ui/Modal';
+
+interface PhotoCropModalProps {
+  open: boolean;
+  imageSrc: string | null;
+  onClose: () => void;
+  onSave: (image: CroppedImage) => void;
+}
+
+export function PhotoCropModal({
+  open,
+  imageSrc,
+  onClose,
+  onSave,
+}: PhotoCropModalProps) {
+  const [crop, setCrop] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [area, setArea] = useState<Area | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setCrop({ x: 0, y: 0 });
+    setZoom(1);
+    setArea(null);
+    setBusy(false);
+    setError(null);
+  }, [open, imageSrc]);
+
+  const apply = async () => {
+    if (!imageSrc || !area) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const cropped = await cropImage(imageSrc, area);
+      onSave(cropped);
+      onClose();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to crop photo');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Crop portrait"
+      description="Frame a crisp 3:4 portrait. This is how the person appears in the tree."
+      size="md"
+      footer={
+        <>
+          <ModalButton variant="secondary" onClick={onClose} disabled={busy}>
+            Cancel
+          </ModalButton>
+          <ModalButton onClick={apply} disabled={busy || !area}>
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+            Use photo
+          </ModalButton>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <div className="relative h-[46vh] min-h-[320px] overflow-hidden rounded-2xl bg-ink">
+          {imageSrc ? (
+            <Cropper
+              image={imageSrc}
+              crop={crop}
+              zoom={zoom}
+              aspect={3 / 4}
+              cropShape="rect"
+              showGrid
+              onCropChange={setCrop}
+              onZoomChange={setZoom}
+              onCropComplete={(_croppedArea, croppedAreaPixels) =>
+                setArea(croppedAreaPixels)
+              }
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center text-sm text-parchment/60">
+              No image selected
+            </div>
+          )}
+        </div>
+
+        <label className="flex items-center gap-3 text-xs font-medium text-ink/60">
+          Zoom
+          <input
+            type="range"
+            min={1}
+            max={3}
+            step={0.01}
+            value={zoom}
+            onChange={(event) => setZoom(Number(event.target.value))}
+            className="h-1.5 flex-1 cursor-pointer accent-ink"
+          />
+        </label>
+
+        {error && <p className="text-sm text-red-600">{error}</p>}
+      </div>
+    </Modal>
+  );
+}

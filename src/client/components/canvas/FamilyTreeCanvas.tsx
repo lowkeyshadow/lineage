@@ -1,0 +1,181 @@
+import { useCallback, useEffect, useRef } from 'react';
+import {
+  Background,
+  BackgroundVariant,
+  Controls,
+  MiniMap,
+  ReactFlow,
+  useEdgesState,
+  useNodesState,
+  type EdgeTypes,
+  type NodeTypes,
+  type ReactFlowInstance,
+} from '@xyflow/react';
+import type { Person, Proposal, RelationKind, Relationship } from '../../lib/types';
+import { layoutFamilyTree } from '../../lib/layout';
+import { pendingChangesForPerson } from '../../lib/utils';
+import { PortraitPersonNode, type PersonNode } from './PortraitPersonNode';
+import { FamilyEdge, type FamilyEdgeType } from './FamilyEdge';
+
+const nodeTypes = { person: PortraitPersonNode } as NodeTypes;
+const edgeTypes = { family: FamilyEdge } as EdgeTypes;
+
+export interface FamilyTreeCanvasProps {
+  persons: Person[];
+  relationships: Relationship[];
+  proposals: Proposal[];
+  canEdit: boolean;
+  autoAlignSignal: number;
+  onAddRelation: (
+    anchorPersonId: string,
+    relation: RelationKind,
+    gender?: 'male' | 'female',
+  ) => void;
+  onOpenPerson: (person: Person) => void;
+  onPositionChange?: (personId: string, x: number, y: number) => void;
+  onPositionsChange?: (positions: Record<string, { x: number; y: number }>) => void;
+}
+
+export function FamilyTreeCanvas({
+  persons,
+  relationships,
+  proposals,
+  canEdit,
+  autoAlignSignal,
+  onAddRelation,
+  onOpenPerson,
+  onPositionChange,
+  onPositionsChange,
+}: FamilyTreeCanvasProps) {
+  const [nodes, setNodes, onNodesChange] = useNodesState<PersonNode>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<FamilyEdgeType>([]);
+  const nodesRef = useRef<PersonNode[]>([]);
+  const flowRef = useRef<ReactFlowInstance<PersonNode, FamilyEdgeType> | null>(
+    null,
+  );
+  const lastLayoutSignal = useRef(0);
+
+  nodesRef.current = nodes;
+
+  const buildNodes = useCallback(
+    (positions: Record<string, { x: number; y: number }>): PersonNode[] =>
+      persons.map((person) => ({
+        id: person.id,
+        type: 'person' as const,
+        position: {
+          x: person.positionX ?? positions[person.id]?.x ?? 0,
+          y: person.positionY ?? positions[person.id]?.y ?? 0,
+        },
+        data: {
+          person,
+          pendingCount: pendingChangesForPerson(proposals, person.id),
+          canEdit,
+          onAddRelation,
+          onOpenPerson,
+        },
+        draggable: true,
+      })),
+    [persons, proposals, canEdit, onAddRelation, onOpenPerson],
+  );
+
+  const buildEdges = useCallback(
+    (): FamilyEdgeType[] =>
+      relationships.map((relationship) => {
+        const horizontal =
+          relationship.type === 'spouse' || relationship.type === 'sibling';
+        return {
+          id: relationship.id,
+          type: 'family' as const,
+          source: relationship.fromPersonId,
+          target: relationship.toPersonId,
+          sourceHandle: horizontal ? 'right-source' : 'bottom-source',
+          targetHandle: horizontal ? 'left-target' : 'top-target',
+          data: { kind: relationship.type, label: relationship.label },
+          selectable: false,
+          focusable: false,
+        };
+      }),
+    [relationships],
+  );
+
+  useEffect(() => {
+    const positions = layoutFamilyTree(persons, relationships);
+    setNodes(buildNodes(positions));
+    setEdges(buildEdges());
+  }, [buildNodes, buildEdges, persons, relationships, setNodes, setEdges]);
+
+  useEffect(() => {
+    if (autoAlignSignal === lastLayoutSignal.current) return;
+    lastLayoutSignal.current = autoAlignSignal;
+    if (autoAlignSignal === 0) return;
+
+    const currentPersons = nodesRef.current.map((node) => node.data.person);
+    const positions = layoutFamilyTree(currentPersons, relationships);
+
+    setNodes((current) =>
+      current.map((node) => ({
+        ...node,
+        position: positions[node.id] ?? node.position,
+      })),
+    );
+    onPositionsChange?.(positions);
+
+    window.setTimeout(() => {
+      flowRef.current?.fitView({ padding: 0.2, duration: 450 });
+    }, 60);
+  }, [autoAlignSignal, relationships, setNodes, onPositionsChange]);
+
+  return (
+    <div className="h-full w-full">
+      <ReactFlow<PersonNode, FamilyEdgeType>
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onInit={(instance) => {
+          flowRef.current = instance;
+          window.setTimeout(() => instance.fitView({ padding: 0.22 }), 80);
+        }}
+        onNodeDragStop={(_event, node) => {
+          onPositionChange?.(node.id, node.position.x, node.position.y);
+        }}
+        onNodeClick={(_event, node) => onOpenPerson(node.data.person)}
+        fitView
+        fitViewOptions={{ padding: 0.22 }}
+        minZoom={0.15}
+        maxZoom={2}
+        panOnScroll
+        zoomOnPinch
+        zoomOnDoubleClick={false}
+        nodesConnectable={false}
+        elementsSelectable
+        className="bg-[#f6f1e7]"
+      >
+        <Background
+          variant={BackgroundVariant.Dots}
+          gap={28}
+          size={1.4}
+          color="#b9ab93"
+        />
+        <Controls
+          showInteractive={false}
+          className="!rounded-xl !border !border-ink/10 !bg-white/90 !shadow-lg"
+        />
+        <MiniMap
+          pannable
+          zoomable
+          nodeColor={(node) => {
+            const gender = (node as PersonNode).data.person.gender;
+            if (gender === 'female') return '#c48f8f';
+            if (gender === 'male') return '#8fa3b5';
+            return '#b5a68f';
+          }}
+          maskColor="rgba(246,241,231,0.75)"
+          className="!rounded-xl !border !border-ink/10 !bg-white/90"
+        />
+      </ReactFlow>
+    </div>
+  );
+}

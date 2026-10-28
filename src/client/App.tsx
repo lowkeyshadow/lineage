@@ -1,0 +1,1049 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ArrowRight,
+  GitBranch,
+  Loader2,
+  Plus,
+  Sparkles,
+  TreePine,
+  Users,
+} from 'lucide-react';
+import { Navbar } from './components/Navbar';
+import { FamilyTreeCanvas } from './components/canvas/FamilyTreeCanvas';
+import { AddPersonModal } from './components/modals/AddPersonModal';
+import { EditPersonModal } from './components/modals/EditPersonModal';
+import { LineageModal } from './components/modals/LineageModal';
+import { ShareModal } from './components/modals/ShareModal';
+import { ProposalDrawer } from './components/proposals/ProposalDrawer';
+import { ManageAdminsModal } from './components/admin/ManageAdminsModal';
+import { api, ApiError } from './lib/api';
+import { createDemoData } from './lib/demo';
+import { layoutPersons } from './lib/layout';
+import type {
+  AdminPermissions,
+  AppConfig,
+  Lineage,
+  LineageRole,
+  Person,
+  PersonDraft,
+  Proposal,
+  RelationKind,
+  Relationship,
+  User,
+  Visibility,
+} from './lib/types';
+
+const NO_PERMISSIONS: AdminPermissions = {
+  canApprove: false,
+  canEdit: false,
+  canDelete: false,
+};
+
+const DEMO_PERMISSIONS: AdminPermissions = {
+  canApprove: true,
+  canEdit: true,
+  canDelete: true,
+};
+
+type Notice = { kind: 'error' | 'success'; text: string } | null;
+
+interface AddTarget {
+  person: Person | null;
+  relation: RelationKind;
+  gender?: 'male' | 'female';
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  if (error instanceof Error) return error.message;
+  return 'Something went wrong';
+}
+
+function demoPersonFromPayload(payload: Record<string, unknown>): Person {
+  const now = new Date().toISOString();
+  const gender =
+    payload.gender === 'male' ||
+    payload.gender === 'female' ||
+    payload.gender === 'other'
+      ? payload.gender
+      : 'unknown';
+  const text = (value: unknown) =>
+    typeof value === 'string' && value.length > 0 ? value : null;
+  return {
+    id: crypto.randomUUID(),
+    lineageId: 'demo-lineage',
+    name: typeof payload.name === 'string' ? payload.name : 'New person',
+    maidenName: text(payload.maidenName),
+    gender,
+    birthDate: text(payload.birthDate),
+    deathDate: text(payload.deathDate),
+    birthPlace: text(payload.birthPlace),
+    deathPlace: text(payload.deathPlace),
+    bio: text(payload.bio),
+    photoKey: text(payload.photoKey),
+    positionX: null,
+    positionY: null,
+    createdBy: 'demo-user',
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+function buildDemoRelationship(
+  relation: unknown,
+  newPersonId: string,
+): Relationship | null {
+  if (!isRecord(relation) || typeof relation.anchorPersonId !== 'string') {
+    return null;
+  }
+  const now = new Date().toISOString();
+  let fromPersonId = newPersonId;
+  let toPersonId = relation.anchorPersonId;
+  let type: Relationship['type'] = 'parent';
+
+  if (relation.type === 'child') {
+    fromPersonId = relation.anchorPersonId;
+    toPersonId = newPersonId;
+  } else if (relation.type === 'spouse') {
+    type = 'spouse';
+  } else if (relation.type === 'sibling') {
+    type = 'sibling';
+  }
+
+  return {
+    id: crypto.randomUUID(),
+    lineageId: 'demo-lineage',
+    fromPersonId,
+    toPersonId,
+    type,
+    label: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export function App() {
+  const [config, setConfig] = useState<AppConfig | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [lineages, setLineages] = useState<Lineage[]>([]);
+  const [current, setCurrent] = useState<Lineage | null>(null);
+  const [persons, setPersons] = useState<Person[]>([]);
+  const [relationships, setRelationships] = useState<Relationship[]>([]);
+  const [proposals, setProposals] = useState<Proposal[]>([]);
+  const [role, setRole] = useState<LineageRole>(null);
+  const [permissions, setPermissions] = useState<AdminPermissions>(NO_PERMISSIONS);
+  const [demoMode, setDemoMode] = useState(false);
+  const [booting, setBooting] = useState(true);
+  const [loadingTree, setLoadingTree] = useState(false);
+  const [autoAlignSignal, setAutoAlignSignal] = useState(0);
+  const [notice, setNotice] = useState<Notice>(null);
+
+  const [addTarget, setAddTarget] = useState<AddTarget | null>(null);
+  const [editTarget, setEditTarget] = useState<Person | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [proposalsOpen, setProposalsOpen] = useState(false);
+  const [adminsOpen, setAdminsOpen] = useState(false);
+  const [lineageModalOpen, setLineageModalOpen] = useState(false);
+
+  const notify = useCallback((text: string, kind: 'error' | 'success' = 'success') => {
+    setNotice({ kind, text });
+  }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const loadTreeData = useCallback(async (lineageId: string) => {
+    const data = await api.getTree(lineageId);
+    setPersons(data.persons);
+    setRelationships(data.relationships);
+    setRole(data.role ?? null);
+    setPermissions(data.permissions ?? NO_PERMISSIONS);
+    setCurrent((previous) =>
+      previous && previous.id === data.lineage.id
+        ? { ...previous, ...data.lineage }
+        : previous,
+    );
+    if (data.role) {
+      const result = await api.listProposals(lineageId);
+      setProposals(result.proposals);
+    } else {
+      setProposals([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [configResult, meResult] = await Promise.all([
+          api.getConfig(),
+          api.getMe(),
+        ]);
+        if (cancelled) return;
+        setConfig(configResult);
+        setUser(meResult.user);
+
+        const list = await api.listLineages();
+        if (cancelled) return;
+        setLineages(list.lineages);
+
+        const param = new URLSearchParams(window.location.search).get('lineage');
+        const initial = param
+          ? list.lineages.find(
+              (lineage) => lineage.id === param || lineage.slug === param,
+            )
+          : list.lineages[0];
+        if (initial) {
+          setCurrent(initial);
+        } else if (param) {
+          try {
+            const data = await api.getTree(param);
+            if (!cancelled) {
+              setCurrent(data.lineage);
+              setLineages((existing) =>
+                existing.some((lineage) => lineage.id === data.lineage.id)
+                  ? existing
+                  : [...existing, data.lineage],
+              );
+            }
+          } catch {
+            // Private or missing lineage: stay on the landing screen.
+          }
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setNotice({ kind: 'error', text: errorMessage(error) });
+        }
+      } finally {
+        if (!cancelled) setBooting(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!current || demoMode) return;
+    let cancelled = false;
+    setLoadingTree(true);
+    (async () => {
+      try {
+        await loadTreeData(current.id);
+      } catch (error) {
+        if (cancelled) return;
+        setNotice({ kind: 'error', text: errorMessage(error) });
+        if (error instanceof ApiError && error.status === 403) {
+          setCurrent(null);
+          setPersons([]);
+          setRelationships([]);
+          setRole(null);
+          setPermissions(NO_PERMISSIONS);
+          setProposals([]);
+        }
+      } finally {
+        if (!cancelled) setLoadingTree(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [current?.id, demoMode, loadTreeData]);
+
+  const loadDemo = useCallback(() => {
+    const data = createDemoData();
+    setDemoMode(true);
+    setCurrent(data.lineage);
+    setPersons(data.persons);
+    setRelationships(data.relationships);
+    setProposals(data.proposals);
+    setRole('owner');
+    setPermissions(DEMO_PERMISSIONS);
+    setAddTarget(null);
+    setEditTarget(null);
+    setProposalsOpen(false);
+    setAdminsOpen(false);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('lineage');
+    window.history.replaceState({}, '', url);
+    notify('Demo family tree loaded. Try the + handles and pending proposals.', 'success');
+  }, [notify]);
+
+  const exitDemo = useCallback(() => {
+    setDemoMode(false);
+    setProposals([]);
+    setRole(null);
+    setPermissions(NO_PERMISSIONS);
+    setPersons([]);
+    setRelationships([]);
+    const first = lineages[0];
+    if (first) {
+      setCurrent(first);
+      const url = new URL(window.location.href);
+      url.searchParams.set('lineage', first.slug || first.id);
+      window.history.replaceState({}, '', url);
+    } else {
+      setCurrent(null);
+      const url = new URL(window.location.href);
+      url.searchParams.delete('lineage');
+      window.history.replaceState({}, '', url);
+    }
+  }, [lineages]);
+
+  const selectLineage = useCallback(
+    (lineageId: string) => {
+      if (lineageId === 'demo') {
+        loadDemo();
+        return;
+      }
+      const found = lineages.find((lineage) => lineage.id === lineageId);
+      if (!found) return;
+      setDemoMode(false);
+      setProposals([]);
+      setRole(null);
+      setPermissions(NO_PERMISSIONS);
+      setPersons([]);
+      setRelationships([]);
+      setCurrent(found);
+      setShareOpen(false);
+      setProposalsOpen(false);
+      setAdminsOpen(false);
+      const url = new URL(window.location.href);
+      url.searchParams.set('lineage', found.slug || found.id);
+      window.history.replaceState({}, '', url);
+    },
+    [lineages, loadDemo],
+  );
+
+  const handleDevSignIn = async () => {
+    try {
+      const result = await api.devLogin();
+      setUser(result.user);
+      const list = await api.listLineages();
+      setLineages(list.lineages);
+      if (current && !demoMode) await loadTreeData(current.id);
+      notify('Signed in with a developer account.', 'success');
+    } catch (error) {
+      notify(errorMessage(error), 'error');
+    }
+  };
+
+  const handleSignIn = () => {
+    window.location.href = '/api/auth/google';
+  };
+
+  const handleLogout = async () => {
+    try {
+      await api.logout();
+      setUser(null);
+      const list = await api.listLineages();
+      setLineages(list.lineages);
+      if (!demoMode) {
+        if (current && list.lineages.some((lineage) => lineage.id === current.id)) {
+          await loadTreeData(current.id);
+        } else {
+          setCurrent(null);
+          setPersons([]);
+          setRelationships([]);
+          setRole(null);
+          setPermissions(NO_PERMISSIONS);
+          setProposals([]);
+        }
+      }
+      notify('Signed out.', 'success');
+    } catch (error) {
+      notify(errorMessage(error), 'error');
+    }
+  };
+
+  const handleCreateLineage = async (input: {
+    name: string;
+    description: string;
+    visibility: Visibility;
+  }) => {
+    const result = await api.createLineage(input);
+    setLineages((currentList) => [...currentList, result.lineage]);
+    setDemoMode(false);
+    setCurrent(result.lineage);
+    setPersons([]);
+    setRelationships([]);
+    setProposals([]);
+    setRole('owner');
+    setPermissions(result.lineage.permissions ?? DEMO_PERMISSIONS);
+    const url = new URL(window.location.href);
+    url.searchParams.set('lineage', result.lineage.slug || result.lineage.id);
+    window.history.replaceState({}, '', url);
+    notify('Lineage created. Add the first person to begin.', 'success');
+  };
+
+  const handleAddRelation = (
+    anchorPersonId: string,
+    relation: RelationKind,
+    gender?: 'male' | 'female',
+  ) => {
+    const anchor = persons.find((person) => person.id === anchorPersonId) ?? null;
+    setAddTarget({ person: anchor, relation, gender });
+  };
+
+  const handleAddPerson = async (input: {
+    draft: PersonDraft;
+    relation: RelationKind;
+    anchorPersonId: string | null;
+    turnstileToken?: string;
+  }) => {
+    if (!current) return;
+
+    if (demoMode) {
+      const newPerson: Person = {
+        id: crypto.randomUUID(),
+        lineageId: current.id,
+        name: input.draft.name,
+        maidenName: input.draft.maidenName || null,
+        gender: input.draft.gender,
+        birthDate: input.draft.birthDate || null,
+        deathDate: input.draft.deathDate || null,
+        birthPlace: input.draft.birthPlace || null,
+        deathPlace: input.draft.deathPlace || null,
+        bio: input.draft.bio || null,
+        photoKey: input.draft.photoKey,
+        positionX: null,
+        positionY: null,
+        createdBy: user?.id ?? 'demo-user',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      let newRelationship: Relationship | null = null;
+      if (input.anchorPersonId) {
+        const now = new Date().toISOString();
+        let fromPersonId = newPerson.id;
+        let toPersonId = input.anchorPersonId;
+        let type: Relationship['type'] = 'parent';
+        if (input.relation === 'child') {
+          fromPersonId = input.anchorPersonId;
+          toPersonId = newPerson.id;
+        } else if (input.relation === 'spouse') {
+          type = 'spouse';
+        } else if (input.relation === 'sibling') {
+          type = 'sibling';
+        }
+        newRelationship = {
+          id: crypto.randomUUID(),
+          lineageId: current.id,
+          fromPersonId,
+          toPersonId,
+          type,
+          label: null,
+          createdAt: now,
+          updatedAt: now,
+        };
+      }
+
+      const nextPersons = [...persons, newPerson];
+      const nextRelationships = newRelationship
+        ? [...relationships, newRelationship]
+        : relationships;
+      setPersons(layoutPersons(nextPersons, nextRelationships));
+      setRelationships(nextRelationships);
+      notify(`${newPerson.name} added to the demo tree.`, 'success');
+      return;
+    }
+
+    if (permissions.canEdit) {
+      await api.createPerson(
+        current.id,
+        input.draft,
+        input.anchorPersonId
+          ? { type: input.relation, anchorPersonId: input.anchorPersonId }
+          : undefined,
+      );
+      await loadTreeData(current.id);
+      notify(`${input.draft.name} added to the tree.`, 'success');
+      return;
+    }
+
+    await api.submitProposal(current.id, {
+      changes: [
+        {
+          entity: 'person',
+          action: 'create',
+          payload: {
+            ...input.draft,
+            ...(input.anchorPersonId
+              ? {
+                  relation: {
+                    type: input.relation,
+                    anchorPersonId: input.anchorPersonId,
+                  },
+                }
+              : {}),
+          },
+        },
+      ],
+      submitterName: user?.name,
+      submitterEmail: user?.email,
+      turnstileToken: input.turnstileToken,
+      note: 'Proposed addition from the family tree canvas.',
+    });
+    if (role) {
+      const result = await api.listProposals(current.id);
+      setProposals(result.proposals);
+    }
+    notify('Proposal submitted. A lineage admin will review it.', 'success');
+  };
+
+  const handleEditPerson = async (
+    person: Person,
+    draft: PersonDraft,
+    turnstileToken?: string,
+  ) => {
+    if (!current) return;
+
+    if (demoMode) {
+      const now = new Date().toISOString();
+      const proposal: Proposal = {
+        id: `demo-proposal-${crypto.randomUUID()}`,
+        lineageId: current.id,
+        userId: user?.id ?? null,
+        submitterName: user?.name ?? 'Demo curator',
+        submitterEmail: user?.email ?? null,
+        note: 'Proposed from the demo tree editor.',
+        status: 'pending',
+        turnstileVerified: true,
+        reviewedBy: null,
+        reviewedAt: null,
+        rejectReason: null,
+        createdAt: now,
+        updatedAt: now,
+        changes: [
+          {
+            id: crypto.randomUUID(),
+            entity: 'person',
+            action: 'update',
+            entityId: person.id,
+            payload: { ...draft },
+          },
+        ],
+      };
+      setProposals((currentProposals) => [proposal, ...currentProposals]);
+      notify(
+        'Edit queued as a proposal. Open Pending proposals to approve it.',
+        'success',
+      );
+      return;
+    }
+
+    await api.submitProposal(current.id, {
+      changes: [
+        {
+          entity: 'person',
+          action: 'update',
+          entityId: person.id,
+          payload: { ...draft },
+        },
+      ],
+      submitterName: user?.name,
+      submitterEmail: user?.email,
+      turnstileToken,
+      note: 'Proposed edit from the family tree canvas.',
+    });
+    if (role) {
+      const result = await api.listProposals(current.id);
+      setProposals(result.proposals);
+    }
+    notify('Edit proposal submitted for review.', 'success');
+  };
+
+  const handleApproveProposal = async (proposalId: string) => {
+    const proposal = proposals.find((item) => item.id === proposalId);
+    if (!proposal) return;
+
+    if (demoMode) {
+      let nextPersons = persons;
+      let nextRelationships = relationships;
+      let createdPerson = false;
+      const now = new Date().toISOString();
+
+      for (const change of proposal.changes ?? []) {
+        const payload = change.payload ?? {};
+
+        if (change.entity === 'person') {
+          if (change.action === 'create') {
+            const person = demoPersonFromPayload(payload);
+            nextPersons = [...nextPersons, person];
+            createdPerson = true;
+            const relation = buildDemoRelationship(payload.relation, person.id);
+            if (relation) nextRelationships = [...nextRelationships, relation];
+          } else if (change.action === 'update' && change.entityId) {
+            nextPersons = nextPersons.map((person) =>
+              person.id === change.entityId
+                ? {
+                    ...person,
+                    ...(payload as Partial<Person>),
+                    updatedAt: now,
+                  }
+                : person,
+            );
+          } else if (change.action === 'delete' && change.entityId) {
+            nextPersons = nextPersons.filter(
+              (person) => person.id !== change.entityId,
+            );
+            nextRelationships = nextRelationships.filter(
+              (relationship) =>
+                relationship.fromPersonId !== change.entityId &&
+                relationship.toPersonId !== change.entityId,
+            );
+          }
+        } else if (change.action === 'create') {
+          if (
+            typeof payload.fromPersonId === 'string' &&
+            typeof payload.toPersonId === 'string'
+          ) {
+            nextRelationships = [
+              ...nextRelationships,
+              {
+                id: crypto.randomUUID(),
+                lineageId: 'demo-lineage',
+                fromPersonId: payload.fromPersonId,
+                toPersonId: payload.toPersonId,
+                type:
+                  payload.type === 'spouse' ||
+                  payload.type === 'sibling' ||
+                  payload.type === 'guardian'
+                    ? payload.type
+                    : 'parent',
+                label: typeof payload.label === 'string' ? payload.label : null,
+                createdAt: now,
+                updatedAt: now,
+              },
+            ];
+          }
+        } else if (change.action === 'update' && change.entityId) {
+          nextRelationships = nextRelationships.map((relationship) =>
+            relationship.id === change.entityId
+              ? {
+                  ...relationship,
+                  ...(payload as Partial<Relationship>),
+                  updatedAt: now,
+                }
+              : relationship,
+          );
+        } else if (change.action === 'delete' && change.entityId) {
+          nextRelationships = nextRelationships.filter(
+            (relationship) => relationship.id !== change.entityId,
+          );
+        }
+      }
+
+      setPersons(
+        createdPerson ? layoutPersons(nextPersons, nextRelationships) : nextPersons,
+      );
+      setRelationships(nextRelationships);
+      setProposals((currentProposals) =>
+        currentProposals.filter((item) => item.id !== proposalId),
+      );
+      notify('Proposal approved and applied to the demo tree.', 'success');
+      return;
+    }
+
+    await api.approveProposal(proposalId);
+    if (current) await loadTreeData(current.id);
+    notify('Proposal approved and applied.', 'success');
+  };
+
+  const handleRejectProposal = async (proposalId: string) => {
+    if (demoMode) {
+      setProposals((currentProposals) =>
+        currentProposals.filter((item) => item.id !== proposalId),
+      );
+      notify('Proposal rejected.', 'success');
+      return;
+    }
+    await api.rejectProposal(proposalId);
+    setProposals((currentProposals) =>
+      currentProposals.filter((item) => item.id !== proposalId),
+    );
+    notify('Proposal rejected.', 'success');
+  };
+
+  const handleVisibilityChange = async (visibility: Visibility) => {
+    if (!current) return;
+    if (demoMode) {
+      setCurrent((previous) =>
+        previous ? { ...previous, visibility } : previous,
+      );
+      notify('Demo visibility updated.', 'success');
+      return;
+    }
+    const result = await api.updateLineage(current.id, { visibility });
+    setCurrent((previous) =>
+      previous ? { ...previous, ...result.lineage } : previous,
+    );
+    setLineages((currentList) =>
+      currentList.map((lineage) =>
+        lineage.id === result.lineage.id
+          ? { ...lineage, ...result.lineage }
+          : lineage,
+      ),
+    );
+    notify('Visibility updated.', 'success');
+  };
+
+  const pendingCount = proposals.filter(
+    (proposal) => proposal.status === 'pending',
+  ).length;
+  const canApprove =
+    demoMode || (Boolean(role) && permissions.canApprove);
+  const canEdit = demoMode || permissions.canEdit;
+  const showProposals = Boolean(current) && canApprove;
+  const showAdmins = Boolean(current) && (demoMode || Boolean(role));
+
+  return (
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-parchment text-ink">
+      <Navbar
+        user={user}
+        lineages={lineages}
+        current={current}
+        demoMode={demoMode}
+        pendingCount={pendingCount}
+        showProposals={showProposals}
+        showAdmins={showAdmins}
+        environment={config?.environment ?? 'production'}
+        onSelectLineage={selectLineage}
+        onCreateLineage={() => setLineageModalOpen(true)}
+        onLoadDemo={loadDemo}
+        onExitDemo={exitDemo}
+        onAutoAlign={() => setAutoAlignSignal((value) => value + 1)}
+        onShare={() => setShareOpen(true)}
+        onOpenProposals={() => setProposalsOpen(true)}
+        onOpenAdmins={() => setAdminsOpen(true)}
+        onSignIn={handleSignIn}
+        onDevSignIn={handleDevSignIn}
+        onLogout={handleLogout}
+      />
+
+      <main className="relative min-h-0 flex-1">
+        {booting ? (
+          <div className="flex h-full items-center justify-center">
+            <div className="flex flex-col items-center gap-3 text-ink/50">
+              <Loader2 className="h-6 w-6 animate-spin" />
+              <p className="text-xs uppercase tracking-[0.24em]">Opening lineage</p>
+            </div>
+          </div>
+        ) : demoMode || current ? (
+          loadingTree && !demoMode ? (
+            <div className="flex h-full items-center justify-center">
+              <Loader2 className="h-6 w-6 animate-spin text-ink/40" />
+            </div>
+          ) : persons.length === 0 ? (
+            <EmptyTree
+              canEdit={canEdit}
+              signedIn={Boolean(user)}
+              onAdd={() =>
+                setAddTarget({ person: null, relation: 'child' })
+              }
+              onLoadDemo={loadDemo}
+              onSignIn={handleSignIn}
+            />
+          ) : (
+            <FamilyTreeCanvas
+              persons={persons}
+              relationships={relationships}
+              proposals={proposals}
+              canEdit={canEdit}
+              autoAlignSignal={autoAlignSignal}
+              onAddRelation={handleAddRelation}
+              onOpenPerson={(person) => setEditTarget(person)}
+              onPositionChange={(personId, x, y) =>
+                setPersons((currentPersons) =>
+                  currentPersons.map((person) =>
+                    person.id === personId
+                      ? { ...person, positionX: x, positionY: y }
+                      : person,
+                  ),
+                )
+              }
+              onPositionsChange={(positions) =>
+                setPersons((currentPersons) =>
+                  currentPersons.map((person) => {
+                    const position = positions[person.id];
+                    return position
+                      ? {
+                          ...person,
+                          positionX: position.x,
+                          positionY: position.y,
+                        }
+                      : person;
+                  }),
+                )
+              }
+            />
+          )
+        ) : (
+          <Landing
+            signedIn={Boolean(user)}
+            canDevSignIn={(config?.environment ?? 'production') !== 'production'}
+            onLoadDemo={loadDemo}
+            onCreateLineage={() => setLineageModalOpen(true)}
+            onSignIn={handleSignIn}
+            onDevSignIn={handleDevSignIn}
+          />
+        )}
+
+        {notice && (
+          <div
+            className={
+              notice.kind === 'error'
+                ? 'fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-red-600 px-4 py-2 text-xs font-medium text-white shadow-lg'
+                : 'fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-xs font-medium text-parchment shadow-lg'
+            }
+          >
+            {notice.text}
+          </div>
+        )}
+      </main>
+
+      <AddPersonModal
+        open={Boolean(addTarget)}
+        onClose={() => setAddTarget(null)}
+        anchor={addTarget?.person ?? null}
+        initialRelation={addTarget?.relation ?? 'child'}
+        initialGender={addTarget?.gender}
+        lineageId={current?.id ?? null}
+        canEditDirect={canEdit}
+        user={user}
+        turnstileSiteKey={config?.turnstileSiteKey ?? null}
+        onSubmit={handleAddPerson}
+      />
+
+      <EditPersonModal
+        open={Boolean(editTarget)}
+        onClose={() => setEditTarget(null)}
+        person={editTarget}
+        lineageId={current?.id ?? null}
+        user={user}
+        demoMode={demoMode}
+        turnstileSiteKey={config?.turnstileSiteKey ?? null}
+        onSubmit={handleEditPerson}
+      />
+
+      <ShareModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        lineage={current}
+        canEdit={canEdit}
+        onVisibilityChange={handleVisibilityChange}
+      />
+
+      <ProposalDrawer
+        open={proposalsOpen}
+        onClose={() => setProposalsOpen(false)}
+        proposals={proposals}
+        persons={persons}
+        onApprove={handleApproveProposal}
+        onReject={handleRejectProposal}
+      />
+
+      <ManageAdminsModal
+        open={adminsOpen}
+        onClose={() => setAdminsOpen(false)}
+        lineage={current}
+        currentUserId={user?.id ?? null}
+        isOwner={role === 'owner'}
+        canInvite={canEdit}
+        demoMode={demoMode}
+      />
+
+      <LineageModal
+        open={lineageModalOpen}
+        onClose={() => setLineageModalOpen(false)}
+        onCreate={handleCreateLineage}
+        signedIn={Boolean(user)}
+      />
+    </div>
+  );
+}
+
+function EmptyTree({
+  canEdit,
+  signedIn,
+  onAdd,
+  onLoadDemo,
+  onSignIn,
+}: {
+  canEdit: boolean;
+  signedIn: boolean;
+  onAdd: () => void;
+  onLoadDemo: () => void;
+  onSignIn: () => void;
+}) {
+  return (
+    <div className="flex h-full items-center justify-center px-6">
+      <div className="w-full max-w-md rounded-3xl border border-ink/10 bg-white/70 p-8 text-center shadow-xl backdrop-blur">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sepia/10 text-sepia">
+          <TreePine className="h-7 w-7" />
+        </span>
+        <h2 className="mt-4 font-display text-2xl font-semibold text-ink">
+          A tree waiting to grow
+        </h2>
+        <p className="mt-1.5 text-sm text-ink/55">
+          Add the first person, or explore the demo family to see how everything
+          fits together.
+        </p>
+        <div className="mt-5 flex flex-col gap-2">
+          {canEdit ? (
+            <button
+              type="button"
+              onClick={onAdd}
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-medium text-parchment transition hover:bg-ink/90"
+            >
+              <Plus className="h-4 w-4" /> Add the first person
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={signedIn ? onLoadDemo : onSignIn}
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-medium text-parchment transition hover:bg-ink/90"
+            >
+              {signedIn ? 'Load demo tree' : 'Sign in to contribute'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onLoadDemo}
+            className="inline-flex items-center justify-center gap-2 rounded-full border border-ink/15 bg-white px-4 py-2.5 text-sm font-medium text-ink transition hover:bg-white/70"
+          >
+            <Sparkles className="h-4 w-4" /> Load demo family tree
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Landing({
+  signedIn,
+  canDevSignIn,
+  onLoadDemo,
+  onCreateLineage,
+  onSignIn,
+  onDevSignIn,
+}: {
+  signedIn: boolean;
+  canDevSignIn: boolean;
+  onLoadDemo: () => void;
+  onCreateLineage: () => void;
+  onSignIn: () => void;
+  onDevSignIn: () => void;
+}) {
+  return (
+    <div className="relative flex h-full items-center justify-center overflow-y-auto px-6 py-10">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(139,111,71,0.12),transparent_45%),radial-gradient(circle_at_80%_70%,rgba(196,179,149,0.35),transparent_50%)]" />
+      <div className="relative z-10 grid w-full max-w-4xl gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
+        <div>
+          <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.28em] text-sepia">
+            <GitBranch className="h-3.5 w-3.5" /> Collaborative genealogy
+          </p>
+          <h1 className="mt-4 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-ink sm:text-5xl">
+            Every family has a story worth preserving.
+          </h1>
+          <p className="mt-4 max-w-lg text-sm leading-6 text-ink/60">
+            Build a living family tree together. Add relatives from any side of
+            the canvas, propose corrections with sources, and let trusted admins
+            keep the record honest.
+          </p>
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={onLoadDemo}
+              className="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-parchment shadow-lg shadow-ink/10 transition hover:bg-ink/90"
+            >
+              <Sparkles className="h-4 w-4" /> Load Demo Family Tree
+            </button>
+            <button
+              type="button"
+              onClick={onCreateLineage}
+              className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-white/80 px-5 py-2.5 text-sm font-medium text-ink transition hover:bg-white"
+            >
+              <Plus className="h-4 w-4" /> Start a lineage
+            </button>
+          </div>
+          {!signedIn && (
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-ink/45">
+              <span>Want to save your own tree?</span>
+              <button
+                type="button"
+                onClick={onSignIn}
+                className="font-medium text-sepia underline-offset-2 hover:underline"
+              >
+                Sign in with Google
+              </button>
+              {canDevSignIn && (
+                <>
+                  <span>·</span>
+                  <button
+                    type="button"
+                    onClick={onDevSignIn}
+                    className="font-medium text-ink/50 underline-offset-2 hover:underline"
+                  >
+                    use developer login
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="relative">
+          <div className="rotate-2 rounded-3xl border border-ink/10 bg-white p-4 shadow-2xl shadow-ink/10">
+            <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-gradient-to-br from-[#e7ddca] via-[#d9cbb4] to-[#c4b395] p-4">
+              <div className="flex h-full flex-col justify-between">
+                <div className="flex items-center gap-2">
+                  <Users className="h-4 w-4 text-ink/50" />
+                  <span className="text-[10px] uppercase tracking-[0.2em] text-ink/50">
+                    Three generations
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {[
+                    ['Arthur & Margaret', 'w-24'],
+                    ['James · Priya · Sarah', 'w-32'],
+                    ['Emily · Noah · Grace', 'w-24'],
+                  ].map(([label, width], index) => (
+                    <div key={label} className="flex items-center gap-2">
+                      <span
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/70 font-display text-[11px] font-semibold text-ink/60"
+                        style={{ marginLeft: index * 12 }}
+                      >
+                        {index + 1}
+                      </span>
+                      <div className={`rounded-full bg-white/60 px-3 py-1.5 ${width}`}>
+                        <span className="text-[10px] font-medium text-ink/60">
+                          {label}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex items-center justify-between rounded-xl bg-ink/80 px-3 py-2 text-parchment">
+                  <span className="text-[10px]">Auto-layout ready</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="absolute -bottom-3 -left-3 -rotate-3 rounded-2xl bg-amber-100 px-3 py-2 text-[10px] font-medium text-amber-800 shadow-lg">
+            2 proposals awaiting review
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

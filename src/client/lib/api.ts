@@ -1,0 +1,212 @@
+import type {
+  Admin,
+  AdminPermissions,
+  AppConfig,
+  Lineage,
+  Person,
+  PersonDraft,
+  Proposal,
+  Relationship,
+  RelationKind,
+  User,
+  Visibility,
+} from './types';
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  if (init?.body && !(init.body instanceof FormData)) {
+    headers.set('content-type', 'application/json');
+  }
+
+  const response = await fetch(path, {
+    credentials: 'include',
+    ...init,
+    headers,
+  });
+
+  if (!response.ok) {
+    let message = response.statusText;
+    try {
+      const data = (await response.json()) as { error?: string };
+      if (data.error) message = data.error;
+    } catch {
+      // keep status text
+    }
+    throw new ApiError(message || 'Request failed', response.status);
+  }
+
+  return (await response.json()) as T;
+}
+
+export const api = {
+  getConfig: () => request<AppConfig>('/api/config'),
+
+  getMe: () => request<{ user: User | null }>('/api/auth/me'),
+
+  devLogin: (email?: string, name?: string) =>
+    request<{ user: User }>('/api/auth/dev-login', {
+      method: 'POST',
+      body: JSON.stringify({ email, name }),
+    }),
+
+  logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+
+  listLineages: () => request<{ lineages: Lineage[] }>('/api/lineages'),
+
+  createLineage: (input: {
+    name: string;
+    description?: string;
+    visibility?: Visibility;
+  }) =>
+    request<{ lineage: Lineage }>('/api/lineages', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  updateLineage: (
+    lineageId: string,
+    input: Partial<{
+      name: string;
+      description: string | null;
+      visibility: Visibility;
+      coverImageKey: string | null;
+    }>,
+  ) =>
+    request<{ lineage: Lineage }>(`/api/lineages/${lineageId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
+
+  getTree: (lineageId: string) =>
+    request<{
+      lineage: Lineage;
+      role: Lineage['role'];
+      permissions: AdminPermissions;
+      persons: Person[];
+      relationships: Relationship[];
+    }>(`/api/lineages/${lineageId}/tree`),
+
+  createPerson: (
+    lineageId: string,
+    person: PersonDraft,
+    relation?: { type: RelationKind; anchorPersonId: string },
+  ) =>
+    request<{ person: Person }>(`/api/lineages/${lineageId}/persons`, {
+      method: 'POST',
+      body: JSON.stringify({ person, relation }),
+    }),
+
+  updatePerson: (
+    lineageId: string,
+    personId: string,
+    person: Partial<PersonDraft>,
+  ) =>
+    request<{ person: Person }>(
+      `/api/lineages/${lineageId}/persons/${personId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ person }),
+      },
+    ),
+
+  deletePerson: (lineageId: string, personId: string) =>
+    request<{ ok: boolean }>(
+      `/api/lineages/${lineageId}/persons/${personId}`,
+      { method: 'DELETE' },
+    ),
+
+  listProposals: (lineageId: string, status = 'pending') =>
+    request<{ proposals: Proposal[] }>(
+      `/api/lineages/${lineageId}/proposals?status=${status}`,
+    ),
+
+  getProposal: (proposalId: string) =>
+    request<{ proposal: Proposal; changes: Proposal['changes'] }>(
+      `/api/proposals/${proposalId}`,
+    ),
+
+  approveProposal: (proposalId: string) =>
+    request<{ proposal: Proposal; appliedChanges: number }>(
+      `/api/proposals/${proposalId}/approve`,
+      { method: 'POST' },
+    ),
+
+  rejectProposal: (proposalId: string, reason?: string) =>
+    request<{ proposal: Proposal }>(`/api/proposals/${proposalId}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+
+  submitProposal: (
+    lineageId: string,
+    input: {
+      changes: Array<{
+        entity: 'person' | 'relationship';
+        action: 'create' | 'update' | 'delete';
+        entityId?: string | null;
+        payload?: Record<string, unknown> | null;
+      }>;
+      note?: string;
+      submitterName?: string;
+      submitterEmail?: string;
+      turnstileToken?: string;
+    },
+  ) =>
+    request<{ proposal: Proposal }>(`/api/lineages/${lineageId}/proposals`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  listAdmins: (lineageId: string) =>
+    request<{ admins: Admin[] }>(`/api/lineages/${lineageId}/admins`),
+
+  inviteAdmin: (
+    lineageId: string,
+    input: {
+      email: string;
+      role?: 'owner' | 'admin';
+      canApprove?: boolean;
+      canEdit?: boolean;
+      canDelete?: boolean;
+    },
+  ) =>
+    request<{ admin: Admin }>(`/api/lineages/${lineageId}/admins`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  updateAdmin: (
+    lineageId: string,
+    userId: string,
+    input: Partial<Pick<Admin, 'canApprove' | 'canEdit' | 'canDelete'>>,
+  ) =>
+    request<{ admin: Admin }>(
+      `/api/lineages/${lineageId}/admins/${userId}`,
+      { method: 'PATCH', body: JSON.stringify(input) },
+    ),
+
+  removeAdmin: (lineageId: string, userId: string) =>
+    request<{ ok: boolean }>(`/api/lineages/${lineageId}/admins/${userId}`, {
+      method: 'DELETE',
+    }),
+
+  uploadMedia: async (file: Blob, filename: string, lineageId?: string) => {
+    const form = new FormData();
+    form.set('file', file, filename);
+    if (lineageId) form.set('lineageId', lineageId);
+    return request<{ key: string; url: string }>('/api/media', {
+      method: 'POST',
+      body: form,
+    });
+  },
+};
