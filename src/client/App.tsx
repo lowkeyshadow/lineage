@@ -97,13 +97,22 @@ function buildDraftRelationship(
     type = 'sibling';
   }
 
+  const label =
+    relation === 'spouse'
+      ? 'Spouse'
+      : relation === 'sibling'
+        ? 'Sibling'
+        : relation === 'child'
+          ? 'Child'
+          : 'Parent';
+
   return {
     id: `draft-rel-${crypto.randomUUID()}`,
     lineageId,
     fromPersonId,
     toPersonId,
     type,
-    label: null,
+    label,
     createdAt: now,
     updatedAt: now,
   };
@@ -259,6 +268,7 @@ export function App() {
   const [booting, setBooting] = useState(() => !cachedInitial);
   const [loadingTree, setLoadingTree] = useState(false);
   const [autoAlignSignal, setAutoAlignSignal] = useState(0);
+  const [showRelationships, setShowRelationships] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
 
   const lastLoadedTreeIdRef = useRef<string | null>(
@@ -1214,7 +1224,14 @@ export function App() {
         fromPersonId,
         toPersonId,
         type,
-        label: null,
+        label:
+          type === 'spouse'
+            ? 'Spouse'
+            : type === 'sibling'
+              ? 'Sibling'
+              : relation.type === 'child'
+                ? 'Child'
+                : 'Parent',
         createdAt: proposal.createdAt,
         updatedAt: proposal.updatedAt,
         isProposed: true,
@@ -1249,6 +1266,8 @@ export function App() {
             : undefined
         }
         onAutoAlign={() => setAutoAlignSignal((value) => value + 1)}
+        showRelationships={showRelationships}
+        onToggleRelationships={() => setShowRelationships((value) => !value)}
         onShare={() => setShareOpen(true)}
         onOpenAdmins={() => setAdminsOpen(true)}
         onSignIn={handleSignIn}
@@ -1291,6 +1310,7 @@ export function App() {
               proposals={proposals}
               canEdit={canEdit}
               autoAlignSignal={autoAlignSignal}
+              showRelationships={showRelationships}
               onAddRelation={handleAddRelation}
               onOpenPerson={handleOpenPerson}
               onPositionChange={(personId, x, y) =>

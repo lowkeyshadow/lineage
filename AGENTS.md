@@ -109,6 +109,11 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 - **Production Cleanliness (Zero Demo Clutter)**: Production user interfaces must not display intrusive "Load demo" badges, pills, or duplicate buttons.
 - **Single-Action Rule**: Every user intent on any screen must have exactly one canonical trigger. No duplicate CTAs in the same viewport.
 - **Auto-Align Layout**: Dagre hierarchical layout engine arranges multi-generation trees automatically without manual node juggling.
+- **Canvas Relationship Label Toggle**:
+  - The top navbar provides a canonical **Relationships** toggle button (`Waypoints` icon) beside Auto-align, accessible to all users (creators, admins, members, guests).
+  - Defaults to **OFF** (`showRelationships = false`).
+  - When enabled, connecting lineage edges display elegant centered pills indicating the relationship kind (`Spouse`, `Sibling`, `Parent`, `Child`, `Guardian`).
+  - When creating a new relative avatar (via `+` handles) or reviewing proposed additions, relationship labels are automatically computed and attached to connecting draft edges.
 
 ---
 

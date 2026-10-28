@@ -10,6 +10,7 @@ import {
   Sun,
   Trees,
   Wand2,
+  Waypoints,
 } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import type { Lineage, User } from '../lib/types';
@@ -26,6 +27,8 @@ interface NavbarProps {
   onCreateLineage: () => void;
   onEditLineage?: () => void;
   onAutoAlign: () => void;
+  showRelationships: boolean;
+  onToggleRelationships: () => void;
   onShare: () => void;
   onOpenAdmins: () => void;
   onSignIn: () => void;
@@ -44,6 +47,8 @@ export function Navbar({
   onCreateLineage,
   onEditLineage,
   onAutoAlign,
+  showRelationships,
+  onToggleRelationships,
   onShare,
   onOpenAdmins,
   onSignIn,
@@ -147,6 +152,23 @@ export function Navbar({
         >
           <Wand2 className="h-4 w-4" />
           <span className="hidden lg:inline">Auto-align</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleRelationships}
+          disabled={!current}
+          title="Show relationship labels"
+          aria-pressed={showRelationships}
+          className={cn(
+            'inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition disabled:opacity-40',
+            showRelationships
+              ? 'border border-sepia/30 bg-sepia/15 font-medium text-sepia dark:border-sepia/40 dark:bg-sepia/25 dark:text-sepia-200'
+              : 'text-ink/70 hover:bg-ink/5 dark:text-zinc-300 dark:hover:bg-zinc-800',
+          )}
+        >
+          <Waypoints className="h-4 w-4" />
+          <span className="hidden lg:inline">Relationships</span>
         </button>
 
         <button

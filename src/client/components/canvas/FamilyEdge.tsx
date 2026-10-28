@@ -77,7 +77,7 @@ export function FamilyEdge({
       {data?.label && (
         <EdgeLabelRenderer>
           <div
-            className="pointer-events-none absolute rounded-full border border-ink/10 bg-parchment/95 px-2 py-0.5 text-[10px] text-ink/60 dark:border-zinc-700 dark:bg-zinc-900/95 dark:text-zinc-400"
+            className="pointer-events-none absolute rounded-full border border-ink/10 bg-parchment/80 px-2 py-0.5 text-[9px] font-medium uppercase tracking-wide text-ink/60 shadow-sm backdrop-blur-sm dark:border-zinc-700/80 dark:bg-zinc-900/80 dark:text-zinc-400"
             style={{
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
             }}

@@ -27,6 +27,7 @@ export interface FamilyTreeCanvasProps {
   proposals: Proposal[];
   canEdit: boolean;
   autoAlignSignal: number;
+  showRelationships: boolean;
   onAddRelation: (
     anchorPersonId: string,
     relation: RelationKind,
@@ -43,6 +44,7 @@ export function FamilyTreeCanvas({
   proposals,
   canEdit,
   autoAlignSignal,
+  showRelationships,
   onAddRelation,
   onOpenPerson,
   onPositionChange,
@@ -129,14 +131,23 @@ export function FamilyTreeCanvas({
           targetHandle,
           data: {
             kind: relationship.type,
-            label: relationship.label,
+            label: showRelationships
+              ? (relationship.label ??
+                (relationship.type === 'spouse'
+                  ? 'Spouse'
+                  : relationship.type === 'sibling'
+                    ? 'Sibling'
+                    : relationship.type === 'guardian'
+                      ? 'Guardian'
+                      : 'Parent'))
+              : null,
             isProposed: relationship.isProposed,
           },
           selectable: false,
           focusable: false,
         };
       }),
-    [relationships],
+    [relationships, showRelationships],
   );
 
   useEffect(() => {
