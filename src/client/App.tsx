@@ -1952,7 +1952,8 @@ export function App() {
         canEdit={canEdit && Boolean(current)}
         canDelete={canDelete && Boolean(current)}
         binCount={binCount}
-        onGoHome={handleBrandClick}
+        onGoHome={goHome}
+        onGoLanding={goLanding}
         onSelectLineage={selectLineage}
         onCreateLineage={() => {
           setLineageToEdit(null);

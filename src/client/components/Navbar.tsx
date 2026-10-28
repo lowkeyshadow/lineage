@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
-  LayoutGrid,
+  Home,
   LogOut,
   Menu,
   Moon,
@@ -29,6 +29,7 @@ interface NavbarProps {
   canDelete: boolean;
   binCount: number;
   onGoHome: () => void;
+  onGoLanding?: () => void;
   onSelectLineage: (lineageId: string) => void;
   onCreateLineage: () => void;
   onEditLineage?: () => void;
@@ -54,6 +55,7 @@ export function Navbar({
   canDelete,
   binCount,
   onGoHome,
+  onGoLanding,
   onSelectLineage,
   onCreateLineage,
   onEditLineage,
@@ -105,19 +107,31 @@ export function Navbar({
 
   return (
     <header className="relative z-30 flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-ink/10 bg-parchment/95 px-3 py-2.5 backdrop-blur dark:border-zinc-800 dark:bg-[#090909]/95 sm:flex-nowrap sm:px-4">
-      <button
-        type="button"
-        onClick={onGoHome}
-        aria-label="Go to home"
-        className="flex cursor-pointer items-center gap-2 rounded-xl transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sepia/60"
-      >
-        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-ink text-parchment dark:bg-zinc-100 dark:text-zinc-900">
-          <Trees className="h-4 w-4" />
-        </span>
-        <span className="font-display text-lg font-semibold tracking-tight text-ink dark:text-zinc-100">
-          Lineage
-        </span>
-      </button>
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onGoLanding ?? onGoHome}
+          aria-label="Lineage home"
+          className="flex cursor-pointer items-center gap-2 rounded-xl transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sepia/60"
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-ink text-parchment dark:bg-zinc-100 dark:text-zinc-900">
+            <Trees className="h-4 w-4" />
+          </span>
+          <span className="font-display text-lg font-semibold tracking-tight text-ink dark:text-zinc-100">
+            Lineage
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onGoHome}
+          title="Home Dashboard (/home)"
+          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-ink/15 bg-white/80 px-2.5 text-xs font-medium text-ink transition hover:border-sepia/60 hover:bg-white dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-100 dark:hover:border-zinc-600 dark:hover:bg-zinc-800"
+        >
+          <Home className="h-3.5 w-3.5 text-ink/70 dark:text-zinc-400" />
+          <span className="hidden sm:inline">Home</span>
+        </button>
+      </div>
 
       <div className="flex min-w-0 flex-1 items-center gap-1.5">
         {user ? (
@@ -148,32 +162,11 @@ export function Navbar({
               <Plus className="h-3.5 w-3.5" />
               <span className="hidden md:inline">New</span>
             </button>
-
-            <button
-              type="button"
-              onClick={onGoHome}
-              title="All Lineages (/home)"
-              className="inline-flex h-9 items-center gap-1 rounded-full border border-ink/15 bg-white px-2.5 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">Home</span>
-            </button>
           </>
         ) : current ? (
-          <>
-            <span className="truncate text-xs font-semibold text-ink dark:text-zinc-100">
-              {current.name}
-            </span>
-            <button
-              type="button"
-              onClick={onGoHome}
-              title="All Lineages (/home)"
-              className="inline-flex h-9 items-center gap-1 rounded-full border border-ink/15 bg-white px-2.5 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">Home</span>
-            </button>
-          </>
+          <span className="truncate text-xs font-semibold text-ink dark:text-zinc-100">
+            {current.name}
+          </span>
         ) : null}
 
         {current && onEditLineage && (
