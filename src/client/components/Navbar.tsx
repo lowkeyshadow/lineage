@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
-  GitPullRequestArrow,
   LogOut,
   Moon,
   Pencil,
@@ -20,8 +19,6 @@ interface NavbarProps {
   user: User | null;
   lineages: Lineage[];
   current: Lineage | null;
-  pendingCount: number;
-  showProposals: boolean;
   showAdmins: boolean;
   environment: string;
   onGoHome: () => void;
@@ -30,7 +27,6 @@ interface NavbarProps {
   onEditLineage?: () => void;
   onAutoAlign: () => void;
   onShare: () => void;
-  onOpenProposals: () => void;
   onOpenAdmins: () => void;
   onSignIn: () => void;
   onDevSignIn: () => void;
@@ -41,8 +37,6 @@ export function Navbar({
   user,
   lineages,
   current,
-  pendingCount,
-  showProposals,
   showAdmins,
   environment,
   onGoHome,
@@ -51,7 +45,6 @@ export function Navbar({
   onEditLineage,
   onAutoAlign,
   onShare,
-  onOpenProposals,
   onOpenAdmins,
   onSignIn,
   onDevSignIn,
@@ -166,25 +159,6 @@ export function Navbar({
           <Share2 className="h-4 w-4" />
           <span className="hidden lg:inline">Share</span>
         </button>
-
-
-
-        {showProposals && current && (
-          <button
-            type="button"
-            onClick={onOpenProposals}
-            title="Pending proposals"
-            className="relative inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 dark:text-zinc-300 dark:hover:bg-zinc-800"
-          >
-            <GitPullRequestArrow className="h-4 w-4" />
-            <span className="hidden lg:inline">Proposals</span>
-            {pendingCount > 0 && (
-              <span className="absolute -right-1 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-white">
-                {pendingCount}
-              </span>
-            )}
-          </button>
-        )}
 
         {showAdmins && current && (
           <button

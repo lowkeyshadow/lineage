@@ -13,7 +13,6 @@ import { FamilyTreeCanvas } from './components/canvas/FamilyTreeCanvas';
 import { PersonInspectorDrawer } from './components/drawer/PersonInspectorDrawer';
 import { LineageModal } from './components/modals/LineageModal';
 import { ShareModal } from './components/modals/ShareModal';
-import { ProposalDrawer } from './components/proposals/ProposalDrawer';
 import { ManageAdminsModal } from './components/admin/ManageAdminsModal';
 import { GoogleIcon } from './components/ui/GoogleButton';
 import { api, ApiError } from './lib/api';
@@ -45,7 +44,7 @@ const DEMO_PERMISSIONS: AdminPermissions = {
   canDelete: true,
 };
 
-type Notice = { kind: 'error' | 'success'; text: string } | null;
+type Notice = { kind: 'error' | 'success' | 'info'; text: string } | null;
 
 interface InspectorTarget {
   person: Person | null;
@@ -268,14 +267,16 @@ export function App() {
 
   const [inspector, setInspector] = useState<InspectorTarget | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
-  const [proposalsOpen, setProposalsOpen] = useState(false);
   const [adminsOpen, setAdminsOpen] = useState(false);
   const [lineageModalOpen, setLineageModalOpen] = useState(false);
   const [lineageToEdit, setLineageToEdit] = useState<Lineage | null>(null);
 
-  const notify = useCallback((text: string, kind: 'error' | 'success' = 'success') => {
-    setNotice({ kind, text });
-  }, []);
+  const notify = useCallback(
+    (text: string, kind: 'error' | 'success' | 'info' = 'success') => {
+      setNotice({ kind, text });
+    },
+    [],
+  );
 
   const goHome = useCallback(() => {
     setInspector(null);
@@ -442,7 +443,6 @@ export function App() {
     setRole('owner');
     setPermissions(DEMO_PERMISSIONS);
     setInspector(null);
-    setProposalsOpen(false);
     setAdminsOpen(false);
     setBrowserUrl(null);
     notify('Sample family tree loaded.', 'success');
@@ -483,7 +483,6 @@ export function App() {
       setInspector(null);
       setCurrent(found);
       setShareOpen(false);
-      setProposalsOpen(false);
       setAdminsOpen(false);
       setBrowserUrl(found.id);
     },
@@ -856,13 +855,43 @@ export function App() {
       return;
     }
 
+    const editFields = [
+      'name',
+      'maidenName',
+      'gender',
+      'birthDate',
+      'deathDate',
+      'birthPlace',
+      'deathPlace',
+      'bio',
+      'photoKey',
+    ] as const;
+    const normalize = (value: unknown): string | null => {
+      if (value === undefined || value === null) return null;
+      if (typeof value === 'string') {
+        const trimmed = value.trim();
+        return trimmed.length > 0 ? trimmed : null;
+      }
+      return String(value);
+    };
+    const payload: Record<string, unknown> = {};
+    for (const key of editFields) {
+      if (normalize(draft[key]) !== normalize(person[key])) {
+        payload[key] = draft[key];
+      }
+    }
+    if (Object.keys(payload).length === 0) {
+      notify('No changes were made.', 'info');
+      return;
+    }
+
     await api.submitProposal(current.id, {
       changes: [
         {
           entity: 'person',
           action: 'update',
           entityId: person.id,
-          payload: { ...draft },
+          payload,
         },
       ],
       submitterName: user?.name,
@@ -1091,29 +1120,73 @@ export function App() {
             ? { ...person, hasPendingUpdate: true, pendingProposal: proposal }
             : person;
         }),
-        ...proposedCreates.map(({ proposal, payload }) => ({
-          id: proposal.id,
-          lineageId: current?.id ?? '',
-          name:
-            typeof payload.name === 'string' && payload.name.trim().length > 0
-              ? payload.name
-              : 'New Person',
-          maidenName: textOrNull(payload.maidenName),
-          gender: genderOf(payload.gender),
-          birthDate: textOrNull(payload.birthDate),
-          deathDate: textOrNull(payload.deathDate),
-          birthPlace: textOrNull(payload.birthPlace),
-          deathPlace: textOrNull(payload.deathPlace),
-          bio: textOrNull(payload.bio),
-          photoKey: textOrNull(payload.photoKey),
-          positionX: null,
-          positionY: null,
-          createdBy: proposal.userId,
-          createdAt: proposal.createdAt,
-          updatedAt: proposal.updatedAt,
-          isProposedNew: true,
-          pendingProposal: proposal,
-        })),
+        ...proposedCreates.map(({ proposal, payload }) => {
+          const relation = payload.relation;
+          const anchorId =
+            isRecord(relation) && typeof relation.anchorPersonId === 'string'
+              ? relation.anchorPersonId
+              : null;
+          const anchor = anchorId
+            ? persons.find((person) => person.id === anchorId) ?? null
+            : null;
+          const relType =
+            isRecord(relation) && typeof relation.type === 'string'
+              ? relation.type
+              : 'child';
+          let posX: number | null = null;
+          let posY: number | null = null;
+          if (
+            anchor &&
+            anchor.positionX != null &&
+            anchor.positionY != null
+          ) {
+            const anchorX = anchor.positionX;
+            const anchorY = anchor.positionY;
+            if (relType === 'sibling' || relType === 'spouse') {
+              posY = anchorY;
+              const rowNodes = persons.filter(
+                (person) =>
+                  person.positionY != null &&
+                  Math.abs(person.positionY - anchorY) < 100,
+              );
+              const maxX = rowNodes.reduce(
+                (max, person) => Math.max(max, person.positionX ?? anchorX),
+                anchorX,
+              );
+              posX = maxX + 236 + 56;
+            } else if (relType === 'child') {
+              posY = anchorY + 352 + 112;
+              posX = anchorX;
+            } else if (relType === 'parent') {
+              posY = anchorY - (352 + 112);
+              posX = anchorX;
+            }
+          }
+          return {
+            id: proposal.id,
+            lineageId: current?.id ?? '',
+            name:
+              typeof payload.name === 'string' &&
+              payload.name.trim().length > 0
+                ? payload.name
+                : 'New Person',
+            maidenName: textOrNull(payload.maidenName),
+            gender: genderOf(payload.gender),
+            birthDate: textOrNull(payload.birthDate),
+            deathDate: textOrNull(payload.deathDate),
+            birthPlace: textOrNull(payload.birthPlace),
+            deathPlace: textOrNull(payload.deathPlace),
+            bio: textOrNull(payload.bio),
+            photoKey: textOrNull(payload.photoKey),
+            positionX: posX,
+            positionY: posY,
+            createdBy: proposal.userId,
+            createdAt: proposal.createdAt,
+            updatedAt: proposal.updatedAt,
+            isProposedNew: true,
+            pendingProposal: proposal,
+          };
+        }),
       ]
     : persons;
 
@@ -1159,8 +1232,6 @@ export function App() {
         user={user}
         lineages={lineages}
         current={current}
-        pendingCount={pendingCount}
-        showProposals={showProposals}
         showAdmins={showAdmins}
         environment={config?.environment ?? 'production'}
         onGoHome={goHome}
@@ -1179,7 +1250,6 @@ export function App() {
         }
         onAutoAlign={() => setAutoAlignSignal((value) => value + 1)}
         onShare={() => setShareOpen(true)}
-        onOpenProposals={() => setProposalsOpen(true)}
         onOpenAdmins={() => setAdminsOpen(true)}
         onSignIn={handleSignIn}
         onDevSignIn={handleDevSignIn}
@@ -1263,7 +1333,9 @@ export function App() {
             className={
               notice.kind === 'error'
                 ? 'fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-red-600 px-4 py-2 text-xs font-medium text-white shadow-lg'
-                : 'fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-xs font-medium text-parchment shadow-lg dark:bg-zinc-100 dark:text-zinc-900'
+                : notice.kind === 'info'
+                  ? 'fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-amber-600 px-4 py-2 text-xs font-medium text-white shadow-lg'
+                  : 'fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-xs font-medium text-parchment shadow-lg dark:bg-zinc-100 dark:text-zinc-900'
             }
           >
             {notice.text}
@@ -1299,17 +1371,6 @@ export function App() {
         canEdit={canEdit}
         onVisibilityChange={handleVisibilityChange}
       />
-
-      {showProposals && (
-        <ProposalDrawer
-          open={proposalsOpen}
-          onClose={() => setProposalsOpen(false)}
-          proposals={proposals}
-          persons={persons}
-          onApprove={handleApproveProposal}
-          onReject={handleRejectProposal}
-        />
-      )}
 
       {showAdmins && (
         <ManageAdminsModal

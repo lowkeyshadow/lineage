@@ -177,20 +177,6 @@ export function layoutFamilyTree(
   for (const relationship of validRelationships) {
     if (relationship.type === 'parent') {
       addParentEdge(relationship.fromPersonId, relationship.toPersonId, 3, 1);
-    } else if (relationship.type === 'spouse') {
-      graph.setEdge(
-        relationship.fromPersonId,
-        relationship.toPersonId,
-        { minlen: 0, weight: 8 },
-        `spouse-${relationship.id}`,
-      );
-    } else if (relationship.type === 'sibling') {
-      graph.setEdge(
-        relationship.fromPersonId,
-        relationship.toPersonId,
-        { minlen: 0, weight: 2 },
-        `sibling-${relationship.id}`,
-      );
     }
   }
 

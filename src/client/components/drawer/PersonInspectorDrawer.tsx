@@ -72,6 +72,21 @@ const emptyDraft: PersonDraft = {
   photoKey: null,
 };
 
+function normalizeValue(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  return String(value);
+}
+
+function valueText(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'string') return value;
+  return String(value);
+}
+
 function relationLabel(
   relation: RelationKind | null,
   anchor: Person | null,
@@ -129,20 +144,63 @@ export function PersonInspectorDrawer({
   useEffect(() => {
     if (!open) return;
     if (!isDraft && person) {
+      const change = proposal?.changes?.find(
+        (c) =>
+          c.entity === 'person' &&
+          (c.action === 'create' || c.entityId === person.id),
+      );
+      const payload = (change?.payload ?? {}) as Record<string, unknown>;
+
+      const proposedName =
+        typeof payload.name === 'string' && payload.name.trim().length > 0
+          ? payload.name
+          : person.name;
+      const proposedMaiden =
+        typeof payload.maidenName === 'string'
+          ? payload.maidenName
+          : (person.maidenName ?? '');
+      const proposedGender =
+        typeof payload.gender === 'string' &&
+        ['male', 'female', 'other', 'unknown'].includes(payload.gender)
+          ? (payload.gender as PersonDraft['gender'])
+          : person.gender;
+      const proposedBirthDate =
+        typeof payload.birthDate === 'string'
+          ? payload.birthDate
+          : (person.birthDate ?? '');
+      const proposedDeathDate =
+        typeof payload.deathDate === 'string'
+          ? payload.deathDate
+          : (person.deathDate ?? '');
+      const proposedBirthPlace =
+        typeof payload.birthPlace === 'string'
+          ? payload.birthPlace
+          : (person.birthPlace ?? '');
+      const proposedDeathPlace =
+        typeof payload.deathPlace === 'string'
+          ? payload.deathPlace
+          : (person.deathPlace ?? '');
+      const proposedBio =
+        typeof payload.bio === 'string' ? payload.bio : (person.bio ?? '');
+      const proposedPhotoKey =
+        typeof payload.photoKey === 'string' && payload.photoKey.trim().length > 0
+          ? payload.photoKey.trim()
+          : person.photoKey;
+
       setDraft({
-        name: person.name,
-        maidenName: person.maidenName ?? '',
-        gender: person.gender,
-        birthDate: person.birthDate ?? '',
-        deathDate: person.deathDate ?? '',
-        birthPlace: person.birthPlace ?? '',
-        deathPlace: person.deathPlace ?? '',
-        bio: person.bio ?? '',
-        photoKey: person.photoKey,
+        name: proposedName,
+        maidenName: proposedMaiden,
+        gender: proposedGender,
+        birthDate: proposedBirthDate,
+        deathDate: proposedDeathDate,
+        birthPlace: proposedBirthPlace,
+        deathPlace: proposedDeathPlace,
+        bio: proposedBio,
+        photoKey: proposedPhotoKey,
         positionX: person.positionX,
         positionY: person.positionY,
       });
-      setPhotoPreview(getPhotoUrl(person.photoKey));
+      setPhotoPreview(getPhotoUrl(proposedPhotoKey));
     } else {
       setDraft({
         ...emptyDraft,
@@ -162,7 +220,7 @@ export function PersonInspectorDrawer({
     setHistory(null);
     setHistoryError(null);
     setHistoryLoading(false);
-  }, [open, person?.id, isDraft]);
+  }, [open, person?.id, isDraft, proposal?.id]);
 
   useEffect(() => {
     if (!open) return;
@@ -340,6 +398,30 @@ export function PersonInspectorDrawer({
       : 'Save changes'
     : 'Submit proposal';
 
+  const proposalChange = proposal?.changes?.find(
+    (c) =>
+      c.entity === 'person' &&
+      (c.action === 'create' || c.entityId === person?.id),
+  );
+  const changePayload = (proposalChange?.payload ?? {}) as Record<string, unknown>;
+
+  const isFieldModified = (key: string): boolean => {
+    if (!proposal || person?.isProposedNew) return false;
+    if (changePayload[key] === undefined) return false;
+    const before = normalizeValue(
+      (person as unknown as Record<string, unknown>)[key],
+    );
+    const after = normalizeValue(changePayload[key]);
+    return before !== after;
+  };
+
+  const getPreviousField = (key: string): string => {
+    const val = (person as unknown as Record<string, unknown>)[key];
+    return normalizeValue(val) ?? 'Empty';
+  };
+
+  const isPhotoModified = isFieldModified('photoKey');
+
   return (
     <>
       <div
@@ -412,176 +494,344 @@ export function PersonInspectorDrawer({
         </header>
 
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
-          {isAdminOrOwner && historyOpen && person && (
+          {isAdminOrOwner && historyOpen && person ? (
             <HistoryTimeline
               entries={history}
               loading={historyLoading}
               error={historyError}
-            />
-          )}
-
-          {proposal && person ? (
-            <ProposalReviewSection
-              proposal={proposal}
               person={person}
-              error={proposalError}
+              onBack={() => setHistoryOpen(false)}
             />
           ) : (
             <>
-          {!canEdit && (
-            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
-              <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>
-                {isDraft
-                  ? 'You are proposing this addition. A lineage admin will review it before it appears in the shared tree.'
-                  : 'Your edits become a proposal. A lineage admin will review it before the change is applied.'}
-              </span>
-            </div>
-          )}
-
-          <div className="space-y-3">
-            <div className="relative mx-auto aspect-[3/4] w-full max-w-[180px] overflow-hidden rounded-2xl border border-ink/10 bg-gradient-to-br from-[#e7ddca] to-[#c4b395] shadow-inner dark:border-zinc-700 dark:from-zinc-800 dark:to-zinc-700">
-              {photoPreview ? (
-                <img
-                  src={photoPreview}
-                  alt="Portrait preview"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center font-display text-3xl text-ink/35 dark:text-zinc-500">
-                  {draft.name ? initials(draft.name) : <Camera className="h-7 w-7" />}
+              {proposal && person && (
+                <div className="rounded-2xl border border-ink/10 bg-parchment/60 p-3.5 dark:border-zinc-800 dark:bg-zinc-950/40">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-ink dark:text-zinc-100">
+                        Proposed by{' '}
+                        {proposal.submitterName ??
+                          proposal.submitterEmail ??
+                          'Anonymous contributor'}
+                      </p>
+                      <p className="text-[10px] text-ink/45 dark:text-zinc-500">
+                        {new Date(proposal.createdAt).toLocaleString(undefined, {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                          hour: 'numeric',
+                          minute: '2-digit',
+                        })}
+                      </p>
+                      {proposal.submitterName && proposal.submitterEmail && (
+                        <p className="truncate text-[10px] text-ink/45 dark:text-zinc-500">
+                          {proposal.submitterEmail}
+                        </p>
+                      )}
+                    </div>
+                    <span
+                      className={cn(
+                        'shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide',
+                        person.isProposedNew
+                          ? 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
+                          : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
+                      )}
+                    >
+                      {person.isProposedNew ? 'New relative proposal' : 'Edit proposal'}
+                    </span>
+                  </div>
+                  {proposal.note && (
+                    <p className="mt-2 rounded-lg bg-white/70 px-2.5 py-1.5 text-[11px] italic text-ink/65 dark:bg-zinc-800/60 dark:text-zinc-300">
+                      “{proposal.note}”
+                    </p>
+                  )}
+                  {proposalError && (
+                    <p className="mt-2 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                      {proposalError}
+                    </p>
+                  )}
                 </div>
               )}
-              {uploading && (
-                <div className="absolute inset-0 flex items-center justify-center bg-ink/40 text-parchment">
-                  <Loader2 className="h-5 w-5 animate-spin" />
+
+              {!canEdit && !proposal && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
+                  <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {isDraft
+                      ? 'You are proposing this addition. A lineage admin will review it before it appears in the shared tree.'
+                      : 'Your edits become a proposal. A lineage admin will review it before the change is applied.'}
+                  </span>
                 </div>
               )}
-            </div>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(event) => pickFile(event.target.files?.[0])}
-            />
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="mx-auto flex items-center justify-center gap-1.5 rounded-full border border-ink/15 bg-white px-3 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
-            >
-              <Camera className="h-3.5 w-3.5" />
-              {photoPreview ? 'Change photo' : 'Upload photo'}
-            </button>
-            <p className="text-center text-[10px] leading-4 text-ink/45 dark:text-zinc-500">
-              3:4 portrait crop
-            </p>
-          </div>
 
-          <div className="space-y-3">
-            <Field label="Full name" required>
-              <input
-                value={draft.name}
-                onChange={(event) => setField('name', event.target.value)}
-                placeholder="e.g. Margaret Clarke"
-                autoFocus
-                className={inputClass}
-              />
-            </Field>
+              <div className="space-y-3">
+                <div className="relative mx-auto aspect-[3/4] w-full max-w-[180px] overflow-hidden rounded-2xl border border-ink/10 bg-gradient-to-br from-[#e7ddca] to-[#c4b395] shadow-inner dark:border-zinc-700 dark:from-zinc-800 dark:to-zinc-700">
+                  {photoPreview ? (
+                    <img
+                      src={photoPreview}
+                      alt="Portrait preview"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center font-display text-3xl text-ink/35 dark:text-zinc-500">
+                      {draft.name ? initials(draft.name) : <Camera className="h-7 w-7" />}
+                    </div>
+                  )}
+                  {uploading && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-ink/40 text-parchment">
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                    </div>
+                  )}
+                </div>
 
-            <Field label="Maiden / former name">
-              <input
-                value={draft.maidenName}
-                onChange={(event) => setField('maidenName', event.target.value)}
-                className={inputClass}
-              />
-            </Field>
+                {!proposal && (
+                  <>
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(event) => pickFile(event.target.files?.[0])}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fileRef.current?.click()}
+                      className="mx-auto flex items-center justify-center gap-1.5 rounded-full border border-ink/15 bg-white px-3 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                    >
+                      <Camera className="h-3.5 w-3.5" />
+                      {photoPreview ? 'Change photo' : 'Upload photo'}
+                    </button>
+                    <p className="text-center text-[10px] leading-4 text-ink/45 dark:text-zinc-500">
+                      3:4 portrait crop
+                    </p>
+                  </>
+                )}
 
-            <Field label="Gender">
-              <div className="flex flex-wrap gap-1.5">
-                {GENDERS.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => setField('gender', option.value)}
-                    className={cn(
-                      'rounded-full border px-3 py-1.5 text-xs font-medium transition',
-                      draft.gender === option.value
-                        ? 'border-sepia bg-sepia text-parchment'
-                        : 'border-ink/15 bg-white text-ink/70 hover:border-sepia/50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:border-sepia/60',
+                {proposal && person && !person.isProposedNew && isPhotoModified && (
+                  <div className="space-y-1.5 text-center">
+                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                      Proposed new portrait
+                    </span>
+                    {person?.photoKey && (
+                      <div className="mt-1 flex items-center justify-center gap-2">
+                        <span className="text-[10px] text-ink/45 dark:text-zinc-500">
+                          Current photo:
+                        </span>
+                        <div className="h-8 w-6 overflow-hidden rounded border border-ink/10 dark:border-zinc-700">
+                          <img
+                            src={getPhotoUrl(person.photoKey) ?? ''}
+                            alt=""
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                      </div>
                     )}
-                  >
-                    {option.label}
-                  </button>
-                ))}
+                  </div>
+                )}
               </div>
-            </Field>
 
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Birth date">
-                <input
-                  value={draft.birthDate}
-                  onChange={(event) => setField('birthDate', event.target.value)}
-                  placeholder="1958"
-                  className={inputClass}
-                />
-              </Field>
-              <Field label="Death date">
-                <input
-                  value={draft.deathDate}
-                  onChange={(event) => setField('deathDate', event.target.value)}
-                  placeholder="Optional"
-                  className={inputClass}
-                />
-              </Field>
-            </div>
+              <div className="space-y-3">
+                <Field
+                  label="Full name"
+                  required
+                  previousValue={isFieldModified('name') ? getPreviousField('name') : undefined}
+                >
+                  <input
+                    value={draft.name}
+                    readOnly={Boolean(proposal)}
+                    onChange={(event) => setField('name', event.target.value)}
+                    placeholder="e.g. Margaret Clarke"
+                    autoFocus={!proposal}
+                    className={cn(
+                      inputClass,
+                      isFieldModified('name') &&
+                        'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
+                    )}
+                  />
+                </Field>
 
-            <Field label="Birth place">
-              <input
-                value={draft.birthPlace}
-                onChange={(event) => setField('birthPlace', event.target.value)}
-                className={inputClass}
-              />
-            </Field>
+                <Field
+                  label="Maiden / former name"
+                  previousValue={
+                    isFieldModified('maidenName') ? getPreviousField('maidenName') : undefined
+                  }
+                >
+                  <input
+                    value={draft.maidenName}
+                    readOnly={Boolean(proposal)}
+                    onChange={(event) => setField('maidenName', event.target.value)}
+                    className={cn(
+                      inputClass,
+                      isFieldModified('maidenName') &&
+                        'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
+                    )}
+                  />
+                </Field>
 
-            <Field label="Death place">
-              <input
-                value={draft.deathPlace}
-                onChange={(event) => setField('deathPlace', event.target.value)}
-                className={inputClass}
-              />
-            </Field>
+                <Field
+                  label="Gender"
+                  previousValue={
+                    isFieldModified('gender') ? getPreviousField('gender') : undefined
+                  }
+                >
+                  <div className="flex flex-wrap gap-1.5">
+                    {GENDERS.map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        disabled={Boolean(proposal)}
+                        onClick={() => setField('gender', option.value)}
+                        className={cn(
+                          'rounded-full border px-3 py-1.5 text-xs font-medium transition',
+                          draft.gender === option.value
+                            ? 'border-sepia bg-sepia text-parchment'
+                            : 'border-ink/15 bg-white text-ink/70 hover:border-sepia/50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:border-sepia/60',
+                          isFieldModified('gender') &&
+                            draft.gender === option.value &&
+                            'border-emerald-600 bg-emerald-700 text-white',
+                        )}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </Field>
 
-            <Field label="Biography">
-              <textarea
-                value={draft.bio}
-                onChange={(event) => setField('bio', event.target.value)}
-                rows={4}
-                placeholder="A short life story, occupation, or note…"
-                className={cn(inputClass, 'resize-none')}
-              />
-            </Field>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field
+                    label="Birth date"
+                    previousValue={
+                      isFieldModified('birthDate') ? getPreviousField('birthDate') : undefined
+                    }
+                  >
+                    <input
+                      value={draft.birthDate}
+                      readOnly={Boolean(proposal)}
+                      onChange={(event) => setField('birthDate', event.target.value)}
+                      placeholder="1958"
+                      className={cn(
+                        inputClass,
+                        isFieldModified('birthDate') &&
+                          'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
+                      )}
+                    />
+                  </Field>
+                  <Field
+                    label="Death date"
+                    previousValue={
+                      isFieldModified('deathDate') ? getPreviousField('deathDate') : undefined
+                    }
+                  >
+                    <input
+                      value={draft.deathDate}
+                      readOnly={Boolean(proposal)}
+                      onChange={(event) => setField('deathDate', event.target.value)}
+                      placeholder="Optional"
+                      className={cn(
+                        inputClass,
+                        isFieldModified('deathDate') &&
+                          'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
+                      )}
+                    />
+                  </Field>
+                </div>
 
-            <TurnstileWidget siteKey={turnstileSiteKey} onToken={handleToken} />
+                <Field
+                  label="Birth place"
+                  previousValue={
+                    isFieldModified('birthPlace') ? getPreviousField('birthPlace') : undefined
+                  }
+                >
+                  <input
+                    value={draft.birthPlace}
+                    readOnly={Boolean(proposal)}
+                    onChange={(event) => setField('birthPlace', event.target.value)}
+                    className={cn(
+                      inputClass,
+                      isFieldModified('birthPlace') &&
+                        'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
+                    )}
+                  />
+                </Field>
 
-            {!canEdit && user && (
-              <p className="text-[11px] text-ink/45 dark:text-zinc-500">
-                Submitting as {user.name}.
-              </p>
-            )}
+                <Field
+                  label="Death place"
+                  previousValue={
+                    isFieldModified('deathPlace') ? getPreviousField('deathPlace') : undefined
+                  }
+                >
+                  <input
+                    value={draft.deathPlace}
+                    readOnly={Boolean(proposal)}
+                    onChange={(event) => setField('deathPlace', event.target.value)}
+                    className={cn(
+                      inputClass,
+                      isFieldModified('deathPlace') &&
+                        'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
+                    )}
+                  />
+                </Field>
 
-            {error && (
-              <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
-                {error}
-              </p>
-            )}
-          </div>
+                <Field
+                  label="Biography"
+                  previousValue={isFieldModified('bio') ? getPreviousField('bio') : undefined}
+                >
+                  <textarea
+                    value={draft.bio}
+                    readOnly={Boolean(proposal)}
+                    onChange={(event) => setField('bio', event.target.value)}
+                    rows={4}
+                    placeholder="A short life story, occupation, or note…"
+                    className={cn(
+                      inputClass,
+                      'resize-none',
+                      isFieldModified('bio') &&
+                        'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
+                    )}
+                  />
+                </Field>
+
+                {!proposal && (
+                  <TurnstileWidget siteKey={turnstileSiteKey} onToken={handleToken} />
+                )}
+
+                {!canEdit && !proposal && user && (
+                  <p className="text-[11px] text-ink/45 dark:text-zinc-500">
+                    Submitting as {user.name}.
+                  </p>
+                )}
+
+                {error && (
+                  <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                    {error}
+                  </p>
+                )}
+              </div>
             </>
           )}
         </div>
 
         <footer className="flex items-center gap-2 border-t border-ink/10 px-5 py-4 dark:border-zinc-800">
-          {proposal ? (
+          {isAdminOrOwner && historyOpen ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setHistoryOpen(false)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+              >
+                Back to details
+              </button>
+              <div className="ml-auto flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                >
+                  Close
+                </button>
+              </div>
+            </>
+          ) : proposal ? (
             <>
               <button
                 type="button"
@@ -697,20 +947,6 @@ const FIELD_LABELS: Record<string, string> = {
   photoKey: 'Portrait',
 };
 
-function valueText(value: unknown): string {
-  if (value === null || value === undefined || value === '') return '—';
-  if (typeof value === 'string') return value;
-  return String(value);
-}
-
-function normalizeValue(value: unknown): string | null {
-  if (value === undefined || value === null) return null;
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    return trimmed.length > 0 ? trimmed : null;
-  }
-  return String(value);
-}
 
 function PhotoThumb({
   src,
@@ -739,106 +975,6 @@ function PhotoThumb({
   );
 }
 
-function PersonChangeDiff({
-  change,
-  person,
-}: {
-  change: ProposalChange;
-  person: Person;
-}) {
-  const payload = change.payload ?? {};
-  const isCreate = change.action === 'create';
-  const currentPhoto = getPhotoUrl(person.photoKey);
-  const proposedPhotoKey =
-    typeof payload.photoKey === 'string' && payload.photoKey.trim().length > 0
-      ? payload.photoKey.trim()
-      : null;
-  const proposedPhoto = getPhotoUrl(proposedPhotoKey);
-  const photoChanged = Boolean(
-    proposedPhotoKey && currentPhoto !== proposedPhoto,
-  );
-
-  const keys = Object.keys(payload).filter(
-    (key) =>
-      key !== 'relation' &&
-      key !== 'positionX' &&
-      key !== 'positionY' &&
-      key !== 'photoKey',
-  );
-  const changedKeys = keys.filter((key) => {
-    if (isCreate) return true;
-    const before = normalizeValue(
-      (person as unknown as Record<string, unknown>)[key],
-    );
-    const after = normalizeValue(payload[key]);
-    return before !== after;
-  });
-
-  return (
-    <div className="space-y-2 rounded-xl border border-ink/10 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-800/60">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold text-ink dark:text-zinc-100">
-          {isCreate ? 'New person' : person.name}
-        </p>
-        <span className="rounded-full bg-ink/5 px-2 py-0.5 text-[9px] font-medium uppercase tracking-wide text-ink/50 dark:bg-zinc-700 dark:text-zinc-400">
-          {change.action}
-        </span>
-      </div>
-
-      {(isCreate ? Boolean(proposedPhoto) : photoChanged) && (
-        <div className={isCreate ? '' : 'grid grid-cols-2 gap-2'}>
-          {!isCreate && (
-            <PhotoThumb
-              src={currentPhoto}
-              label="Current photo"
-              name={person.name}
-            />
-          )}
-          <PhotoThumb
-            src={proposedPhoto}
-            label="Proposed photo"
-            name={
-              typeof payload.name === 'string' ? payload.name : person.name
-            }
-          />
-        </div>
-      )}
-
-      <dl className="space-y-1.5">
-        {changedKeys.map((key) => {
-          const before = (person as unknown as Record<string, unknown>)[key];
-          const after = payload[key];
-          return (
-            <div
-              key={key}
-              className="grid grid-cols-[72px_1fr] gap-2 border-t border-ink/5 pt-1.5 text-[11px] dark:border-zinc-700/60"
-            >
-              <dt className="text-ink/40 dark:text-zinc-500">
-                {FIELD_LABELS[key] ?? key}
-              </dt>
-              <dd className="space-y-0.5">
-                {!isCreate && (
-                  <span className="block text-ink/45 line-through decoration-red-300/70 dark:text-zinc-500 dark:decoration-red-400/50">
-                    {valueText(before)}
-                  </span>
-                )}
-                <span className="block font-medium text-emerald-700 dark:text-emerald-400">
-                  {valueText(after)}
-                </span>
-              </dd>
-            </div>
-          );
-        })}
-        {changedKeys.length === 0 && !photoChanged && (
-          <p className="text-[11px] italic text-ink/45 dark:text-zinc-500">
-            No field values changed.
-          </p>
-        )}
-      </dl>
-    </div>
-  );
-}
-
 function StatusBadge({ status }: { status: PersonHistoryEntry['status'] }) {
   const classes =
     status === 'approved'
@@ -860,91 +996,77 @@ function StatusBadge({ status }: { status: PersonHistoryEntry['status'] }) {
   );
 }
 
-function ProposalReviewSection({
-  proposal,
-  person,
-  error,
-}: {
-  proposal: Proposal;
-  person: Person;
-  error: string | null;
-}) {
-  const changes = (proposal.changes ?? []).filter(
-    (change) =>
-      change.entity === 'person' &&
-      (change.action === 'create' || change.entityId === person.id),
-  );
-  const author =
-    proposal.submitterName ??
-    proposal.submitterEmail ??
-    'Anonymous contributor';
-  const submitted = new Date(proposal.createdAt).toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+const HISTORY_FIELDS = [
+  'name',
+  'maidenName',
+  'gender',
+  'birthDate',
+  'deathDate',
+  'birthPlace',
+  'deathPlace',
+  'bio',
+] as const;
 
-  return (
-    <div className="space-y-3">
-      <div className="rounded-xl border border-ink/10 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-800/60">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-ink dark:text-zinc-100">
-              {author}
-            </p>
-            <p className="text-[10px] text-ink/45 dark:text-zinc-500">
-              {submitted}
-            </p>
-            {proposal.submitterName && proposal.submitterEmail && (
-              <p className="truncate text-[10px] text-ink/45 dark:text-zinc-500">
-                {proposal.submitterEmail}
-              </p>
-            )}
-          </div>
-          <StatusBadge status={proposal.status} />
-        </div>
-        {proposal.note && (
-          <p className="mt-2 rounded-lg bg-parchment/70 px-2.5 py-2 text-[11px] italic text-ink/60 dark:bg-zinc-900/50 dark:text-zinc-300">
-            “{proposal.note}”
-          </p>
-        )}
-      </div>
+interface HistoryDiff {
+  changedFields: Array<{ key: string; before: unknown; after: unknown }>;
+  photoBefore: string | null;
+  photoAfter: string | null;
+  photoChanged: boolean;
+}
 
-      {changes.map((change, index) => (
-        <PersonChangeDiff
-          key={change.id ?? `${proposal.id}-${index}`}
-          change={change}
-          person={person}
-        />
-      ))}
+function replayHistory(entries: PersonHistoryEntry[]): Map<string, HistoryDiff> {
+  const diffs = new Map<string, HistoryDiff>();
+  let state: Record<string, unknown> = {};
 
-      {changes.length === 0 && (
-        <p className="rounded-lg bg-white/60 px-3 py-2 text-[11px] text-ink/45 dark:bg-zinc-800/60 dark:text-zinc-500">
-          No person changes attached to this proposal.
-        </p>
-      )}
+  for (const entry of entries) {
+    const payload = entry.payload ?? {};
+    const changedFields: HistoryDiff['changedFields'] = [];
 
-      {error && (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
-          {error}
-        </p>
-      )}
-    </div>
-  );
+    for (const key of HISTORY_FIELDS) {
+      const before = normalizeValue(state[key]);
+      const afterValue = payload[key] !== undefined ? payload[key] : state[key];
+      const after = normalizeValue(afterValue);
+      if (before !== after) {
+        changedFields.push({ key, before: state[key], after: afterValue });
+      }
+    }
+
+    const photoBefore = normalizeValue(state.photoKey);
+    const photoAfter =
+      payload.photoKey !== undefined
+        ? normalizeValue(payload.photoKey)
+        : photoBefore;
+
+    diffs.set(entry.changeId, {
+      changedFields,
+      photoBefore,
+      photoAfter,
+      photoChanged: photoBefore !== photoAfter,
+    });
+
+    if (entry.status === 'approved') {
+      state = { ...state, ...payload };
+    }
+  }
+
+  return diffs;
 }
 
 function HistoryTimeline({
   entries,
   loading,
   error,
+  person,
 }: {
   entries: PersonHistoryEntry[] | null;
   loading: boolean;
   error: string | null;
+  person: Person;
+  onBack?: () => void;
 }) {
   const rows = entries ?? [];
+  const diffs = replayHistory([...rows].reverse());
+
   return (
     <div className="rounded-xl border border-ink/10 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-800/60">
       <p className="flex items-center gap-1.5 text-xs font-semibold text-ink dark:text-zinc-100">
@@ -976,14 +1098,14 @@ function HistoryTimeline({
             entry.submitterName ??
             entry.submitterEmail ??
             'Anonymous contributor';
-          const fields = entry.payload
-            ? Object.entries(entry.payload).filter(
-                ([key]) =>
-                  key !== 'relation' &&
-                  key !== 'positionX' &&
-                  key !== 'positionY',
-              )
-            : [];
+          const diff = diffs.get(entry.changeId) ?? {
+            changedFields: [],
+            photoBefore: null,
+            photoAfter: null,
+            photoChanged: false,
+          };
+          const hasChanges =
+            diff.changedFields.length > 0 || diff.photoChanged;
 
           return (
             <article
@@ -1019,22 +1141,69 @@ function HistoryTimeline({
                 {entry.entity} · {entry.action}
               </p>
 
-              {fields.length > 0 && (
-                <dl className="mt-1 space-y-1">
-                  {fields.map(([key, value]) => (
-                    <div
-                      key={key}
-                      className="grid grid-cols-[72px_1fr] gap-1.5 text-[10px]"
-                    >
-                      <dt className="text-ink/40 dark:text-zinc-500">
-                        {FIELD_LABELS[key] ?? key}
-                      </dt>
-                      <dd className="font-medium text-emerald-700 dark:text-emerald-400">
-                        {valueText(value)}
-                      </dd>
+              {diff.photoChanged && (
+                <div className="mt-1.5 flex gap-2">
+                  {diff.photoBefore && (
+                    <div className="w-16">
+                      <PhotoThumb
+                        src={getPhotoUrl(diff.photoBefore)}
+                        label="Previous"
+                        name={person.name}
+                      />
                     </div>
-                  ))}
+                  )}
+                  <div className="w-16">
+                    <PhotoThumb
+                      src={getPhotoUrl(diff.photoAfter)}
+                      label={
+                        entry.action === 'create' ? 'New portrait' : 'Proposed'
+                      }
+                      name={person.name}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {diff.changedFields.length > 0 && (
+                <dl className="mt-1 space-y-1">
+                  {diff.changedFields.map(({ key, before, after }) => {
+                    const showBefore =
+                      entry.action !== 'create' &&
+                      normalizeValue(before) !== null;
+                    return (
+                      <div
+                        key={key}
+                        className="grid grid-cols-[72px_1fr] gap-1.5 text-[10px]"
+                      >
+                        <dt className="text-ink/40 dark:text-zinc-500">
+                          {FIELD_LABELS[key] ?? key}
+                        </dt>
+                        <dd className="space-y-0.5">
+                          {showBefore && (
+                            <span className="block text-ink/45 line-through decoration-red-300/70 dark:text-zinc-500 dark:decoration-red-400/50">
+                              {valueText(before)}
+                            </span>
+                          )}
+                          <span className="block font-medium text-emerald-700 dark:text-emerald-400">
+                            {valueText(after)}
+                          </span>
+                        </dd>
+                      </div>
+                    );
+                  })}
                 </dl>
+              )}
+
+              {!hasChanges && (
+                <p className="mt-1 text-[10px] italic text-ink/45 dark:text-zinc-500">
+                  No field values changed.
+                </p>
+              )}
+
+              {entry.note && (
+                <p className="mt-1 rounded bg-parchment/70 px-2 py-1 text-[10px] italic text-ink/60 dark:bg-zinc-900/50 dark:text-zinc-300">
+                  “{entry.note}”
+                </p>
               )}
 
               {entry.rejectReason && (
@@ -1057,17 +1226,26 @@ function Field({
   label,
   children,
   required,
+  previousValue,
 }: {
   label: string;
   children: ReactNode;
   required?: boolean;
+  previousValue?: string;
 }) {
   return (
     <label className="block space-y-1">
-      <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
-        {label}
-        {required && <span className="ml-0.5 text-red-500">*</span>}
-      </span>
+      <div className="flex items-center justify-between">
+        <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
+          {label}
+          {required && <span className="ml-0.5 text-red-500">*</span>}
+        </span>
+        {previousValue !== undefined && (
+          <span className="text-[10px] text-ink/45 dark:text-zinc-500">
+            Previously: <span className="line-through decoration-red-400/80">{previousValue}</span>
+          </span>
+        )}
+      </div>
       {children}
     </label>
   );

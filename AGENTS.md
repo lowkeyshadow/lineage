@@ -47,7 +47,7 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
    - Completely barred from proposals list or administrative panels.
 
 ### The Proposal Isolation Invariant
-- **Navbar Proposals Button**: ONLY rendered for `owner` or `admin` (`role === 'owner' || role === 'admin'`). Strictly removed for members and guests.
+- **Canvas-Native Single Action**: To eliminate redundant UI triggers and clutter, the top navbar Proposals button is eliminated. All pending proposals are surfaced directly on the canvas nodes where they belong (green for edits, blue for additions).
 - **Backend Data Gating**: `GET /api/lineages/:id/proposals` strictly requires `requireLineageAdmin()`. Returns **HTTP 403 Forbidden** to non-admins.
 - **Client Memory Protection**: If `role` is not `owner` or `admin`, `api.listProposals` is never invoked, and client proposals state remains `[]`. Proposals data never leaks into the client memory of untrusted users.
 
@@ -58,10 +58,10 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 ### Visual Canvas Proposal Highlighting (Admins & Creators Only)
 - **Modified Existing Cards (Emerald Green)**:
   - If a pending proposal edits an existing person, that card renders with an **emerald green border & glowing ring** (`border-emerald-500 ring-2 ring-emerald-400/50 shadow-emerald-500/30`) and a *"Proposed edit"* badge.
-  - Clicking this card opens the right-side inspector drawer focused directly on the proposal diff (side-by-side photos and field diffs) with in-drawer **Approve** and **Reject** buttons.
+  - Clicking this card opens the right-side avatar inspector drawer matching the standard avatar layout, highlighting modified fields in emerald with "Previously: [old value]" strikethrough, and providing one-click **Approve** and **Reject** buttons in the footer.
 - **Brand New Cards (Sky Blue)**:
   - If a pending proposal introduces a whole new relative (`action === 'create'`), it appears directly on the canvas as a **sky blue card** (`border-sky-500 ring-2 ring-sky-400/50 shadow-sky-500/30 bg-sky-50/40 dark:bg-sky-950/30`) connected by a dashed lineage edge to its anchor relative.
-  - Clicking the blue card opens the right-side inspector with its proposed vital details and one-click **Approve** / **Reject**.
+  - Clicking the blue card opens the exact same right-side avatar inspector displaying the proposed portrait and all vital details, with one-click **Approve** / **Reject** in the footer.
 - **Proposal Isolation**: Regular members and anonymous visitors NEVER see green or blue proposal cards; they see only confirmed, approved lineage nodes.
 
 ### Person Revision History & Commit Log
@@ -73,14 +73,11 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
   - Commit status badge (Approved / Pending / Rejected).
   - Granular field-level changes applied in that revision (only changed fields, old strikethrough $\rightarrow$ new bold).
 
-### Visual Before/After Diffs
-- The review drawer (`ProposalDrawer.tsx`) must display:
-  1. **Visual Photo Diff**: If a portrait was updated, render a side-by-side comparison of **Current photo** vs. **Proposed photo**.
-  2. **Field-Level Diffing**: Compare `existing` person state with `proposed` payload. **Only fields that were actually changed must be displayed**. Never spam unchanged fields.
-  3. **Diff Presentation**:
-     - Old value: Strikethrough text with subtle red tint.
-     - New value: Bold text with emerald green styling.
-  4. **Status & Actions**: One-click **Approve** (applies batch SQL statement atomically in D1) or **Reject** with optional feedback reason.
+### In-Inspector Visual Diffs
+- The inspector drawer (`PersonInspectorDrawer.tsx`) displays:
+  1. **Visual Photo Diff**: If a portrait was updated, render the proposed photo in the standard 3:4 portrait card, with a "Proposed new portrait" badge and previous photo reference.
+  2. **Field-Level Diffing**: Compare `existing` person state with `proposed` payload. Changed fields feature emerald borders and a "Previously: [value]" label with strikethrough.
+  3. **Status & Actions**: One-click **Approve** (applies batch SQL statement atomically in D1) or **Reject** with in-drawer confirmation.
 
 ---
 
