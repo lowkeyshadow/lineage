@@ -735,7 +735,6 @@ export function App() {
         user={user}
         lineages={lineages}
         current={current}
-        demoMode={demoMode}
         pendingCount={pendingCount}
         showProposals={showProposals}
         showAdmins={showAdmins}
@@ -782,7 +781,6 @@ export function App() {
               onAdd={() =>
                 setAddTarget({ person: null, relation: 'child' })
               }
-              onLoadDemo={loadDemo}
               onSignIn={handleSignIn}
             />
           ) : (
@@ -823,7 +821,6 @@ export function App() {
           <Landing
             signedIn={Boolean(user)}
             canDevSignIn={(config?.environment ?? 'production') !== 'production'}
-            onLoadDemo={loadDemo}
             onCreateLineage={() => setLineageModalOpen(true)}
             onSignIn={handleSignIn}
             onDevSignIn={handleDevSignIn}
@@ -913,13 +910,11 @@ function EmptyTree({
   canEdit,
   signedIn,
   onAdd,
-  onLoadDemo,
   onSignIn,
 }: {
   canEdit: boolean;
   signedIn: boolean;
   onAdd: () => void;
-  onLoadDemo: () => void;
   onSignIn: () => void;
 }) {
   return (
@@ -932,34 +927,26 @@ function EmptyTree({
           A tree waiting to grow
         </h2>
         <p className="mt-1.5 text-sm text-ink/55 dark:text-zinc-400">
-          Add the first person, or explore the demo family to see how everything
-          fits together.
+          Add the first person to begin growing this lineage.
         </p>
         <div className="mt-5 flex flex-col gap-2">
-          {canEdit ? (
+          {canEdit || signedIn ? (
             <button
               type="button"
               onClick={onAdd}
               className="inline-flex items-center justify-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-medium text-parchment transition hover:bg-ink/90 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
             >
-              <Plus className="h-4 w-4" /> Add the first person
+              <Plus className="h-4 w-4" /> {canEdit ? 'Add the first person' : 'Propose the first person'}
             </button>
           ) : (
             <button
               type="button"
-              onClick={signedIn ? onLoadDemo : onSignIn}
+              onClick={onSignIn}
               className="inline-flex items-center justify-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-medium text-parchment transition hover:bg-ink/90 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
             >
-              {signedIn ? 'Load demo tree' : 'Sign in to contribute'}
+              Sign in to contribute
             </button>
           )}
-          <button
-            type="button"
-            onClick={onLoadDemo}
-            className="inline-flex items-center justify-center gap-2 rounded-full border border-ink/15 bg-white px-4 py-2.5 text-sm font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
-          >
-            <Sparkles className="h-4 w-4" /> Load demo family tree
-          </button>
         </div>
       </div>
     </div>
@@ -969,14 +956,12 @@ function EmptyTree({
 function Landing({
   signedIn,
   canDevSignIn,
-  onLoadDemo,
   onCreateLineage,
   onSignIn,
   onDevSignIn,
 }: {
   signedIn: boolean;
   canDevSignIn: boolean;
-  onLoadDemo: () => void;
   onCreateLineage: () => void;
   onSignIn: () => void;
   onDevSignIn: () => void;
@@ -1005,21 +990,13 @@ function Landing({
             >
               <Plus className="h-4 w-4" /> Start a lineage
             </button>
-            {!signedIn ? (
+            {!signedIn && (
               <button
                 type="button"
                 onClick={onSignIn}
                 className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-white/80 px-5 py-2.5 text-sm font-medium text-ink transition hover:bg-white dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-100 dark:hover:bg-zinc-800"
               >
                 Sign in with Google
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onLoadDemo}
-                className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-white/80 px-5 py-2.5 text-sm font-medium text-ink transition hover:bg-white dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-100 dark:hover:bg-zinc-800"
-              >
-                Explore sample tree
               </button>
             )}
           </div>

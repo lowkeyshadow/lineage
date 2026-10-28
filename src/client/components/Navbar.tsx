@@ -20,7 +20,6 @@ interface NavbarProps {
   user: User | null;
   lineages: Lineage[];
   current: Lineage | null;
-  demoMode: boolean;
   pendingCount: number;
   showProposals: boolean;
   showAdmins: boolean;
@@ -41,7 +40,6 @@ export function Navbar({
   user,
   lineages,
   current,
-  demoMode,
   pendingCount,
   showProposals,
   showAdmins,

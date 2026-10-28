@@ -435,15 +435,18 @@ proposalsRoute.post('/lineages/:lineageId/proposals', async (c) => {
     (typeof body.turnstileToken === 'string' ? body.turnstileToken : undefined) ??
     c.req.header('cf-turnstile-response');
 
-  const verified = await verifyTurnstile(
-    c.env,
-    turnstileToken,
-    c.req.header('cf-connecting-ip'),
-  );
-  if (!verified) {
-    throw new HTTPException(403, {
-      message: 'Human verification failed. Please try again.',
-    });
+  // Authenticated users bypass Turnstile; guests are checked only if Turnstile is configured
+  if (!user && c.env.TURNSTILE_SECRET_KEY) {
+    const verified = await verifyTurnstile(
+      c.env,
+      turnstileToken,
+      c.req.header('cf-connecting-ip'),
+    );
+    if (!verified) {
+      throw new HTTPException(403, {
+        message: 'Human verification failed. Please try again.',
+      });
+    }
   }
 
   const submitterEmail = optionalString(body.submitterEmail, 'Email', 320);
