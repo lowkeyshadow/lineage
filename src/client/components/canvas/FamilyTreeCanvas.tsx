@@ -211,6 +211,7 @@ export function FamilyTreeCanvas({
         zoomOnDoubleClick={false}
         nodesConnectable={false}
         elementsSelectable
+        proOptions={{ hideAttribution: true }}
         className="bg-[#f6f1e7] dark:bg-[#090909]"
       >
         <Background

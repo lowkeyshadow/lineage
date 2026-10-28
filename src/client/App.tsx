@@ -389,12 +389,10 @@ export function App() {
               })
               .catch(() => {});
           }
-        } else {
-          const initial = param
-            ? listResult.lineages.find(
-                (lineage) => lineage.id === param || lineage.slug === param,
-              )
-            : listResult.lineages[0];
+        } else if (param) {
+          const initial = listResult.lineages.find(
+            (lineage) => lineage.id === param || lineage.slug === param,
+          );
 
           if (initial) {
             setCurrent(initial);
@@ -478,6 +476,10 @@ export function App() {
 
   const selectLineage = useCallback(
     (lineageId: string) => {
+      if (!lineageId) {
+        goHome();
+        return;
+      }
       if (lineageId === 'demo') {
         loadDemo();
         return;
@@ -496,7 +498,7 @@ export function App() {
       setAdminsOpen(false);
       setBrowserUrl(found.id);
     },
-    [lineages, loadDemo],
+    [lineages, loadDemo, goHome],
   );
 
   const handleDevSignIn = async () => {

@@ -143,54 +143,55 @@ export function Navbar({
       </div>
 
       <div className="flex items-center gap-1">
-        <button
-          type="button"
-          onClick={onAutoAlign}
-          disabled={!current}
-          title="Auto-align tree"
-          className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 disabled:opacity-40 dark:text-zinc-300 dark:hover:bg-zinc-800"
-        >
-          <Wand2 className="h-4 w-4" />
-          <span className="hidden lg:inline">Auto-align</span>
-        </button>
+        {current && (
+          <>
+            <button
+              type="button"
+              onClick={onAutoAlign}
+              title="Auto-align tree"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              <Wand2 className="h-4 w-4" />
+              <span className="hidden lg:inline">Auto-align</span>
+            </button>
 
-        <button
-          type="button"
-          onClick={onToggleRelationships}
-          disabled={!current}
-          title="Show relationship labels"
-          aria-pressed={showRelationships}
-          className={cn(
-            'inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition disabled:opacity-40',
-            showRelationships
-              ? 'border border-sepia/30 bg-sepia/15 font-medium text-sepia dark:border-sepia/40 dark:bg-sepia/25 dark:text-sepia-200'
-              : 'text-ink/70 hover:bg-ink/5 dark:text-zinc-300 dark:hover:bg-zinc-800',
-          )}
-        >
-          <Waypoints className="h-4 w-4" />
-          <span className="hidden lg:inline">Relationships</span>
-        </button>
+            <button
+              type="button"
+              onClick={onToggleRelationships}
+              title="Show relationship labels"
+              aria-pressed={showRelationships}
+              className={cn(
+                'inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition',
+                showRelationships
+                  ? 'border border-sepia/30 bg-sepia/15 font-medium text-sepia dark:border-sepia/40 dark:bg-sepia/25 dark:text-sepia-200'
+                  : 'text-ink/70 hover:bg-ink/5 dark:text-zinc-300 dark:hover:bg-zinc-800',
+              )}
+            >
+              <Waypoints className="h-4 w-4" />
+              <span className="hidden lg:inline">Relationships</span>
+            </button>
 
-        <button
-          type="button"
-          onClick={onShare}
-          disabled={!current}
-          title="Share lineage"
-          className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 disabled:opacity-40 dark:text-zinc-300 dark:hover:bg-zinc-800"
-        >
-          <Share2 className="h-4 w-4" />
-          <span className="hidden lg:inline">Share</span>
-        </button>
+            <button
+              type="button"
+              onClick={onShare}
+              title="Share lineage"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              <Share2 className="h-4 w-4" />
+              <span className="hidden lg:inline">Share</span>
+            </button>
 
-        {showAdmins && current && (
-          <button
-            type="button"
-            onClick={onOpenAdmins}
-            title="Manage members & roles"
-            className="hidden h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 dark:text-zinc-300 dark:hover:bg-zinc-800 sm:inline-flex"
-          >
-            <ShieldCheck className="h-4 w-4" />
-          </button>
+            {showAdmins && (
+              <button
+                type="button"
+                onClick={onOpenAdmins}
+                title="Manage members & roles"
+                className="hidden h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 dark:text-zinc-300 dark:hover:bg-zinc-800 sm:inline-flex"
+              >
+                <ShieldCheck className="h-4 w-4" />
+              </button>
+            )}
+          </>
         )}
 
         <button
