@@ -287,7 +287,7 @@ lineagesRoute.post('/:id/admins', async (c) => {
   if (typeof body.email !== 'string' || !body.email.includes('@')) {
     throw new HTTPException(400, { message: 'A valid email is required' });
   }
-  const role = body.role === 'owner' ? 'owner' : 'admin';
+  const role = body.role === 'owner' ? 'owner' : body.role === 'member' ? 'member' : 'admin';
   if (role === 'owner' && access.role !== 'owner') {
     throw new HTTPException(403, { message: 'Only the owner can add another owner' });
   }
@@ -312,7 +312,7 @@ lineagesRoute.post('/:id/admins', async (c) => {
     .get();
 
   if (existing) {
-    throw new HTTPException(409, { message: 'That person is already an admin' });
+    throw new HTTPException(409, { message: 'That person already has a role on this lineage' });
   }
 
   const admin = await db
@@ -321,9 +321,9 @@ lineagesRoute.post('/:id/admins', async (c) => {
       lineageId: access.lineage.id,
       userId: invitee.id,
       role,
-      canApprove: body.canApprove !== false,
-      canEdit: body.canEdit !== false,
-      canDelete: body.canDelete === true,
+      canApprove: role === 'member' ? false : body.canApprove !== false,
+      canEdit: role === 'member' ? false : body.canEdit !== false,
+      canDelete: role === 'member' ? false : body.canDelete === true,
       invitedBy: actor.id,
     })
     .returning()

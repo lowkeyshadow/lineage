@@ -5,7 +5,7 @@ import { lineageAdmins, lineages } from '../db/schema';
 import type { Db } from '../db';
 import type { AppEnv } from '../types';
 
-export type LineageRole = 'owner' | 'admin';
+export type LineageRole = 'owner' | 'admin' | 'member';
 
 export interface AdminPermissions {
   canApprove: boolean;
@@ -58,15 +58,17 @@ export async function getLineageAccess(
       .get();
 
     if (membership) {
-      role = membership.role;
+      role = membership.role as LineageRole;
       permissions =
         role === 'owner'
           ? { canApprove: true, canEdit: true, canDelete: true }
-          : {
-              canApprove: membership.canApprove,
-              canEdit: membership.canEdit,
-              canDelete: membership.canDelete,
-            };
+          : role === 'member'
+            ? NO_PERMISSIONS
+            : {
+                canApprove: membership.canApprove,
+                canEdit: membership.canEdit,
+                canDelete: membership.canDelete,
+              };
     }
   }
 
@@ -81,7 +83,7 @@ export function requireLineageAdmin(access: LineageAccess | null): LineageAccess
   if (!access) {
     throw new HTTPException(404, { message: 'Lineage not found' });
   }
-  if (!access.role) {
+  if (!access.role || access.role === 'member') {
     throw new HTTPException(403, { message: 'Lineage admin access required' });
   }
   return access;

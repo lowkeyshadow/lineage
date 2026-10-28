@@ -67,7 +67,7 @@ export function PhotoCropModal({
       }
     >
       <div className="space-y-4">
-        <div className="relative h-[46vh] min-h-[320px] overflow-hidden rounded-2xl bg-ink">
+        <div className="relative h-[46vh] min-h-[320px] overflow-hidden rounded-2xl bg-ink dark:bg-zinc-950">
           {imageSrc ? (
             <Cropper
               image={imageSrc}
@@ -89,7 +89,7 @@ export function PhotoCropModal({
           )}
         </div>
 
-        <label className="flex items-center gap-3 text-xs font-medium text-ink/60">
+        <label className="flex items-center gap-3 text-xs font-medium text-ink/60 dark:text-zinc-400">
           Zoom
           <input
             type="range"
@@ -102,7 +102,7 @@ export function PhotoCropModal({
           />
         </label>
 
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       </div>
     </Modal>
   );

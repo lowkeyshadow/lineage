@@ -12,6 +12,7 @@ import {
   type ReactFlowInstance,
 } from '@xyflow/react';
 import type { Person, Proposal, RelationKind, Relationship } from '../../lib/types';
+import { useTheme } from '../../hooks/useTheme';
 import { layoutFamilyTree } from '../../lib/layout';
 import { pendingChangesForPerson } from '../../lib/utils';
 import { PortraitPersonNode, type PersonNode } from './PortraitPersonNode';
@@ -49,6 +50,8 @@ export function FamilyTreeCanvas({
 }: FamilyTreeCanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<PersonNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<FamilyEdgeType>([]);
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const nodesRef = useRef<PersonNode[]>([]);
   const flowRef = useRef<ReactFlowInstance<PersonNode, FamilyEdgeType> | null>(
     null,
@@ -151,29 +154,31 @@ export function FamilyTreeCanvas({
         zoomOnDoubleClick={false}
         nodesConnectable={false}
         elementsSelectable
-        className="bg-[#f6f1e7]"
+        className="bg-[#f6f1e7] dark:bg-zinc-950"
       >
         <Background
           variant={BackgroundVariant.Dots}
           gap={28}
           size={1.4}
-          color="#b9ab93"
+          color={isDark ? '#27272a' : '#e4e4e7'}
         />
         <Controls
           showInteractive={false}
-          className="!rounded-xl !border !border-ink/10 !bg-white/90 !shadow-lg"
+          className="!rounded-xl !border !border-ink/10 !bg-white/90 !shadow-lg dark:!border-zinc-700 dark:!bg-zinc-900/90"
         />
         <MiniMap
           pannable
           zoomable
           nodeColor={(node) => {
             const gender = (node as PersonNode).data.person.gender;
-            if (gender === 'female') return '#c48f8f';
-            if (gender === 'male') return '#8fa3b5';
-            return '#b5a68f';
+            if (gender === 'female') return isDark ? '#d8a7a7' : '#c48f8f';
+            if (gender === 'male') return isDark ? '#a9bccd' : '#8fa3b5';
+            return isDark ? '#cdbfa8' : '#b5a68f';
           }}
-          maskColor="rgba(246,241,231,0.75)"
-          className="!rounded-xl !border !border-ink/10 !bg-white/90"
+          maskColor={
+            isDark ? 'rgba(9,9,11,0.75)' : 'rgba(246,241,231,0.75)'
+          }
+          className="!rounded-xl !border !border-ink/10 !bg-white/90 dark:!border-zinc-700 dark:!bg-zinc-900/90"
         />
       </ReactFlow>
     </div>

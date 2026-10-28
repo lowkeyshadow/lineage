@@ -92,7 +92,7 @@ export const lineageAdmins = sqliteTable(
     userId: text('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    role: text('role', { enum: ['owner', 'admin'] }).notNull().default('admin'),
+    role: text('role', { enum: ['owner', 'admin', 'member'] }).notNull().default('admin'),
     canApprove: integer('can_approve', { mode: 'boolean' })
       .notNull()
       .default(true),

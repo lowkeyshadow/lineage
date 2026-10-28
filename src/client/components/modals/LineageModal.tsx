@@ -77,14 +77,14 @@ export function LineageModal({
       }
     >
       {!signedIn ? (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
           Sign in with Google to create and manage a lineage. You can still explore
           the demo tree without an account.
         </div>
       ) : (
         <div className="space-y-4">
           <label className="block space-y-1">
-            <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50">
+            <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
               Lineage name
             </span>
             <input
@@ -96,7 +96,7 @@ export function LineageModal({
             />
           </label>
           <label className="block space-y-1">
-            <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50">
+            <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
               Description
             </span>
             <textarea
@@ -108,7 +108,7 @@ export function LineageModal({
             />
           </label>
           <label className="block space-y-1">
-            <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50">
+            <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
               Visibility
             </span>
             <select
@@ -122,7 +122,7 @@ export function LineageModal({
             </select>
           </label>
           {error && (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
               {error}
             </p>
           )}

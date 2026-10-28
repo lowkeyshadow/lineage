@@ -1,5 +1,5 @@
 export type Visibility = 'public' | 'unlisted' | 'private';
-export type LineageRole = 'owner' | 'admin' | null;
+export type LineageRole = 'owner' | 'admin' | 'member' | null;
 export type RelationKind = 'parent' | 'child' | 'spouse' | 'sibling';
 
 export interface User {
@@ -93,7 +93,7 @@ export interface Admin {
   email: string;
   name: string;
   avatarUrl: string | null;
-  role: 'owner' | 'admin';
+  role: 'owner' | 'admin' | 'member';
   canApprove: boolean;
   canEdit: boolean;
   canDelete: boolean;

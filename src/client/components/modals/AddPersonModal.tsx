@@ -198,7 +198,7 @@ export function AddPersonModal({
       >
         <div className="grid gap-6 sm:grid-cols-[150px_1fr]">
           <div className="space-y-3">
-            <div className="relative mx-auto aspect-[3/4] w-[136px] overflow-hidden rounded-2xl border border-ink/10 bg-gradient-to-br from-[#e7ddca] to-[#c4b395] shadow-inner">
+            <div className="relative mx-auto aspect-[3/4] w-[136px] overflow-hidden rounded-2xl border border-ink/10 bg-gradient-to-br from-[#e7ddca] to-[#c4b395] shadow-inner dark:border-zinc-700 dark:from-zinc-800 dark:to-zinc-700">
               {photoPreview ? (
                 <img
                   src={photoPreview}
@@ -206,7 +206,7 @@ export function AddPersonModal({
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <div className="flex h-full w-full items-center justify-center font-display text-3xl text-ink/35">
+                <div className="flex h-full w-full items-center justify-center font-display text-3xl text-ink/35 dark:text-zinc-500">
                   {draft.name ? initials(draft.name) : <Camera className="h-7 w-7" />}
                 </div>
               )}
@@ -234,18 +234,18 @@ export function AddPersonModal({
                 }
                 fileRef.current?.click();
               }}
-              className="w-full rounded-full border border-ink/15 bg-white px-3 py-2 text-xs font-medium text-ink transition hover:bg-white/70"
+              className="w-full rounded-full border border-ink/15 bg-white px-3 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               {photoPreview ? 'Change photo' : 'Upload photo'}
             </button>
-            <p className="text-center text-[10px] leading-4 text-ink/45">
+            <p className="text-center text-[10px] leading-4 text-ink/45 dark:text-zinc-500">
               3:4 portrait crop
             </p>
           </div>
 
           <div className="space-y-3">
             {!canEditDirect && (
-              <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+              <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
                 <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>
                   You are proposing this addition. A lineage admin will review it
@@ -346,7 +346,7 @@ export function AddPersonModal({
             <TurnstileWidget siteKey={turnstileSiteKey} onToken={handleToken} />
 
             {error && (
-              <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+              <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
                 {error}
               </p>
             )}
@@ -365,7 +365,7 @@ export function AddPersonModal({
 }
 
 const inputClass =
-  'w-full rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm text-ink outline-none transition placeholder:text-ink/30 focus:border-sepia focus:ring-2 focus:ring-sepia/20';
+  'w-full rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm text-ink outline-none transition placeholder:text-ink/30 focus:border-sepia focus:ring-2 focus:ring-sepia/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-sepia';
 
 function Field({
   label,
@@ -378,7 +378,7 @@ function Field({
 }) {
   return (
     <label className={cn('block space-y-1', className)}>
-      <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50">
+      <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
         {label}
       </span>
       {children}

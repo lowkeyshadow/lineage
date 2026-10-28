@@ -174,7 +174,7 @@ export const api = {
     lineageId: string,
     input: {
       email: string;
-      role?: 'owner' | 'admin';
+      role?: 'owner' | 'admin' | 'member';
       canApprove?: boolean;
       canEdit?: boolean;
       canDelete?: boolean;

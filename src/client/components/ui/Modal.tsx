@@ -48,7 +48,7 @@ export function Modal({
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
       <div
-        className="absolute inset-0 bg-ink/40 backdrop-blur-sm"
+        className="absolute inset-0 bg-ink/40 backdrop-blur-sm dark:bg-black/60"
         onClick={onClose}
         aria-hidden
       />
@@ -57,24 +57,26 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         className={cn(
-          'relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl border border-ink/10 bg-parchment shadow-2xl sm:rounded-3xl',
+          'relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl border border-ink/10 bg-parchment shadow-2xl dark:border-zinc-700 dark:bg-zinc-900 sm:rounded-3xl',
           SIZES[size],
         )}
       >
         {!hideHeader && (
-          <header className="flex items-start justify-between gap-4 border-b border-ink/10 px-6 py-5">
+          <header className="flex items-start justify-between gap-4 border-b border-ink/10 px-6 py-5 dark:border-zinc-800">
             <div>
-              <h2 className="font-display text-xl font-semibold text-ink">
+              <h2 className="font-display text-xl font-semibold text-ink dark:text-zinc-100">
                 {title}
               </h2>
               {description && (
-                <p className="mt-1 text-sm text-ink/60">{description}</p>
+                <p className="mt-1 text-sm text-ink/60 dark:text-zinc-400">
+                  {description}
+                </p>
               )}
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full p-1.5 text-ink/50 transition hover:bg-ink/5 hover:text-ink"
+              className="rounded-full p-1.5 text-ink/50 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
               aria-label="Close"
             >
               <X className="h-5 w-5" />
@@ -85,7 +87,7 @@ export function Modal({
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
 
         {footer && (
-          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-ink/10 bg-white/40 px-6 py-4">
+          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-ink/10 bg-white/40 px-6 py-4 dark:border-zinc-800 dark:bg-zinc-950/40">
             {footer}
           </footer>
         )}
@@ -110,10 +112,13 @@ export function ModalButton({
   className?: string;
 }) {
   const variants = {
-    primary: 'bg-ink text-parchment hover:bg-ink/90',
-    secondary: 'border border-ink/15 bg-white text-ink hover:bg-white/70',
+    primary:
+      'bg-ink text-parchment hover:bg-ink/90 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200',
+    secondary:
+      'border border-ink/15 bg-white text-ink hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700',
     danger: 'bg-red-600 text-white hover:bg-red-700',
-    ghost: 'text-ink/70 hover:bg-ink/5',
+    ghost:
+      'text-ink/70 hover:bg-ink/5 dark:text-zinc-300 dark:hover:bg-zinc-800',
   };
   return (
     <button

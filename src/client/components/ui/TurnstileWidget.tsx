@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useTheme } from '../../hooks/useTheme';
 
 interface TurnstileApi {
   render: (
@@ -57,6 +58,7 @@ interface TurnstileWidgetProps {
 export function TurnstileWidget({ siteKey, onToken }: TurnstileWidgetProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetRef = useRef<string | null>(null);
+  const { theme } = useTheme();
 
   useEffect(() => {
     if (!siteKey || !containerRef.current) return;
@@ -70,7 +72,7 @@ export function TurnstileWidget({ siteKey, onToken }: TurnstileWidgetProps) {
         }
         widgetRef.current = window.turnstile.render(containerRef.current, {
           sitekey: siteKey,
-          theme: 'light',
+          theme,
           size: 'flexible',
           callback: (token) => onToken(token),
           'expired-callback': () => onToken(null),
@@ -86,14 +88,14 @@ export function TurnstileWidget({ siteKey, onToken }: TurnstileWidgetProps) {
         widgetRef.current = null;
       }
     };
-  }, [siteKey, onToken]);
+  }, [siteKey, onToken, theme]);
 
   if (!siteKey) return null;
 
   return (
     <div className="space-y-1">
       <div ref={containerRef} />
-      <p className="text-[11px] text-ink/45">
+      <p className="text-[11px] text-ink/45 dark:text-zinc-500">
         Protected by Cloudflare Turnstile.
       </p>
     </div>

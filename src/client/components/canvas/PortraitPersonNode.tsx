@@ -144,7 +144,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
                 setOpenMenu((current) => (current === side ? null : side));
               }}
               className={cn(
-                'absolute z-20 flex h-6 w-6 items-center justify-center rounded-full border border-ink/15 bg-parchment text-ink shadow-md transition',
+                'absolute z-20 flex h-6 w-6 items-center justify-center rounded-full border border-ink/15 bg-parchment text-ink shadow-md transition dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100',
                 'opacity-0 group-hover:opacity-100 focus:opacity-100',
                 openMenu === side && 'opacity-100',
                 SIDE_BUTTON[side],
@@ -157,7 +157,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
           {openMenu && (
             <div
               className={cn(
-                'absolute z-30 flex flex-col gap-1 rounded-xl border border-ink/10 bg-white/95 p-1.5 shadow-xl backdrop-blur',
+                'absolute z-30 flex flex-col gap-1 rounded-xl border border-ink/10 bg-white/95 p-1.5 shadow-xl backdrop-blur dark:border-zinc-700 dark:bg-zinc-800/95',
                 SIDE_MENU[openMenu],
               )}
               onClick={(event) => event.stopPropagation()}
@@ -167,7 +167,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
                   key={option.label}
                   type="button"
                   onClick={() => choose(openMenu, option)}
-                  className="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-ink transition hover:bg-parchment"
+                  className="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-ink transition hover:bg-parchment dark:text-zinc-100 dark:hover:bg-zinc-700"
                 >
                   {option.label}
                 </button>
@@ -179,7 +179,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
 
       {pendingCount > 0 && (
         <div
-          className="absolute -right-2 -top-2 z-20 flex h-6 min-w-6 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-semibold text-white shadow-md ring-2 ring-parchment"
+          className="absolute -right-2 -top-2 z-20 flex h-6 min-w-6 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-semibold text-white shadow-md ring-2 ring-parchment dark:ring-zinc-900"
           title={`${pendingCount} pending proposal change${pendingCount === 1 ? '' : 's'}`}
         >
           {pendingCount}
@@ -190,14 +190,14 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
         type="button"
         onClick={() => onOpenPerson(person)}
         className={cn(
-          'relative flex w-full flex-col overflow-hidden rounded-2xl border bg-white text-left transition',
-          'shadow-[0_10px_30px_-18px_rgba(27,26,23,0.55)] hover:shadow-[0_18px_40px_-20px_rgba(27,26,23,0.6)]',
+          'relative flex w-full flex-col overflow-hidden rounded-2xl border bg-white text-left transition dark:bg-zinc-900',
+          'shadow-[0_10px_30px_-18px_rgba(27,26,23,0.55)] hover:shadow-[0_18px_40px_-20px_rgba(27,26,23,0.6)] dark:shadow-black/40',
           selected
             ? 'border-sepia ring-2 ring-sepia/30'
-            : 'border-ink/10 hover:border-sepia/50',
+            : 'border-ink/10 hover:border-sepia/50 dark:border-zinc-700 dark:hover:border-sepia/60',
         )}
       >
-        <div className="relative m-2.5 mb-0 aspect-[3/4] overflow-hidden rounded-xl bg-gradient-to-br from-[#e7ddca] via-[#d9cbb4] to-[#c4b395]">
+        <div className="relative m-2.5 mb-0 aspect-[3/4] overflow-hidden rounded-xl bg-gradient-to-br from-[#e7ddca] via-[#d9cbb4] to-[#c4b395] dark:from-zinc-800 dark:via-zinc-800 dark:to-zinc-700">
           {image ? (
             <img
               src={image}
@@ -208,7 +208,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center">
-              <span className="font-display text-4xl tracking-wide text-ink/40">
+              <span className="font-display text-4xl tracking-wide text-ink/40 dark:text-zinc-500">
                 {initials(person.name)}
               </span>
             </div>
@@ -221,19 +221,19 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
         </div>
 
         <div className="px-3.5 pb-3.5 pt-3">
-          <h3 className="truncate font-display text-[15px] font-semibold leading-tight text-ink">
+          <h3 className="truncate font-display text-[15px] font-semibold leading-tight text-ink dark:text-zinc-100">
             {person.name}
           </h3>
           {person.maidenName && (
-            <p className="truncate text-[11px] italic text-ink/50">
+            <p className="truncate text-[11px] italic text-ink/50 dark:text-zinc-400">
               née {person.maidenName}
             </p>
           )}
-          <p className="mt-1 text-[11px] tracking-wide text-ink/60">
+          <p className="mt-1 text-[11px] tracking-wide text-ink/60 dark:text-zinc-400">
             {lifeSpan(person)}
           </p>
           {pendingCount > 0 && (
-            <p className="mt-1.5 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">
+            <p className="mt-1.5 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
               Proposed change
             </p>
           )}

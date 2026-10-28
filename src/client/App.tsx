@@ -706,7 +706,7 @@ export function App() {
   const showAdmins = Boolean(current) && (demoMode || Boolean(role));
 
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-parchment text-ink">
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-parchment text-ink dark:bg-zinc-950 dark:text-zinc-100">
       <Navbar
         user={user}
         lineages={lineages}
@@ -732,7 +732,7 @@ export function App() {
       <main className="relative min-h-0 flex-1">
         {booting ? (
           <div className="flex h-full items-center justify-center">
-            <div className="flex flex-col items-center gap-3 text-ink/50">
+            <div className="flex flex-col items-center gap-3 text-ink/50 dark:text-zinc-400">
               <Loader2 className="h-6 w-6 animate-spin" />
               <p className="text-xs uppercase tracking-[0.24em]">Opening lineage</p>
             </div>
@@ -740,7 +740,7 @@ export function App() {
         ) : demoMode || current ? (
           loadingTree && !demoMode ? (
             <div className="flex h-full items-center justify-center">
-              <Loader2 className="h-6 w-6 animate-spin text-ink/40" />
+              <Loader2 className="h-6 w-6 animate-spin text-ink/40 dark:text-zinc-500" />
             </div>
           ) : persons.length === 0 ? (
             <EmptyTree
@@ -802,7 +802,7 @@ export function App() {
             className={
               notice.kind === 'error'
                 ? 'fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-red-600 px-4 py-2 text-xs font-medium text-white shadow-lg'
-                : 'fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-xs font-medium text-parchment shadow-lg'
+                : 'fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-xs font-medium text-parchment shadow-lg dark:bg-zinc-100 dark:text-zinc-900'
             }
           >
             {notice.text}
@@ -886,14 +886,14 @@ function EmptyTree({
 }) {
   return (
     <div className="flex h-full items-center justify-center px-6">
-      <div className="w-full max-w-md rounded-3xl border border-ink/10 bg-white/70 p-8 text-center shadow-xl backdrop-blur">
-        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sepia/10 text-sepia">
+      <div className="w-full max-w-md rounded-3xl border border-ink/10 bg-white/70 p-8 text-center shadow-xl backdrop-blur dark:border-zinc-700 dark:bg-zinc-900/80">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sepia/10 text-sepia dark:bg-sepia/20">
           <TreePine className="h-7 w-7" />
         </span>
-        <h2 className="mt-4 font-display text-2xl font-semibold text-ink">
+        <h2 className="mt-4 font-display text-2xl font-semibold text-ink dark:text-zinc-100">
           A tree waiting to grow
         </h2>
-        <p className="mt-1.5 text-sm text-ink/55">
+        <p className="mt-1.5 text-sm text-ink/55 dark:text-zinc-400">
           Add the first person, or explore the demo family to see how everything
           fits together.
         </p>
@@ -902,7 +902,7 @@ function EmptyTree({
             <button
               type="button"
               onClick={onAdd}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-medium text-parchment transition hover:bg-ink/90"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-medium text-parchment transition hover:bg-ink/90 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
             >
               <Plus className="h-4 w-4" /> Add the first person
             </button>
@@ -910,7 +910,7 @@ function EmptyTree({
             <button
               type="button"
               onClick={signedIn ? onLoadDemo : onSignIn}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-medium text-parchment transition hover:bg-ink/90"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-medium text-parchment transition hover:bg-ink/90 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
             >
               {signedIn ? 'Load demo tree' : 'Sign in to contribute'}
             </button>
@@ -918,7 +918,7 @@ function EmptyTree({
           <button
             type="button"
             onClick={onLoadDemo}
-            className="inline-flex items-center justify-center gap-2 rounded-full border border-ink/15 bg-white px-4 py-2.5 text-sm font-medium text-ink transition hover:bg-white/70"
+            className="inline-flex items-center justify-center gap-2 rounded-full border border-ink/15 bg-white px-4 py-2.5 text-sm font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
           >
             <Sparkles className="h-4 w-4" /> Load demo family tree
           </button>
@@ -945,16 +945,16 @@ function Landing({
 }) {
   return (
     <div className="relative flex h-full items-center justify-center overflow-y-auto px-6 py-10">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(139,111,71,0.12),transparent_45%),radial-gradient(circle_at_80%_70%,rgba(196,179,149,0.35),transparent_50%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(139,111,71,0.12),transparent_45%),radial-gradient(circle_at_80%_70%,rgba(196,179,149,0.35),transparent_50%)] dark:bg-[radial-gradient(circle_at_20%_20%,rgba(139,111,71,0.18),transparent_45%),radial-gradient(circle_at_80%_70%,rgba(63,63,70,0.35),transparent_50%)]" />
       <div className="relative z-10 grid w-full max-w-4xl gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
         <div>
           <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.28em] text-sepia">
             <GitBranch className="h-3.5 w-3.5" /> Collaborative genealogy
           </p>
-          <h1 className="mt-4 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-ink sm:text-5xl">
+          <h1 className="mt-4 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-ink dark:text-zinc-100 sm:text-5xl">
             Every family has a story worth preserving.
           </h1>
-          <p className="mt-4 max-w-lg text-sm leading-6 text-ink/60">
+          <p className="mt-4 max-w-lg text-sm leading-6 text-ink/60 dark:text-zinc-400">
             Build a living family tree together. Add relatives from any side of
             the canvas, propose corrections with sources, and let trusted admins
             keep the record honest.
@@ -963,20 +963,20 @@ function Landing({
             <button
               type="button"
               onClick={onLoadDemo}
-              className="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-parchment shadow-lg shadow-ink/10 transition hover:bg-ink/90"
+              className="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-parchment shadow-lg shadow-ink/10 transition hover:bg-ink/90 dark:bg-zinc-100 dark:text-zinc-900 dark:shadow-black/40 dark:hover:bg-zinc-200"
             >
               <Sparkles className="h-4 w-4" /> Load Demo Family Tree
             </button>
             <button
               type="button"
               onClick={onCreateLineage}
-              className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-white/80 px-5 py-2.5 text-sm font-medium text-ink transition hover:bg-white"
+              className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-white/80 px-5 py-2.5 text-sm font-medium text-ink transition hover:bg-white dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-100 dark:hover:bg-zinc-800"
             >
               <Plus className="h-4 w-4" /> Start a lineage
             </button>
           </div>
           {!signedIn && (
-            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-ink/45">
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-ink/45 dark:text-zinc-500">
               <span>Want to save your own tree?</span>
               <button
                 type="button"
@@ -991,7 +991,7 @@ function Landing({
                   <button
                     type="button"
                     onClick={onDevSignIn}
-                    className="font-medium text-ink/50 underline-offset-2 hover:underline"
+                    className="font-medium text-ink/50 underline-offset-2 hover:underline dark:text-zinc-400"
                   >
                     use developer login
                   </button>
@@ -1002,12 +1002,12 @@ function Landing({
         </div>
 
         <div className="relative">
-          <div className="rotate-2 rounded-3xl border border-ink/10 bg-white p-4 shadow-2xl shadow-ink/10">
-            <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-gradient-to-br from-[#e7ddca] via-[#d9cbb4] to-[#c4b395] p-4">
+          <div className="rotate-2 rounded-3xl border border-ink/10 bg-white p-4 shadow-2xl shadow-ink/10 dark:border-zinc-700 dark:bg-zinc-900 dark:shadow-black/40">
+            <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-gradient-to-br from-[#e7ddca] via-[#d9cbb4] to-[#c4b395] p-4 dark:from-zinc-800 dark:via-zinc-800 dark:to-zinc-700">
               <div className="flex h-full flex-col justify-between">
                 <div className="flex items-center gap-2">
-                  <Users className="h-4 w-4 text-ink/50" />
-                  <span className="text-[10px] uppercase tracking-[0.2em] text-ink/50">
+                  <Users className="h-4 w-4 text-ink/50 dark:text-zinc-400" />
+                  <span className="text-[10px] uppercase tracking-[0.2em] text-ink/50 dark:text-zinc-400">
                     Three generations
                   </span>
                 </div>
@@ -1019,27 +1019,27 @@ function Landing({
                   ].map(([label, width], index) => (
                     <div key={label} className="flex items-center gap-2">
                       <span
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/70 font-display text-[11px] font-semibold text-ink/60"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/70 font-display text-[11px] font-semibold text-ink/60 dark:bg-zinc-700/70 dark:text-zinc-300"
                         style={{ marginLeft: index * 12 }}
                       >
                         {index + 1}
                       </span>
-                      <div className={`rounded-full bg-white/60 px-3 py-1.5 ${width}`}>
-                        <span className="text-[10px] font-medium text-ink/60">
+                      <div className={`rounded-full bg-white/60 px-3 py-1.5 dark:bg-zinc-700/60 ${width}`}>
+                        <span className="text-[10px] font-medium text-ink/60 dark:text-zinc-300">
                           {label}
                         </span>
                       </div>
                     </div>
                   ))}
                 </div>
-                <div className="flex items-center justify-between rounded-xl bg-ink/80 px-3 py-2 text-parchment">
+                <div className="flex items-center justify-between rounded-xl bg-ink/80 px-3 py-2 text-parchment dark:bg-zinc-100/90 dark:text-zinc-900">
                   <span className="text-[10px]">Auto-layout ready</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </div>
               </div>
             </div>
           </div>
-          <div className="absolute -bottom-3 -left-3 -rotate-3 rounded-2xl bg-amber-100 px-3 py-2 text-[10px] font-medium text-amber-800 shadow-lg">
+          <div className="absolute -bottom-3 -left-3 -rotate-3 rounded-2xl bg-amber-100 px-3 py-2 text-[10px] font-medium text-amber-800 shadow-lg dark:bg-amber-950/80 dark:text-amber-300">
             2 proposals awaiting review
           </div>
         </div>

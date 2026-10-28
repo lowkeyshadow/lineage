@@ -6,6 +6,7 @@ import {
   type Edge,
   type EdgeProps,
 } from '@xyflow/react';
+import { useTheme } from '../../hooks/useTheme';
 
 export interface FamilyEdgeData extends Record<string, unknown> {
   kind: 'parent' | 'spouse' | 'sibling' | 'guardian';
@@ -19,6 +20,13 @@ const STYLES: Record<FamilyEdgeData['kind'], CSSProperties> = {
   spouse: { stroke: '#b06a6a', strokeWidth: 2, strokeDasharray: '6 4' },
   sibling: { stroke: '#6b7f8b', strokeWidth: 2, strokeDasharray: '2 5' },
   guardian: { stroke: '#6b7f8b', strokeWidth: 2, strokeDasharray: '1 4' },
+};
+
+const DARK_STYLES: Record<FamilyEdgeData['kind'], CSSProperties> = {
+  parent: { stroke: '#c4a373', strokeWidth: 2 },
+  spouse: { stroke: '#d99a9a', strokeWidth: 2, strokeDasharray: '6 4' },
+  sibling: { stroke: '#9fb4c0', strokeWidth: 2, strokeDasharray: '2 5' },
+  guardian: { stroke: '#9fb4c0', strokeWidth: 2, strokeDasharray: '1 4' },
 };
 
 export function FamilyEdge({
@@ -42,8 +50,9 @@ export function FamilyEdge({
     borderRadius: 20,
   });
 
+  const { theme } = useTheme();
   const kind = data?.kind ?? 'parent';
-  const style = STYLES[kind];
+  const style = theme === 'dark' ? DARK_STYLES[kind] : STYLES[kind];
 
   return (
     <>
@@ -59,7 +68,7 @@ export function FamilyEdge({
       {data?.label && (
         <EdgeLabelRenderer>
           <div
-            className="pointer-events-none absolute rounded-full border border-ink/10 bg-parchment/95 px-2 py-0.5 text-[10px] text-ink/60"
+            className="pointer-events-none absolute rounded-full border border-ink/10 bg-parchment/95 px-2 py-0.5 text-[10px] text-ink/60 dark:border-zinc-700 dark:bg-zinc-900/95 dark:text-zinc-400"
             style={{
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
             }}

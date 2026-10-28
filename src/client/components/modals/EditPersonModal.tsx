@@ -188,7 +188,7 @@ export function EditPersonModal({
       >
         <div className="grid gap-6 sm:grid-cols-[150px_1fr]">
           <div className="space-y-3">
-            <div className="relative mx-auto aspect-[3/4] w-[136px] overflow-hidden rounded-2xl border border-ink/10 bg-gradient-to-br from-[#e7ddca] to-[#c4b395]">
+            <div className="relative mx-auto aspect-[3/4] w-[136px] overflow-hidden rounded-2xl border border-ink/10 bg-gradient-to-br from-[#e7ddca] to-[#c4b395] dark:border-zinc-700 dark:from-zinc-800 dark:to-zinc-700">
               {photoPreview ? (
                 <img
                   src={photoPreview}
@@ -196,7 +196,7 @@ export function EditPersonModal({
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <div className="flex h-full w-full items-center justify-center font-display text-3xl text-ink/35">
+                <div className="flex h-full w-full items-center justify-center font-display text-3xl text-ink/35 dark:text-zinc-500">
                   {initials(person.name)}
                 </div>
               )}
@@ -224,14 +224,14 @@ export function EditPersonModal({
                 }
                 fileRef.current?.click();
               }}
-              className="w-full rounded-full border border-ink/15 bg-white px-3 py-2 text-xs font-medium text-ink transition hover:bg-white/70"
+              className="w-full rounded-full border border-ink/15 bg-white px-3 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               {photoPreview ? 'Change photo' : 'Add photo'}
             </button>
           </div>
 
           <div className="space-y-3">
-            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
               <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
                 Your edits become a proposal. A lineage admin can approve or reject
@@ -241,7 +241,7 @@ export function EditPersonModal({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block space-y-1 sm:col-span-2">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50">
+                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
                   Full name
                 </span>
                 <input
@@ -251,7 +251,7 @@ export function EditPersonModal({
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50">
+                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
                   Maiden / former name
                 </span>
                 <input
@@ -261,7 +261,7 @@ export function EditPersonModal({
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50">
+                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
                   Gender
                 </span>
                 <select
@@ -278,7 +278,7 @@ export function EditPersonModal({
                 </select>
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50">
+                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
                   Birth date / year
                 </span>
                 <input
@@ -288,7 +288,7 @@ export function EditPersonModal({
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50">
+                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
                   Death date / year
                 </span>
                 <input
@@ -298,7 +298,7 @@ export function EditPersonModal({
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50">
+                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
                   Birth place
                 </span>
                 <input
@@ -308,7 +308,7 @@ export function EditPersonModal({
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50">
+                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
                   Death place
                 </span>
                 <input
@@ -318,7 +318,7 @@ export function EditPersonModal({
                 />
               </label>
               <label className="block space-y-1 sm:col-span-2">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50">
+                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
                   Biography
                 </span>
                 <textarea
@@ -333,7 +333,7 @@ export function EditPersonModal({
             <TurnstileWidget siteKey={turnstileSiteKey} onToken={handleToken} />
 
             {error && (
-              <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+              <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
                 {error}
               </p>
             )}

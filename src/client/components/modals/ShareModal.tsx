@@ -107,8 +107,8 @@ export function ShareModal({
       }
     >
       <div className="space-y-5">
-        <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white shadow-sm">
-          <div className="relative h-28 bg-gradient-to-br from-[#e7ddca] via-[#d9cbb4] to-[#c4b395]">
+        <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+          <div className="relative h-28 bg-gradient-to-br from-[#e7ddca] via-[#d9cbb4] to-[#c4b395] dark:from-zinc-800 dark:via-zinc-800 dark:to-zinc-700">
             {cover && (
               <img
                 src={cover}
@@ -139,7 +139,7 @@ export function ShareModal({
             </div>
           </div>
           <div className="space-y-1 px-4 py-3">
-            <p className="line-clamp-2 text-sm text-ink/70">
+            <p className="line-clamp-2 text-sm text-ink/70 dark:text-zinc-300">
               {lineage.description ||
                 'A collaborative family tree, preserved one story at a time.'}
             </p>
@@ -152,12 +152,12 @@ export function ShareModal({
             readOnly
             value={publicUrl}
             onFocus={(event) => event.currentTarget.select()}
-            className="min-w-0 flex-1 rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm text-ink/70 outline-none focus:border-sepia"
+            className="min-w-0 flex-1 rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm text-ink/70 outline-none focus:border-sepia dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
           />
           <button
             type="button"
             onClick={copy}
-            className="inline-flex items-center gap-2 rounded-xl bg-ink px-4 py-2 text-sm font-medium text-parchment transition hover:bg-ink/90"
+            className="inline-flex items-center gap-2 rounded-xl bg-ink px-4 py-2 text-sm font-medium text-parchment transition hover:bg-ink/90 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
           >
             {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             {copied ? 'Copied' : 'Copy'}
@@ -165,7 +165,7 @@ export function ShareModal({
         </div>
 
         <div className="space-y-2">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-ink/50">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
             Who can view this tree
           </p>
           <div className="grid gap-2 sm:grid-cols-3">
@@ -181,19 +181,19 @@ export function ShareModal({
                   className={cn(
                     'flex flex-col gap-1 rounded-xl border p-3 text-left transition',
                     active
-                      ? 'border-sepia bg-white shadow-sm'
-                      : 'border-ink/10 bg-white/50 hover:border-sepia/40',
+                      ? 'border-sepia bg-white shadow-sm dark:bg-zinc-800'
+                      : 'border-ink/10 bg-white/50 hover:border-sepia/40 dark:border-zinc-700 dark:bg-zinc-800/40 dark:hover:border-sepia/50',
                     !canEdit && 'cursor-not-allowed opacity-60',
                   )}
                 >
-                  <span className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-ink dark:text-zinc-100">
                     <Icon className="h-3.5 w-3.5" />
                     {option.label}
                     {updating === option.value && (
-                      <span className="text-[9px] font-normal text-ink/40">…</span>
+                      <span className="text-[9px] font-normal text-ink/40 dark:text-zinc-500">…</span>
                     )}
                   </span>
-                  <span className="text-[10px] leading-4 text-ink/50">
+                  <span className="text-[10px] leading-4 text-ink/50 dark:text-zinc-400">
                     {option.description}
                   </span>
                 </button>
@@ -201,14 +201,14 @@ export function ShareModal({
             })}
           </div>
           {!canEdit && (
-            <p className="text-[11px] text-ink/45">
+            <p className="text-[11px] text-ink/45 dark:text-zinc-500">
               Only lineage admins with edit permission can change visibility.
             </p>
           )}
         </div>
 
         {error && (
-          <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+          <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
             {error}
           </p>
         )}
