@@ -1,6 +1,6 @@
-import { useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
-import { Plus, UserRound } from 'lucide-react';
+import { Link2, Plus, UserRound } from 'lucide-react';
 import type { Person, Proposal, RelationKind } from '../../lib/types';
 import { cn, initials, lifeSpan, personImage } from '../../lib/utils';
 
@@ -13,11 +13,19 @@ export interface PersonNodeData extends Record<string, unknown> {
   hasPendingUpdate?: boolean;
   isProposedNew?: boolean;
   pendingProposal?: Proposal;
+  showRelationships?: boolean;
+  isConnectingSource?: boolean;
+  connectingRelation?: RelationKind | null;
   onAddRelation: (
     anchorPersonId: string,
     relation: RelationKind,
     gender?: 'male' | 'female',
   ) => void;
+  onStartConnecting?: (
+    anchorPersonId: string,
+    relation: RelationKind,
+  ) => void;
+  onSelectConnectTarget?: (targetPersonId: string) => void;
   onOpenPerson: (person: Person) => void;
 }
 
@@ -31,24 +39,56 @@ interface RelationOption {
   gender?: 'male' | 'female';
 }
 
-const OPTIONS: Record<Side, RelationOption[]> = {
-  top: [
-    { label: 'Father', relation: 'parent', gender: 'male' },
-    { label: 'Mother', relation: 'parent', gender: 'female' },
-  ],
-  bottom: [
-    { label: 'Son', relation: 'child', gender: 'male' },
-    { label: 'Daughter', relation: 'child', gender: 'female' },
-  ],
-  left: [{ label: 'Spouse / partner', relation: 'spouse' }],
-  right: [{ label: 'Sibling', relation: 'sibling' }],
+interface SideConfig {
+  relation: RelationKind;
+  adds: RelationOption[];
+  connectLabel: string;
+  handleColor: string;
+  title: string;
+}
+
+const SIDE_CONFIG: Record<Side, SideConfig> = {
+  top: {
+    relation: 'parent',
+    adds: [
+      { label: 'Father', relation: 'parent', gender: 'male' },
+      { label: 'Mother', relation: 'parent', gender: 'female' },
+    ],
+    connectLabel: 'Connect existing parent…',
+    handleColor: '#8b6f47',
+    title: 'Parent handle (drag dot to connect)',
+  },
+  bottom: {
+    relation: 'child',
+    adds: [
+      { label: 'Son', relation: 'child', gender: 'male' },
+      { label: 'Daughter', relation: 'child', gender: 'female' },
+    ],
+    connectLabel: 'Connect existing child…',
+    handleColor: '#8b6f47',
+    title: 'Child handle (drag dot to connect)',
+  },
+  left: {
+    relation: 'spouse',
+    adds: [{ label: 'Spouse / partner', relation: 'spouse' }],
+    connectLabel: 'Connect existing spouse…',
+    handleColor: '#b06a6a',
+    title: 'Spouse handle (drag dot to connect)',
+  },
+  right: {
+    relation: 'sibling',
+    adds: [{ label: 'Sibling', relation: 'sibling' }],
+    connectLabel: 'Connect existing sibling…',
+    handleColor: '#6b7f8b',
+    title: 'Sibling handle (drag dot to connect)',
+  },
 };
 
 const SIDE_BUTTON: Record<Side, string> = {
-  top: '-top-3 left-1/2 -translate-x-1/2',
-  bottom: '-bottom-3 left-1/2 -translate-x-1/2',
-  left: '-left-3 top-1/2 -translate-y-1/2',
-  right: '-right-3 top-1/2 -translate-y-1/2',
+  top: '-top-3 left-[calc(50%+18px)] -translate-x-1/2',
+  bottom: '-bottom-3 left-[calc(50%+18px)] -translate-x-1/2',
+  left: '-left-3 top-[calc(50%+18px)] -translate-y-1/2',
+  right: '-right-3 top-[calc(50%+18px)] -translate-y-1/2',
 };
 
 const SIDE_MENU: Record<Side, string> = {
@@ -58,35 +98,43 @@ const SIDE_MENU: Record<Side, string> = {
   right: 'left-full top-1/2 ml-3 -translate-y-1/2',
 };
 
-function handleStyle(): CSSProperties {
-  return {
-    width: 10,
-    height: 10,
-    opacity: 0,
-    background: 'transparent',
-    border: 'none',
-    pointerEvents: 'none',
-  };
-}
-
 export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
   const [openMenu, setOpenMenu] = useState<Side | null>(null);
   const {
     person,
     pendingCount,
+    canEdit,
     isDraft,
     draftLabel,
     hasPendingUpdate,
     isProposedNew,
+    showRelationships,
+    isConnectingSource,
+    connectingRelation,
     onAddRelation,
+    onStartConnecting,
+    onSelectConnectTarget,
     onOpenPerson,
   } = data;
   const image = personImage(person);
   const isDeceased = Boolean(person.deathDate);
 
-  const choose = (side: Side, option: RelationOption) => {
+  const chooseNew = (side: Side, option: RelationOption) => {
     setOpenMenu(null);
     onAddRelation(person.id, option.relation, option.gender);
+  };
+
+  const startConnect = (side: Side) => {
+    setOpenMenu(null);
+    onStartConnecting?.(person.id, SIDE_CONFIG[side].relation);
+  };
+
+  const handleCardClick = () => {
+    if (connectingRelation && onSelectConnectTarget) {
+      onSelectConnectTarget(person.id);
+      return;
+    }
+    onOpenPerson(person);
   };
 
   if (isDraft) {
@@ -106,8 +154,8 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
                       ? Position.Left
                       : Position.Right
               }
-              style={handleStyle()}
               isConnectable={false}
+              className="!w-2 !h-2 !opacity-0 !pointer-events-none"
             />
             <Handle
               id={`${side}-source`}
@@ -121,8 +169,8 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
                       ? Position.Left
                       : Position.Right
               }
-              style={handleStyle()}
               isConnectable={false}
+              className="!w-2 !h-2 !opacity-0 !pointer-events-none"
             />
           </div>
         ))}
@@ -159,45 +207,68 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
 
   return (
     <div
-      className="group relative w-[236px]"
+      className={cn(
+        'group relative w-[236px]',
+        connectingRelation && 'cursor-pointer',
+      )}
       onMouseLeave={() => setOpenMenu(null)}
     >
-      {(['top', 'bottom', 'left', 'right'] as Side[]).map((side) => (
-        <div key={`handles-${side}`}>
-          <Handle
-            id={`${side}-target`}
-            type="target"
-            position={
-              side === 'top'
-                ? Position.Top
-                : side === 'bottom'
-                  ? Position.Bottom
-                  : side === 'left'
-                    ? Position.Left
-                    : Position.Right
-            }
-            style={handleStyle()}
-            isConnectable={false}
-          />
-          <Handle
-            id={`${side}-source`}
-            type="source"
-            position={
-              side === 'top'
-                ? Position.Top
-                : side === 'bottom'
-                  ? Position.Bottom
-                  : side === 'left'
-                    ? Position.Left
-                    : Position.Right
-            }
-            style={handleStyle()}
-            isConnectable={false}
-          />
-        </div>
-      ))}
+      {(['top', 'bottom', 'left', 'right'] as Side[]).map((side) => {
+        const config = SIDE_CONFIG[side];
+        const pos =
+          side === 'top'
+            ? Position.Top
+            : side === 'bottom'
+              ? Position.Bottom
+              : side === 'left'
+                ? Position.Left
+                : Position.Right;
 
-      {!isProposedNew && (
+        return (
+          <div key={`handles-${side}`}>
+            <Handle
+              id={`${side}-target`}
+              type="target"
+              position={pos}
+              isConnectable={!isDraft}
+              title={config.title}
+              className={cn(
+                '!w-3.5 !h-3.5 !rounded-full !border-2 !border-white dark:!border-zinc-900 !shadow-md transition-all',
+                showRelationships
+                  ? '!opacity-100'
+                  : '!opacity-0 group-hover:!opacity-100 focus:!opacity-100',
+                'hover:!scale-125 cursor-crosshair',
+                isConnectingSource && 'ring-4 ring-emerald-400 animate-ping',
+              )}
+              style={{
+                backgroundColor: config.handleColor,
+                zIndex: 10,
+              }}
+            />
+            <Handle
+              id={`${side}-source`}
+              type="source"
+              position={pos}
+              isConnectable={!isDraft}
+              title={config.title}
+              className={cn(
+                '!w-3.5 !h-3.5 !rounded-full !border-2 !border-white dark:!border-zinc-900 !shadow-md transition-all',
+                showRelationships
+                  ? '!opacity-100'
+                  : '!opacity-0 group-hover:!opacity-100 focus:!opacity-100',
+                'hover:!scale-125 cursor-crosshair',
+                isConnectingSource && 'ring-4 ring-emerald-400 animate-ping',
+              )}
+              style={{
+                backgroundColor: config.handleColor,
+                zIndex: 11,
+              }}
+            />
+          </div>
+        );
+      })}
+
+      {!isProposedNew && canEdit && (
         <>
           {(['top', 'bottom', 'left', 'right'] as Side[]).map((side) => (
             <button
@@ -205,21 +276,21 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
               type="button"
               title={
                 side === 'top'
-                  ? 'Add parent'
+                  ? 'Add or connect parent'
                   : side === 'bottom'
-                    ? 'Add child'
+                    ? 'Add or connect child'
                     : side === 'left'
-                      ? 'Add spouse or partner'
-                      : 'Add sibling'
+                      ? 'Add or connect spouse'
+                      : 'Add or connect sibling'
               }
               aria-label={
                 side === 'top'
-                  ? 'Add parent'
+                  ? 'Add or connect parent'
                   : side === 'bottom'
-                    ? 'Add child'
+                    ? 'Add or connect child'
                     : side === 'left'
-                      ? 'Add spouse or partner'
-                      : 'Add sibling'
+                      ? 'Add or connect spouse'
+                      : 'Add or connect sibling'
               }
               onClick={(event) => {
                 event.stopPropagation();
@@ -239,21 +310,38 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
           {openMenu && (
             <div
               className={cn(
-                'absolute z-30 flex flex-col gap-1 rounded-xl border border-ink/10 bg-white/95 p-1.5 shadow-xl backdrop-blur dark:border-zinc-700 dark:bg-zinc-800/95',
+                'absolute z-30 flex min-w-[176px] flex-col gap-1 rounded-xl border border-ink/10 bg-white/95 p-1.5 shadow-xl backdrop-blur dark:border-zinc-700 dark:bg-zinc-800/95',
                 SIDE_MENU[openMenu],
               )}
               onClick={(event) => event.stopPropagation()}
             >
-              {OPTIONS[openMenu].map((option) => (
+              <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-ink/40 dark:text-zinc-500">
+                New Person
+              </div>
+              {SIDE_CONFIG[openMenu].adds.map((option) => (
                 <button
                   key={option.label}
                   type="button"
-                  onClick={() => choose(openMenu, option)}
-                  className="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-ink transition hover:bg-parchment dark:text-zinc-100 dark:hover:bg-zinc-700"
+                  onClick={() => chooseNew(openMenu, option)}
+                  className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-left text-xs font-medium text-ink transition hover:bg-parchment dark:text-zinc-100 dark:hover:bg-zinc-700"
                 >
-                  {option.label}
+                  <Plus className="h-3 w-3 shrink-0 text-sepia" />
+                  <span>+ New {option.label}</span>
                 </button>
               ))}
+
+              <div className="my-0.5 border-t border-ink/10 dark:border-zinc-700" />
+              <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-ink/40 dark:text-zinc-500">
+                Connect Relative
+              </div>
+              <button
+                type="button"
+                onClick={() => startConnect(openMenu)}
+                className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-left text-xs font-medium text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
+              >
+                <Link2 className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <span>{SIDE_CONFIG[openMenu].connectLabel}</span>
+              </button>
             </div>
           )}
         </>
@@ -273,21 +361,32 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
 
       <button
         type="button"
-        onClick={() => onOpenPerson(person)}
+        onClick={handleCardClick}
         className={cn(
           'relative flex w-full flex-col overflow-hidden rounded-2xl border bg-white text-left transition dark:bg-zinc-900',
           'shadow-[0_10px_30px_-18px_rgba(27,26,23,0.55)] hover:shadow-[0_18px_40px_-20px_rgba(27,26,23,0.6)] dark:shadow-black/40',
+          connectingRelation &&
+            'border-emerald-500 ring-2 ring-emerald-400 shadow-emerald-500/30 animate-pulse hover:ring-4',
           hasPendingUpdate &&
+            !connectingRelation &&
             'border-emerald-500 ring-2 ring-emerald-400/50 shadow-emerald-500/30 animate-pulse hover:animate-none',
           isProposedNew &&
+            !connectingRelation &&
             'border-sky-500 ring-2 ring-sky-400/50 shadow-sky-500/30 bg-sky-50/40 dark:bg-sky-950/30 animate-pulse hover:animate-none',
           !hasPendingUpdate &&
             !isProposedNew &&
+            !connectingRelation &&
             (selected
               ? 'border-sepia ring-2 ring-sepia/30'
               : 'border-ink/10 hover:border-sepia/50 dark:border-zinc-700 dark:hover:border-sepia/60'),
         )}
       >
+        {connectingRelation && (
+          <div className="absolute inset-x-2 top-2 z-20 flex items-center justify-center rounded-lg bg-emerald-600/90 py-1 text-[11px] font-semibold text-white shadow">
+            Connect as {connectingRelation}
+          </div>
+        )}
+
         <div className="relative m-2.5 mb-0 aspect-[3/4] overflow-hidden rounded-xl bg-gradient-to-br from-[#e7ddca] via-[#d9cbb4] to-[#c4b395] dark:from-zinc-800 dark:via-zinc-800 dark:to-zinc-700">
           {image ? (
             <img

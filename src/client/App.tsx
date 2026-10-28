@@ -1361,6 +1361,37 @@ export function App() {
     type: RelationshipType,
   ) => {
     if (!current) return;
+    if (fromPersonId === toPersonId) {
+      notify('Cannot connect a relative to themselves.', 'error');
+      return;
+    }
+
+    const label =
+      type === 'spouse'
+        ? 'Spouse'
+        : type === 'sibling'
+          ? 'Sibling'
+          : type === 'guardian'
+            ? 'Guardian'
+            : 'Parent';
+
+    // Prevent duplicate connections
+    const alreadyConnected = relationships.some(
+      (rel) =>
+        ((rel.fromPersonId === fromPersonId && rel.toPersonId === toPersonId) ||
+          ((type === 'spouse' || type === 'sibling') &&
+            rel.fromPersonId === toPersonId &&
+            rel.toPersonId === fromPersonId)) &&
+        rel.type === type,
+    );
+    if (alreadyConnected) {
+      notify(
+        `These relatives are already connected as ${label.toLowerCase()}.`,
+        'info',
+      );
+      return;
+    }
+
     if (demoMode) {
       const now = new Date().toISOString();
       setRelationships((currentRelationships) => [
@@ -1376,16 +1407,71 @@ export function App() {
           updatedAt: now,
         },
       ]);
-      notify('Relatives connected.', 'success');
+      notify(`Connected as ${label.toLowerCase()}.`, 'success');
       return;
     }
-    await api.createRelationship(current.id, {
-      fromPersonId,
-      toPersonId,
-      type,
-    });
-    await loadTreeData(current.id);
-    notify('Relatives connected.', 'success');
+
+    const canDirectEdit = isAdminOrOwner && permissions.canEdit;
+
+    if (canDirectEdit) {
+      try {
+        await api.createRelationship(current.id, {
+          fromPersonId,
+          toPersonId,
+          type,
+        });
+        await loadTreeData(current.id);
+        notify(`Connected as ${label.toLowerCase()}.`, 'success');
+      } catch (caught) {
+        notify(
+          caught instanceof Error
+            ? caught.message
+            : 'Unable to connect relatives',
+          'error',
+        );
+      }
+    } else {
+      try {
+        const result = await api.submitProposal(current.id, {
+          changes: [
+            {
+              entity: 'relationship',
+              action: 'create',
+              payload: {
+                fromPersonId,
+                toPersonId,
+                type,
+              },
+            },
+          ],
+          submitterName: user?.name,
+          submitterEmail: user?.email,
+        });
+
+        setMyProposals((prev) => {
+          const next = [
+            ...prev.filter((p) => p.id !== result.proposal.id),
+            result.proposal,
+          ];
+          if (user && current) {
+            persistStoredProposals(current.id, user.id, next);
+          }
+          return next;
+        });
+
+        notify(
+          `Proposed ${label.toLowerCase()} connection submitted for admin review.`,
+          'success',
+        );
+      } catch (caught) {
+        notify(
+          caught instanceof Error
+            ? caught.message
+            : 'Unable to submit connection proposal',
+          'error',
+        );
+      }
+    }
   };
 
   const handleUnlinkRelative = async (relationshipId: string) => {
@@ -1710,7 +1796,46 @@ export function App() {
       createdAt: proposal.createdAt,
       updatedAt: proposal.updatedAt,
       isProposed: true,
+      proposalId: proposal.id,
     });
+  }
+
+  for (const proposal of pendingProposals) {
+    for (const change of proposal.changes ?? []) {
+      if (change.entity === 'relationship' && change.action === 'create') {
+        const payload = (change.payload ?? {}) as Record<string, unknown>;
+        const fromPersonId =
+          typeof payload.fromPersonId === 'string'
+            ? payload.fromPersonId
+            : null;
+        const toPersonId =
+          typeof payload.toPersonId === 'string' ? payload.toPersonId : null;
+        const type = (typeof payload.type === 'string'
+          ? payload.type
+          : 'parent') as RelationshipType;
+        if (fromPersonId && toPersonId) {
+          proposedRelationships.push({
+            id: `proposal-rel-${proposal.id}-${change.id ?? 'standalone'}`,
+            lineageId: current?.id ?? '',
+            fromPersonId,
+            toPersonId,
+            type,
+            label:
+              type === 'spouse'
+                ? 'Spouse'
+                : type === 'sibling'
+                  ? 'Sibling'
+                  : type === 'guardian'
+                    ? 'Guardian'
+                    : 'Parent',
+            createdAt: proposal.createdAt,
+            updatedAt: proposal.updatedAt,
+            isProposed: true,
+            proposalId: proposal.id,
+          });
+        }
+      }
+    }
   }
 
   const canvasRelationships: Relationship[] = [
@@ -1789,9 +1914,13 @@ export function App() {
               relationships={canvasRelationships}
               proposals={activeProposals}
               canEdit={canEdit}
+              canApprove={canApprove}
               autoAlignSignal={autoAlignSignal}
               showRelationships={showRelationships}
               onAddRelation={handleAddRelation}
+              onConnectRelationship={canEdit ? handleConnectRelative : undefined}
+              onApproveProposal={canApprove ? handleApproveProposal : undefined}
+              onRejectProposal={canApprove ? handleRejectProposal : undefined}
               onOpenPerson={handleOpenPerson}
               onPositionChange={(personId, x, y) =>
                 setPersons((currentPersons) =>
@@ -1865,7 +1994,6 @@ export function App() {
         onSaveEdits={handleSaveEdits}
         onDeletePerson={canDelete ? handleDeletePerson : undefined}
         onDiscardDraft={handleDiscardDraft}
-        onConnectRelative={canEdit ? handleConnectRelative : undefined}
         onUnlinkRelative={canEdit ? handleUnlinkRelative : undefined}
       />
 

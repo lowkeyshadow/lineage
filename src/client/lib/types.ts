@@ -1,5 +1,5 @@
 export type Visibility = 'public' | 'unlisted' | 'private';
-export type LineageRole = 'owner' | 'admin' | 'member' | null;
+export type LineageRole = 'owner' | 'admin' | 'member' | 'shared' | null;
 export type RelationKind = 'parent' | 'child' | 'spouse' | 'sibling';
 export type RelationshipType = 'parent' | 'spouse' | 'sibling' | 'guardian';
 
@@ -67,6 +67,7 @@ export interface Relationship {
   createdAt: string;
   updatedAt: string;
   isProposed?: boolean;
+  proposalId?: string;
 }
 
 export interface ProposalChange {

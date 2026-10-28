@@ -6,12 +6,17 @@ import {
   type Edge,
   type EdgeProps,
 } from '@xyflow/react';
+import { Check, X } from 'lucide-react';
 import { useTheme } from '../../hooks/useTheme';
 
 export interface FamilyEdgeData extends Record<string, unknown> {
   kind: 'parent' | 'spouse' | 'sibling' | 'guardian';
   label?: string | null;
   isProposed?: boolean;
+  proposalId?: string;
+  canApprove?: boolean;
+  onApproveProposal?: (proposalId: string) => Promise<void>;
+  onRejectProposal?: (proposalId: string) => Promise<void>;
 }
 
 export type FamilyEdgeType = Edge<FamilyEdgeData, 'family'>;
@@ -77,12 +82,52 @@ export function FamilyEdge({
       {data?.label && (
         <EdgeLabelRenderer>
           <div
-            className="pointer-events-none absolute rounded-full border border-ink/10 bg-parchment/80 px-2 py-0.5 text-[9px] font-medium uppercase tracking-wide text-ink/60 shadow-sm backdrop-blur-sm dark:border-zinc-700/80 dark:bg-zinc-900/80 dark:text-zinc-400"
+            className={
+              data?.isProposed
+                ? 'pointer-events-auto absolute flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-50/95 px-2.5 py-0.5 text-[10px] font-medium text-sky-800 shadow-md backdrop-blur-sm dark:border-sky-600/50 dark:bg-sky-950/95 dark:text-sky-200'
+                : 'pointer-events-none absolute rounded-full border border-ink/10 bg-parchment/80 px-2 py-0.5 text-[9px] font-medium uppercase tracking-wide text-ink/60 shadow-sm backdrop-blur-sm dark:border-zinc-700/80 dark:bg-zinc-900/80 dark:text-zinc-400'
+            }
             style={{
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
             }}
           >
-            {data.label}
+            <span>{data.label}</span>
+            {data.isProposed && (
+              <span className="text-[9px] text-sky-600 dark:text-sky-400 font-normal">
+                (Proposed)
+              </span>
+            )}
+            {data.isProposed &&
+              data.proposalId &&
+              data.canApprove &&
+              data.onApproveProposal && (
+                <span className="ml-1 flex items-center gap-1">
+                  <button
+                    type="button"
+                    title="Approve relationship proposal"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      data.onApproveProposal?.(data.proposalId!);
+                    }}
+                    className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-white shadow hover:bg-emerald-600 transition"
+                  >
+                    <Check className="h-2.5 w-2.5" />
+                  </button>
+                  {data.onRejectProposal && (
+                    <button
+                      type="button"
+                      title="Reject relationship proposal"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        data.onRejectProposal?.(data.proposalId!);
+                      }}
+                      className="flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-white shadow hover:bg-red-600 transition"
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+                  )}
+                </span>
+              )}
           </div>
         </EdgeLabelRenderer>
       )}
