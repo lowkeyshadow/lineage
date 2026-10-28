@@ -10,8 +10,7 @@ import {
 } from 'lucide-react';
 import { Navbar } from './components/Navbar';
 import { FamilyTreeCanvas } from './components/canvas/FamilyTreeCanvas';
-import { AddPersonModal } from './components/modals/AddPersonModal';
-import { EditPersonModal } from './components/modals/EditPersonModal';
+import { PersonInspectorDrawer } from './components/drawer/PersonInspectorDrawer';
 import { LineageModal } from './components/modals/LineageModal';
 import { ShareModal } from './components/modals/ShareModal';
 import { ProposalDrawer } from './components/proposals/ProposalDrawer';
@@ -47,10 +46,66 @@ const DEMO_PERMISSIONS: AdminPermissions = {
 
 type Notice = { kind: 'error' | 'success'; text: string } | null;
 
-interface AddTarget {
+interface InspectorTarget {
   person: Person | null;
-  relation: RelationKind;
-  gender?: 'male' | 'female';
+  isDraft: boolean;
+  relation: RelationKind | null;
+  anchorPersonId: string | null;
+}
+
+function draftLabelFor(
+  relation: RelationKind | null,
+  gender: Person['gender'],
+): string {
+  if (relation === 'parent') {
+    return gender === 'male'
+      ? '+ Add Father'
+      : gender === 'female'
+        ? '+ Add Mother'
+        : '+ Add Parent';
+  }
+  if (relation === 'child') {
+    return gender === 'male'
+      ? '+ Add Son'
+      : gender === 'female'
+        ? '+ Add Daughter'
+        : '+ Add Child';
+  }
+  if (relation === 'spouse') return '+ Add Spouse';
+  if (relation === 'sibling') return '+ Add Sibling';
+  return '+ Add Details';
+}
+
+function buildDraftRelationship(
+  lineageId: string,
+  anchorPersonId: string,
+  draftPersonId: string,
+  relation: RelationKind,
+): Relationship {
+  const now = new Date().toISOString();
+  let fromPersonId = draftPersonId;
+  let toPersonId = anchorPersonId;
+  let type: Relationship['type'] = 'parent';
+
+  if (relation === 'child') {
+    fromPersonId = anchorPersonId;
+    toPersonId = draftPersonId;
+  } else if (relation === 'spouse') {
+    type = 'spouse';
+  } else if (relation === 'sibling') {
+    type = 'sibling';
+  }
+
+  return {
+    id: `draft-rel-${crypto.randomUUID()}`,
+    lineageId,
+    fromPersonId,
+    toPersonId,
+    type,
+    label: null,
+    createdAt: now,
+    updatedAt: now,
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -142,8 +197,7 @@ export function App() {
   const [autoAlignSignal, setAutoAlignSignal] = useState(0);
   const [notice, setNotice] = useState<Notice>(null);
 
-  const [addTarget, setAddTarget] = useState<AddTarget | null>(null);
-  const [editTarget, setEditTarget] = useState<Person | null>(null);
+  const [inspector, setInspector] = useState<InspectorTarget | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [proposalsOpen, setProposalsOpen] = useState(false);
   const [adminsOpen, setAdminsOpen] = useState(false);
@@ -155,6 +209,7 @@ export function App() {
   }, []);
 
   const goHome = useCallback(() => {
+    setInspector(null);
     setCurrent(null);
     window.history.pushState(null, '', '/');
   }, []);
@@ -288,8 +343,7 @@ export function App() {
     setProposals(data.proposals);
     setRole('owner');
     setPermissions(DEMO_PERMISSIONS);
-    setAddTarget(null);
-    setEditTarget(null);
+    setInspector(null);
     setProposalsOpen(false);
     setAdminsOpen(false);
     setBrowserUrl(null);
@@ -303,6 +357,7 @@ export function App() {
     setPermissions(NO_PERMISSIONS);
     setPersons([]);
     setRelationships([]);
+    setInspector(null);
     const first = lineages[0];
     if (first) {
       setCurrent(first);
@@ -327,6 +382,7 @@ export function App() {
       setPermissions(NO_PERMISSIONS);
       setPersons([]);
       setRelationships([]);
+      setInspector(null);
       setCurrent(found);
       setShareOpen(false);
       setProposalsOpen(false);
@@ -412,55 +468,122 @@ export function App() {
     notify('Lineage name and settings updated.', 'success');
   };
 
+  const removeDraftPerson = useCallback((draftId: string) => {
+    setPersons((currentPersons) =>
+      currentPersons.filter((person) => person.id !== draftId),
+    );
+    setRelationships((currentRelationships) =>
+      currentRelationships.filter(
+        (relationship) =>
+          relationship.fromPersonId !== draftId &&
+          relationship.toPersonId !== draftId,
+      ),
+    );
+  }, []);
+
   const handleAddRelation = (
     anchorPersonId: string,
     relation: RelationKind,
     gender?: 'male' | 'female',
   ) => {
+    if (!current) return;
     const anchor = persons.find((person) => person.id === anchorPersonId) ?? null;
-    setAddTarget({ person: anchor, relation, gender });
+    if (!anchor) return;
+
+    const now = new Date().toISOString();
+    const draftGender: Person['gender'] = gender ?? 'unknown';
+    const draftPerson: Person = {
+      id: `draft-${crypto.randomUUID()}`,
+      lineageId: current.id,
+      name: '',
+      maidenName: null,
+      gender: draftGender,
+      birthDate: null,
+      deathDate: null,
+      birthPlace: null,
+      deathPlace: null,
+      bio: null,
+      photoKey: null,
+      positionX: null,
+      positionY: null,
+      createdBy: user?.id ?? null,
+      createdAt: now,
+      updatedAt: now,
+      isDraft: true,
+      draftLabel: draftLabelFor(relation, draftGender),
+      draftRelation: relation,
+      draftAnchorId: anchor.id,
+    };
+    const draftRelationship = buildDraftRelationship(
+      current.id,
+      anchor.id,
+      draftPerson.id,
+      relation,
+    );
+
+    setPersons((currentPersons) => [...currentPersons, draftPerson]);
+    setRelationships((currentRelationships) => [
+      ...currentRelationships,
+      draftRelationship,
+    ]);
+    setInspector({
+      person: draftPerson,
+      isDraft: true,
+      relation,
+      anchorPersonId: anchor.id,
+    });
   };
 
-  const handleAddPerson = async (input: {
-    draft: PersonDraft;
-    relation: RelationKind;
-    anchorPersonId: string | null;
-    turnstileToken?: string;
-  }) => {
+  const handleOpenPerson = (person: Person) => {
+    setInspector({
+      person,
+      isDraft: Boolean(person.isDraft),
+      relation: person.draftRelation ?? null,
+      anchorPersonId: person.draftAnchorId ?? null,
+    });
+  };
+
+  const handleSavePerson = async (
+    draft: PersonDraft,
+    anchorPersonId: string | null,
+    relation: RelationKind | null,
+    turnstileToken?: string,
+  ) => {
     if (!current) return;
+    const draftId = inspector?.isDraft ? inspector.person?.id ?? null : null;
 
     if (demoMode) {
+      const now = new Date().toISOString();
       const newPerson: Person = {
         id: crypto.randomUUID(),
         lineageId: current.id,
-        name: input.draft.name,
-        maidenName: input.draft.maidenName || null,
-        gender: input.draft.gender,
-        birthDate: input.draft.birthDate || null,
-        deathDate: input.draft.deathDate || null,
-        birthPlace: input.draft.birthPlace || null,
-        deathPlace: input.draft.deathPlace || null,
-        bio: input.draft.bio || null,
-        photoKey: input.draft.photoKey,
+        name: draft.name,
+        maidenName: draft.maidenName || null,
+        gender: draft.gender,
+        birthDate: draft.birthDate || null,
+        deathDate: draft.deathDate || null,
+        birthPlace: draft.birthPlace || null,
+        deathPlace: draft.deathPlace || null,
+        bio: draft.bio || null,
+        photoKey: draft.photoKey,
         positionX: null,
         positionY: null,
         createdBy: user?.id ?? 'demo-user',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        createdAt: now,
+        updatedAt: now,
       };
 
       let newRelationship: Relationship | null = null;
-      if (input.anchorPersonId) {
-        const now = new Date().toISOString();
+      if (anchorPersonId && relation) {
         let fromPersonId = newPerson.id;
-        let toPersonId = input.anchorPersonId;
+        let toPersonId = anchorPersonId;
         let type: Relationship['type'] = 'parent';
-        if (input.relation === 'child') {
-          fromPersonId = input.anchorPersonId;
+        if (relation === 'child') {
+          fromPersonId = anchorPersonId;
           toPersonId = newPerson.id;
-        } else if (input.relation === 'spouse') {
+        } else if (relation === 'spouse') {
           type = 'spouse';
-        } else if (input.relation === 'sibling') {
+        } else if (relation === 'sibling') {
           type = 'sibling';
         }
         newRelationship = {
@@ -475,26 +598,36 @@ export function App() {
         };
       }
 
-      const nextPersons = [...persons, newPerson];
-      const nextRelationships = newRelationship
-        ? [...relationships, newRelationship]
-        : relationships;
+      const nextPersons = [
+        ...persons.filter((person) => person.id !== draftId),
+        newPerson,
+      ];
+      const nextRelationships = [
+        ...relationships.filter(
+          (relationship) =>
+            !draftId ||
+            (relationship.fromPersonId !== draftId &&
+              relationship.toPersonId !== draftId),
+        ),
+        ...(newRelationship ? [newRelationship] : []),
+      ];
       setPersons(layoutPersons(nextPersons, nextRelationships));
       setRelationships(nextRelationships);
       notify(`${newPerson.name} added to the demo tree.`, 'success');
       return;
     }
 
-    if (permissions.canEdit) {
+    if (canEdit) {
       await api.createPerson(
         current.id,
-        input.draft,
-        input.anchorPersonId
-          ? { type: input.relation, anchorPersonId: input.anchorPersonId }
+        draft,
+        anchorPersonId && relation
+          ? { type: relation, anchorPersonId }
           : undefined,
       );
+      if (draftId) removeDraftPerson(draftId);
       await loadTreeData(current.id);
-      notify(`${input.draft.name} added to the tree.`, 'success');
+      notify(`${draft.name} added to the tree.`, 'success');
       return;
     }
 
@@ -504,33 +637,27 @@ export function App() {
           entity: 'person',
           action: 'create',
           payload: {
-            ...input.draft,
-            ...(input.anchorPersonId
-              ? {
-                  relation: {
-                    type: input.relation,
-                    anchorPersonId: input.anchorPersonId,
-                  },
-                }
+            ...draft,
+            ...(anchorPersonId && relation
+              ? { relation: { type: relation, anchorPersonId } }
               : {}),
           },
         },
       ],
       submitterName: user?.name,
       submitterEmail: user?.email,
-      turnstileToken: input.turnstileToken,
+      turnstileToken,
       note: 'Proposed addition from the family tree canvas.',
     });
-    if (role === 'owner' || role === 'admin') {
-      const result = await api.listProposals(current.id);
-      setProposals(result.proposals);
-    } else {
-      setProposals([]);
-    }
-    notify('Proposal submitted. A lineage admin will review it.', 'success');
+    if (draftId) removeDraftPerson(draftId);
+    setProposals([]);
+    notify(
+      'Proposal submitted. The new relative will appear once a lineage admin approves it.',
+      'success',
+    );
   };
 
-  const handleEditPerson = async (
+  const handleSaveEdits = async (
     person: Person,
     draft: PersonDraft,
     turnstileToken?: string,
@@ -539,35 +666,33 @@ export function App() {
 
     if (demoMode) {
       const now = new Date().toISOString();
-      const proposal: Proposal = {
-        id: `demo-proposal-${crypto.randomUUID()}`,
-        lineageId: current.id,
-        userId: user?.id ?? null,
-        submitterName: user?.name ?? 'Demo curator',
-        submitterEmail: user?.email ?? null,
-        note: 'Proposed from the demo tree editor.',
-        status: 'pending',
-        turnstileVerified: true,
-        reviewedBy: null,
-        reviewedAt: null,
-        rejectReason: null,
-        createdAt: now,
-        updatedAt: now,
-        changes: [
-          {
-            id: crypto.randomUUID(),
-            entity: 'person',
-            action: 'update',
-            entityId: person.id,
-            payload: { ...draft },
-          },
-        ],
-      };
-      setProposals((currentProposals) => [proposal, ...currentProposals]);
-      notify(
-        'Edit queued as a proposal. Open Pending proposals to approve it.',
-        'success',
+      setPersons((currentPersons) =>
+        currentPersons.map((existing) =>
+          existing.id === person.id
+            ? {
+                ...existing,
+                name: draft.name,
+                maidenName: draft.maidenName || null,
+                gender: draft.gender,
+                birthDate: draft.birthDate || null,
+                deathDate: draft.deathDate || null,
+                birthPlace: draft.birthPlace || null,
+                deathPlace: draft.deathPlace || null,
+                bio: draft.bio || null,
+                photoKey: draft.photoKey,
+                updatedAt: now,
+              }
+            : existing,
+        ),
       );
+      notify(`${draft.name} updated.`, 'success');
+      return;
+    }
+
+    if (canEdit) {
+      await api.updatePerson(current.id, person.id, draft);
+      await loadTreeData(current.id);
+      notify(`${draft.name} updated.`, 'success');
       return;
     }
 
@@ -585,13 +710,36 @@ export function App() {
       turnstileToken,
       note: 'Proposed edit from the family tree canvas.',
     });
-    if (role === 'owner' || role === 'admin') {
-      const result = await api.listProposals(current.id);
-      setProposals(result.proposals);
-    } else {
-      setProposals([]);
-    }
+    setProposals([]);
     notify('Edit proposal submitted for review.', 'success');
+  };
+
+  const handleDiscardDraft = () => {
+    if (inspector?.isDraft && inspector.person?.id) {
+      removeDraftPerson(inspector.person.id);
+    }
+    setInspector(null);
+  };
+
+  const handleDeletePerson = async (personId: string) => {
+    if (!current) return;
+    if (demoMode) {
+      setPersons((currentPersons) =>
+        currentPersons.filter((person) => person.id !== personId),
+      );
+      setRelationships((currentRelationships) =>
+        currentRelationships.filter(
+          (relationship) =>
+            relationship.fromPersonId !== personId &&
+            relationship.toPersonId !== personId,
+        ),
+      );
+      notify('Person removed from the demo tree.', 'success');
+      return;
+    }
+    await api.deletePerson(current.id, personId);
+    await loadTreeData(current.id);
+    notify('Person removed from the tree.', 'success');
   };
 
   const handleApproveProposal = async (proposalId: string) => {
@@ -736,6 +884,9 @@ export function App() {
   const canApprove =
     demoMode || (isAdminOrOwner && permissions.canApprove);
   const canEdit = demoMode || permissions.canEdit || isAdminOrOwner;
+  const inspectorAnchor = inspector?.anchorPersonId
+    ? persons.find((person) => person.id === inspector.anchorPersonId) ?? null
+    : null;
   const showProposals = Boolean(current) && (demoMode || (isAdminOrOwner && canApprove));
   const showAdmins = Boolean(current) && (demoMode || isAdminOrOwner);
 
@@ -790,7 +941,12 @@ export function App() {
               canEdit={canEdit}
               signedIn={Boolean(user)}
               onAdd={() =>
-                setAddTarget({ person: null, relation: 'child' })
+                setInspector({
+                  person: null,
+                  isDraft: true,
+                  relation: null,
+                  anchorPersonId: null,
+                })
               }
               onSignIn={handleSignIn}
             />
@@ -802,7 +958,7 @@ export function App() {
               canEdit={canEdit}
               autoAlignSignal={autoAlignSignal}
               onAddRelation={handleAddRelation}
-              onOpenPerson={(person) => setEditTarget(person)}
+              onOpenPerson={handleOpenPerson}
               onPositionChange={(personId, x, y) =>
                 setPersons((currentPersons) =>
                   currentPersons.map((person) =>
@@ -851,28 +1007,21 @@ export function App() {
         )}
       </main>
 
-      <AddPersonModal
-        open={Boolean(addTarget)}
-        onClose={() => setAddTarget(null)}
-        anchor={addTarget?.person ?? null}
-        initialRelation={addTarget?.relation ?? 'child'}
-        initialGender={addTarget?.gender}
-        lineageId={current?.id ?? null}
-        canEditDirect={canEdit}
+      <PersonInspectorDrawer
+        open={Boolean(inspector)}
+        onClose={() => setInspector(null)}
+        person={inspector?.person ?? null}
+        isDraft={Boolean(inspector?.isDraft)}
+        draftRelation={inspector?.relation ?? null}
+        anchorPerson={inspectorAnchor}
+        canEdit={canEdit}
         user={user}
-        turnstileSiteKey={config?.turnstileSiteKey ?? null}
-        onSubmit={handleAddPerson}
-      />
-
-      <EditPersonModal
-        open={Boolean(editTarget)}
-        onClose={() => setEditTarget(null)}
-        person={editTarget}
         lineageId={current?.id ?? null}
-        user={user}
-        demoMode={demoMode}
         turnstileSiteKey={config?.turnstileSiteKey ?? null}
-        onSubmit={handleEditPerson}
+        onSavePerson={handleSavePerson}
+        onSaveEdits={handleSaveEdits}
+        onDeletePerson={canEdit ? handleDeletePerson : undefined}
+        onDiscardDraft={handleDiscardDraft}
       />
 
       <ShareModal

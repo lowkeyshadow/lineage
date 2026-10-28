@@ -47,6 +47,10 @@ export interface Person {
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
+  isDraft?: boolean;
+  draftLabel?: string;
+  draftRelation?: RelationKind;
+  draftAnchorId?: string;
 }
 
 export interface Relationship {

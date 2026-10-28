@@ -73,6 +73,8 @@ export function FamilyTreeCanvas({
           person,
           pendingCount: pendingChangesForPerson(proposals, person.id),
           canEdit,
+          isDraft: Boolean(person.isDraft),
+          draftLabel: person.draftLabel,
           onAddRelation,
           onOpenPerson,
         },

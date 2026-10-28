@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
-import { Plus } from 'lucide-react';
+import { Plus, UserRound } from 'lucide-react';
 import type { Person, RelationKind } from '../../lib/types';
 import { cn, initials, lifeSpan, personImage } from '../../lib/utils';
 
@@ -8,6 +8,8 @@ export interface PersonNodeData extends Record<string, unknown> {
   person: Person;
   pendingCount: number;
   canEdit: boolean;
+  isDraft?: boolean;
+  draftLabel?: string;
   onAddRelation: (
     anchorPersonId: string,
     relation: RelationKind,
@@ -66,7 +68,14 @@ function handleStyle(): CSSProperties {
 
 export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
   const [openMenu, setOpenMenu] = useState<Side | null>(null);
-  const { person, pendingCount, canEdit, onAddRelation, onOpenPerson } = data;
+  const {
+    person,
+    pendingCount,
+    isDraft,
+    draftLabel,
+    onAddRelation,
+    onOpenPerson,
+  } = data;
   const image = personImage(person);
   const isDeceased = Boolean(person.deathDate);
 
@@ -74,6 +83,74 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
     setOpenMenu(null);
     onAddRelation(person.id, option.relation, option.gender);
   };
+
+  if (isDraft) {
+    return (
+      <div className="group relative w-[236px]">
+        {(['top', 'bottom', 'left', 'right'] as Side[]).map((side) => (
+          <div key={`handles-${side}`}>
+            <Handle
+              id={`${side}-target`}
+              type="target"
+              position={
+                side === 'top'
+                  ? Position.Top
+                  : side === 'bottom'
+                    ? Position.Bottom
+                    : side === 'left'
+                      ? Position.Left
+                      : Position.Right
+              }
+              style={handleStyle()}
+              isConnectable={false}
+            />
+            <Handle
+              id={`${side}-source`}
+              type="source"
+              position={
+                side === 'top'
+                  ? Position.Top
+                  : side === 'bottom'
+                    ? Position.Bottom
+                    : side === 'left'
+                      ? Position.Left
+                      : Position.Right
+              }
+              style={handleStyle()}
+              isConnectable={false}
+            />
+          </div>
+        ))}
+
+        <button
+          type="button"
+          onClick={() => onOpenPerson(person)}
+          className={cn(
+            'relative flex w-full flex-col items-center gap-3 overflow-hidden rounded-2xl border-2 border-dashed border-sepia/60 bg-white/70 p-4 text-center transition',
+            'ring-2 ring-sepia/30 animate-pulse hover:animate-none hover:border-sepia hover:ring-sepia/50 dark:bg-zinc-900/70',
+            'shadow-[0_10px_30px_-18px_rgba(27,26,23,0.55)]',
+          )}
+        >
+          <div className="flex w-full aspect-[3/4] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-sepia/30 bg-gradient-to-br from-[#f3ecdf] to-[#e2d5bf] dark:from-zinc-800 dark:to-zinc-800/60">
+            <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-sepia/10 text-sepia dark:bg-sepia/20">
+              <UserRound className="h-8 w-8" strokeWidth={1.5} />
+              <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-sepia text-parchment shadow">
+                <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+              </span>
+            </span>
+          </div>
+          <div className="pb-1">
+            <span className="inline-flex rounded-full bg-sepia/10 px-2.5 py-1 text-[11px] font-semibold text-sepia dark:bg-sepia/20 dark:text-sepia/90">
+              {draftLabel ?? '+ Add Details'}
+            </span>
+            <p className="mt-1.5 text-[11px] text-ink/50 dark:text-zinc-400">
+              Click to fill details
+            </p>
+          </div>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -115,8 +192,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
         </div>
       ))}
 
-      {canEdit && (
-        <>
+      <>
           {(['top', 'bottom', 'left', 'right'] as Side[]).map((side) => (
             <button
               key={side}
@@ -174,8 +250,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
               ))}
             </div>
           )}
-        </>
-      )}
+      </>
 
       {pendingCount > 0 && (
         <div
