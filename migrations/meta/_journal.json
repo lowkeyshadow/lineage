@@ -15,6 +15,13 @@
       "when": 1793183508171,
       "tag": "0001_good_random",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1793193908281,
+      "tag": "0002_clear_stingray",
+      "breakpoints": true
     }
   ]
 }

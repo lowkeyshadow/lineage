@@ -12,6 +12,7 @@ import { Navbar } from './components/Navbar';
 import { FamilyTreeCanvas } from './components/canvas/FamilyTreeCanvas';
 import { PersonInspectorDrawer } from './components/drawer/PersonInspectorDrawer';
 import { LineageModal } from './components/modals/LineageModal';
+import { RecycleBinModal } from './components/modals/RecycleBinModal';
 import { ShareModal } from './components/modals/ShareModal';
 import { ManageAdminsModal } from './components/admin/ManageAdminsModal';
 import { GoogleIcon } from './components/ui/GoogleButton';
@@ -21,6 +22,7 @@ import { NODE_HEIGHT, NODE_WIDTH, layoutPersons } from './lib/layout';
 import type {
   AdminPermissions,
   AppConfig,
+  BinnedPerson,
   Lineage,
   LineageRole,
   Person,
@@ -28,6 +30,7 @@ import type {
   Proposal,
   RelationKind,
   Relationship,
+  RelationshipType,
   User,
   Visibility,
 } from './lib/types';
@@ -308,6 +311,12 @@ export function App() {
   const [autoAlignSignal, setAutoAlignSignal] = useState(0);
   const [showRelationships, setShowRelationships] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  const [binOpen, setBinOpen] = useState(false);
+  const [binItems, setBinItems] = useState<BinnedPerson[]>([]);
+  const [binCount, setBinCount] = useState(0);
+  const [binBusyId, setBinBusyId] = useState<string | null>(null);
+  const [binEmptying, setBinEmptying] = useState(false);
+  const [demoBinned, setDemoBinned] = useState<BinnedPerson[]>([]);
 
   const lastLoadedTreeIdRef = useRef<string | null>(
     cachedInitial ? cachedInitial.lineage.id : null,
@@ -329,6 +338,12 @@ export function App() {
   const goHome = useCallback(() => {
     setInspector(null);
     setCurrent(null);
+    lastLoadedTreeIdRef.current = null;
+    setPersons([]);
+    setRelationships([]);
+    setProposals([]);
+    setRole(null);
+    setPermissions(NO_PERMISSIONS);
     window.history.pushState(null, '', '/');
   }, []);
 
@@ -404,6 +419,13 @@ export function App() {
     const data = await api.getTree(lineageId);
     setPersons(data.persons);
     setRelationships(data.relationships);
+    setBinCount(data.binCount ?? 0);
+    if (binOpen) {
+      api
+        .getBin(lineageId)
+        .then((result) => setBinItems(result.bin))
+        .catch(() => {});
+    }
     pruneFulfilledProposals(data.persons, data.lineage.id, user);
     setRole(data.role ?? null);
     setPermissions(data.permissions ?? NO_PERMISSIONS);
@@ -425,7 +447,7 @@ export function App() {
     } else {
       setProposals([]);
     }
-  }, [pruneFulfilledProposals, user]);
+  }, [binOpen, pruneFulfilledProposals, user]);
 
   useEffect(() => {
     let cancelled = false;
@@ -457,6 +479,7 @@ export function App() {
           setCurrent(treeResult.lineage);
           setPersons(treeResult.persons);
           setRelationships(treeResult.relationships);
+          setBinCount(treeResult.binCount ?? 0);
           pruneFulfilledProposals(
             treeResult.persons,
             treeResult.lineage.id,
@@ -549,6 +572,10 @@ export function App() {
     setProposals(data.proposals);
     setRole('owner');
     setPermissions(DEMO_PERMISSIONS);
+    setBinItems([]);
+    setBinCount(0);
+    setDemoBinned([]);
+    setBinOpen(false);
     setInspector(null);
     setAdminsOpen(false);
     setBrowserUrl(null);
@@ -562,16 +589,38 @@ export function App() {
     setPermissions(NO_PERMISSIONS);
     setPersons([]);
     setRelationships([]);
+    setBinItems([]);
+    setBinCount(0);
+    setDemoBinned([]);
+    setBinOpen(false);
     setInspector(null);
+    lastLoadedTreeIdRef.current = null;
     const first = lineages[0];
     if (first) {
+      const cached = getTreeFromCache(first.id);
+      if (cached) {
+        setPersons(cached.persons);
+        setRelationships(cached.relationships);
+        setRole(cached.role ?? null);
+        setPermissions(cached.permissions ?? NO_PERMISSIONS);
+        setLoadingTree(false);
+      } else {
+        setLoadingTree(true);
+      }
       setCurrent(first);
       setBrowserUrl(first.id);
+      loadTreeData(first.id)
+        .catch((error) => {
+          setNotice({ kind: 'error', text: errorMessage(error) });
+        })
+        .finally(() => {
+          setLoadingTree(false);
+        });
     } else {
       setCurrent(null);
       setBrowserUrl(null);
     }
-  }, [lineages]);
+  }, [lineages, loadTreeData]);
 
   const selectLineage = useCallback(
     (lineageId: string) => {
@@ -584,20 +633,48 @@ export function App() {
         return;
       }
       const found = lineages.find((lineage) => lineage.id === lineageId);
-      if (!found) return;
       setDemoMode(false);
       setProposals([]);
       setRole(null);
       setPermissions(NO_PERMISSIONS);
-      setPersons([]);
-      setRelationships([]);
+
+      const cached = getTreeFromCache(lineageId);
+      if (cached) {
+        setPersons(cached.persons);
+        setRelationships(cached.relationships);
+        setRole(cached.role ?? null);
+        setPermissions(cached.permissions ?? NO_PERMISSIONS);
+        setLoadingTree(false);
+      } else {
+        setPersons([]);
+        setRelationships([]);
+        setLoadingTree(true);
+      }
+
+      setBinItems([]);
+      setBinCount(0);
+      setDemoBinned([]);
+      setBinOpen(false);
       setInspector(null);
-      setCurrent(found);
+      if (found) {
+        setCurrent(found);
+      } else if (cached) {
+        setCurrent(cached.lineage);
+      }
       setShareOpen(false);
       setAdminsOpen(false);
-      setBrowserUrl(found.id);
+      setBrowserUrl(lineageId);
+
+      lastLoadedTreeIdRef.current = null;
+      loadTreeData(lineageId)
+        .catch((error) => {
+          setNotice({ kind: 'error', text: errorMessage(error) });
+        })
+        .finally(() => {
+          setLoadingTree(false);
+        });
     },
-    [lineages, loadDemo, goHome],
+    [lineages, loadDemo, goHome, loadTreeData],
   );
 
   const handleDevSignIn = async () => {
@@ -1096,6 +1173,7 @@ export function App() {
   const handleDeletePerson = async (personId: string) => {
     if (!current) return;
     if (demoMode) {
+      const removed = persons.find((person) => person.id === personId) ?? null;
       setPersons((currentPersons) =>
         currentPersons.filter((person) => person.id !== personId),
       );
@@ -1106,12 +1184,208 @@ export function App() {
             relationship.toPersonId !== personId,
         ),
       );
-      notify('Person removed from the demo tree.', 'success');
+      if (removed) {
+        const now = new Date().toISOString();
+        setDemoBinned((currentBinned) => [
+          {
+            id: removed.id,
+            name: removed.name,
+            gender: removed.gender,
+            birthDate: removed.birthDate,
+            deathDate: removed.deathDate,
+            photoKey: removed.photoKey,
+            deletedAt: now,
+            deletedBy: user?.id ?? null,
+            deleterName: user?.name ?? 'Demo user',
+            deleterEmail: user?.email ?? null,
+            deleterAvatarUrl: user?.avatarUrl ?? null,
+          },
+          ...currentBinned,
+        ]);
+      }
+      setBinCount((value) => value + 1);
+      setInspector(null);
+      notify('Person moved to the recycle bin.', 'success');
       return;
     }
     await api.deletePerson(current.id, personId);
+    setInspector(null);
     await loadTreeData(current.id);
-    notify('Person removed from the tree.', 'success');
+    notify('Person moved to the recycle bin.', 'success');
+  };
+
+  const handleLoadBin = useCallback(async () => {
+    if (!current) return;
+    try {
+      const result = await api.getBin(current.id);
+      setBinItems(result.bin);
+    } catch (error) {
+      notify(errorMessage(error), 'error');
+    }
+  }, [current, notify]);
+
+  const handleOpenBin = useCallback(() => {
+    setBinOpen(true);
+    if (demoMode) {
+      setBinItems(demoBinned);
+      return;
+    }
+    handleLoadBin();
+  }, [demoMode, demoBinned, handleLoadBin]);
+
+  const handleRestoreFromBin = async (personId: string) => {
+    if (!current) return;
+    setBinBusyId(personId);
+    try {
+      if (demoMode) {
+        const restored = demoBinned.find((item) => item.id === personId) ?? null;
+        setDemoBinned((currentItems) =>
+          currentItems.filter((item) => item.id !== personId),
+        );
+        setBinItems((currentItems) =>
+          currentItems.filter((item) => item.id !== personId),
+        );
+        if (restored) {
+          setPersons((currentPersons) => [
+            ...currentPersons,
+            {
+              id: restored.id,
+              lineageId: current.id,
+              name: restored.name,
+              maidenName: null,
+              gender: restored.gender,
+              birthDate: restored.birthDate,
+              deathDate: restored.deathDate,
+              birthPlace: null,
+              deathPlace: null,
+              bio: null,
+              photoKey: restored.photoKey,
+              positionX: null,
+              positionY: null,
+              createdBy: user?.id ?? 'demo-user',
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            },
+          ]);
+        }
+        setBinCount((value) => Math.max(0, value - 1));
+      } else {
+        await api.restorePerson(current.id, personId);
+        await loadTreeData(current.id);
+      }
+      notify('Person restored from the bin.', 'success');
+    } catch (error) {
+      notify(errorMessage(error), 'error');
+    } finally {
+      setBinBusyId(null);
+    }
+  };
+
+  const handlePurgeFromBin = async (personId: string) => {
+    if (!current) return;
+    setBinBusyId(personId);
+    try {
+      if (demoMode) {
+        setDemoBinned((currentItems) =>
+          currentItems.filter((item) => item.id !== personId),
+        );
+        setBinItems((currentItems) =>
+          currentItems.filter((item) => item.id !== personId),
+        );
+        setBinCount((value) => Math.max(0, value - 1));
+      } else {
+        await api.purgePerson(current.id, personId);
+        setBinItems((currentItems) =>
+          currentItems.filter((item) => item.id !== personId),
+        );
+        await loadTreeData(current.id);
+      }
+      notify('Record permanently deleted.', 'success');
+    } catch (error) {
+      notify(errorMessage(error), 'error');
+    } finally {
+      setBinBusyId(null);
+    }
+  };
+
+  const handleEmptyBin = async () => {
+    if (!current) return;
+    setBinEmptying(true);
+    try {
+      if (demoMode) {
+        setDemoBinned([]);
+        setBinItems([]);
+        setBinCount(0);
+      } else {
+        await api.emptyBin(current.id);
+        setBinItems([]);
+        await loadTreeData(current.id);
+      }
+      notify('Recycle bin emptied.', 'success');
+    } catch (error) {
+      notify(errorMessage(error), 'error');
+    } finally {
+      setBinEmptying(false);
+    }
+  };
+
+  const handleAddSoloPerson = useCallback(() => {
+    setInspector({
+      person: null,
+      isDraft: true,
+      relation: null,
+      anchorPersonId: null,
+      proposal: null,
+    });
+  }, []);
+
+  const handleConnectRelative = async (
+    fromPersonId: string,
+    toPersonId: string,
+    type: RelationshipType,
+  ) => {
+    if (!current) return;
+    if (demoMode) {
+      const now = new Date().toISOString();
+      setRelationships((currentRelationships) => [
+        ...currentRelationships,
+        {
+          id: crypto.randomUUID(),
+          lineageId: current.id,
+          fromPersonId,
+          toPersonId,
+          type,
+          label: null,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ]);
+      notify('Relatives connected.', 'success');
+      return;
+    }
+    await api.createRelationship(current.id, {
+      fromPersonId,
+      toPersonId,
+      type,
+    });
+    await loadTreeData(current.id);
+    notify('Relatives connected.', 'success');
+  };
+
+  const handleUnlinkRelative = async (relationshipId: string) => {
+    if (!current) return;
+    if (demoMode) {
+      setRelationships((currentRelationships) =>
+        currentRelationships.filter(
+          (relationship) => relationship.id !== relationshipId,
+        ),
+      );
+      notify('Relatives unlinked.', 'success');
+      return;
+    }
+    await api.deleteRelationship(current.id, relationshipId);
+    await loadTreeData(current.id);
+    notify('Relatives unlinked.', 'success');
   };
 
   const handleApproveProposal = async (proposalId: string) => {
@@ -1267,6 +1541,12 @@ export function App() {
   const canApprove =
     demoMode || (isAdminOrOwner && permissions.canApprove);
   const canEdit = demoMode || permissions.canEdit || isAdminOrOwner;
+  const canDelete = Boolean(
+    demoMode || (isAdminOrOwner && permissions.canDelete),
+  );
+  const isCreator = Boolean(
+    current && user && current.createdBy === user.id,
+  );
   const inspectorAnchor = inspector?.anchorPersonId
     ? persons.find((person) => person.id === inspector.anchorPersonId) ?? null
     : null;
@@ -1430,6 +1710,9 @@ export function App() {
         current={current}
         showAdmins={showAdmins}
         environment={config?.environment ?? 'production'}
+        canEdit={canEdit && Boolean(current)}
+        canDelete={canDelete && Boolean(current)}
+        binCount={binCount}
         onGoHome={goHome}
         onSelectLineage={selectLineage}
         onCreateLineage={() => {
@@ -1444,6 +1727,8 @@ export function App() {
               }
             : undefined
         }
+        onAddPerson={handleAddSoloPerson}
+        onOpenBin={() => setBinOpen(true)}
         onAutoAlign={() => setAutoAlignSignal((value) => value + 1)}
         showRelationships={showRelationships}
         onToggleRelationships={() => setShowRelationships((value) => !value)}
@@ -1550,17 +1835,35 @@ export function App() {
         draftRelation={inspector?.relation ?? null}
         anchorPerson={inspectorAnchor}
         canEdit={canEdit}
+        canDelete={canDelete}
         user={user}
         lineageId={current?.id ?? null}
         turnstileSiteKey={config?.turnstileSiteKey ?? null}
+        persons={persons}
+        relationships={relationships}
         proposal={inspector?.proposal ?? null}
         isAdminOrOwner={isAdminOrOwner}
         onApproveProposal={handleApproveProposal}
         onRejectProposal={handleRejectProposal}
         onSavePerson={handleSavePerson}
         onSaveEdits={handleSaveEdits}
-        onDeletePerson={canEdit ? handleDeletePerson : undefined}
+        onDeletePerson={canDelete ? handleDeletePerson : undefined}
         onDiscardDraft={handleDiscardDraft}
+        onConnectRelative={canEdit ? handleConnectRelative : undefined}
+        onUnlinkRelative={canEdit ? handleUnlinkRelative : undefined}
+      />
+
+      <RecycleBinModal
+        open={binOpen}
+        onClose={() => setBinOpen(false)}
+        items={binItems}
+        isCreator={isCreator}
+        busyId={binBusyId}
+        emptying={binEmptying}
+        onLoad={demoMode ? () => setBinItems(demoBinned) : handleLoadBin}
+        onRestore={handleRestoreFromBin}
+        onPurge={handlePurgeFromBin}
+        onEmpty={handleEmptyBin}
       />
 
       <ShareModal

@@ -1,17 +1,20 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { and, desc, eq, or } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, or } from 'drizzle-orm';
 import {
   persons,
   proposalChanges,
   proposals,
   relationships,
+  users,
 } from '../db/schema';
 import {
   getLineageAccess,
   requireLineageAdmin,
+  requireLineageOwner,
   requireLineagePermission,
 } from '../lib/access';
+import { requireUser } from '../lib/auth';
 import type { AppEnv } from '../types';
 
 const personsRoute = new Hono<AppEnv>();
@@ -333,23 +336,283 @@ personsRoute.delete('/:lineageId/persons/:personId', async (c) => {
     ),
     'canDelete',
   );
+  const actor = requireUser(c);
+  const { db } = c.var;
+  const personId = c.req.param('personId');
 
-  const removed = await c.var.db
-    .delete(persons)
+  const now = new Date();
+  const softDeleted = await db
+    .update(persons)
+    .set({ deletedAt: now, deletedBy: actor.id, updatedAt: now })
     .where(
       and(
-        eq(persons.id, c.req.param('personId')),
+        eq(persons.id, personId),
         eq(persons.lineageId, access.lineage.id),
+        isNull(persons.deletedAt),
       ),
     )
     .returning({ id: persons.id })
     .get();
 
-  if (!removed) {
+  if (!softDeleted) {
     throw new HTTPException(404, { message: 'Person not found' });
+  }
+
+  return c.json({ ok: true, softDeleted: true });
+});
+
+personsRoute.get('/:lineageId/bin', async (c) => {
+  const access = requireLineagePermission(
+    await getLineageAccess(
+      c.var.db,
+      c.req.param('lineageId'),
+      c.var.user?.id ?? null,
+    ),
+    'canDelete',
+  );
+
+  const rows = await c.var.db
+    .select({
+      id: persons.id,
+      name: persons.name,
+      gender: persons.gender,
+      birthDate: persons.birthDate,
+      deathDate: persons.deathDate,
+      photoKey: persons.photoKey,
+      deletedAt: persons.deletedAt,
+      deletedBy: persons.deletedBy,
+      deleterName: users.name,
+      deleterEmail: users.email,
+      deleterAvatarUrl: users.avatarUrl,
+    })
+    .from(persons)
+    .leftJoin(users, eq(persons.deletedBy, users.id))
+    .where(
+      and(
+        eq(persons.lineageId, access.lineage.id),
+        isNotNull(persons.deletedAt),
+      ),
+    )
+    .orderBy(desc(persons.deletedAt));
+
+  return c.json({ bin: rows });
+});
+
+personsRoute.post('/:lineageId/bin/:personId/restore', async (c) => {
+  const access = requireLineagePermission(
+    await getLineageAccess(
+      c.var.db,
+      c.req.param('lineageId'),
+      c.var.user?.id ?? null,
+    ),
+    'canDelete',
+  );
+
+  const restored = await c.var.db
+    .update(persons)
+    .set({ deletedAt: null, deletedBy: null, updatedAt: new Date() })
+    .where(
+      and(
+        eq(persons.id, c.req.param('personId')),
+        eq(persons.lineageId, access.lineage.id),
+        isNotNull(persons.deletedAt),
+      ),
+    )
+    .returning({ id: persons.id })
+    .get();
+
+  if (!restored) {
+    throw new HTTPException(404, { message: 'Person not found in the bin' });
   }
 
   return c.json({ ok: true });
 });
+
+personsRoute.delete('/:lineageId/bin/:personId', async (c) => {
+  const access = requireLineageOwner(
+    await getLineageAccess(
+      c.var.db,
+      c.req.param('lineageId'),
+      c.var.user?.id ?? null,
+    ),
+  );
+  const actor = requireUser(c);
+
+  if (access.lineage.createdBy !== actor.id) {
+    throw new HTTPException(403, {
+      message: 'Only the original lineage creator can permanently delete records',
+    });
+  }
+
+  const purged = await c.var.db
+    .delete(persons)
+    .where(
+      and(
+        eq(persons.id, c.req.param('personId')),
+        eq(persons.lineageId, access.lineage.id),
+        isNotNull(persons.deletedAt),
+      ),
+    )
+    .returning({ id: persons.id })
+    .get();
+
+  if (!purged) {
+    throw new HTTPException(404, { message: 'Person not found in the bin' });
+  }
+
+  return c.json({ ok: true, permanentlyDeleted: true });
+});
+
+personsRoute.delete('/:lineageId/bin', async (c) => {
+  const access = requireLineageOwner(
+    await getLineageAccess(
+      c.var.db,
+      c.req.param('lineageId'),
+      c.var.user?.id ?? null,
+    ),
+  );
+  const actor = requireUser(c);
+
+  if (access.lineage.createdBy !== actor.id) {
+    throw new HTTPException(403, {
+      message: 'Only the original lineage creator can permanently empty the bin',
+    });
+  }
+
+  await c.var.db
+    .delete(persons)
+    .where(
+      and(
+        eq(persons.lineageId, access.lineage.id),
+        isNotNull(persons.deletedAt),
+      ),
+    );
+
+  return c.json({ ok: true });
+});
+
+personsRoute.post(
+  '/:lineageId/relationships',
+  async (c) => {
+    const access = requireLineagePermission(
+      await getLineageAccess(
+        c.var.db,
+        c.req.param('lineageId'),
+        c.var.user?.id ?? null,
+      ),
+      'canEdit',
+    );
+    const { db } = c.var;
+
+    const body = await c.req.json<{
+      fromPersonId?: unknown;
+      toPersonId?: unknown;
+      type?: unknown;
+      label?: unknown;
+    }>();
+
+    const fromPersonId = requiredString(body.fromPersonId, 'fromPersonId', 64);
+    const toPersonId = requiredString(body.toPersonId, 'toPersonId', 64);
+    const type = normalizeType(body.type);
+    const label = optionalString(body.label, 'label', 120);
+
+    const [fromPerson, toPerson] = await Promise.all([
+      db
+        .select({ id: persons.id })
+        .from(persons)
+        .where(
+          and(
+            eq(persons.id, fromPersonId),
+            eq(persons.lineageId, access.lineage.id),
+            isNull(persons.deletedAt),
+          ),
+        )
+        .get(),
+      db
+        .select({ id: persons.id })
+        .from(persons)
+        .where(
+          and(
+            eq(persons.id, toPersonId),
+            eq(persons.lineageId, access.lineage.id),
+            isNull(persons.deletedAt),
+          ),
+        )
+        .get(),
+    ]);
+
+    if (!fromPerson || !toPerson) {
+      throw new HTTPException(400, {
+        message: 'Both relatives must exist in this lineage',
+      });
+    }
+    if (fromPersonId === toPersonId) {
+      throw new HTTPException(400, {
+        message: 'A person cannot be connected to themselves',
+      });
+    }
+
+    const existing = await db
+      .select({ id: relationships.id })
+      .from(relationships)
+      .where(
+        and(
+          eq(relationships.lineageId, access.lineage.id),
+          eq(relationships.fromPersonId, fromPersonId),
+          eq(relationships.toPersonId, toPersonId),
+          eq(relationships.type, type as typeof relationships.$inferInsert.type),
+        ),
+      )
+      .get();
+    if (existing) {
+      throw new HTTPException(409, { message: 'That connection already exists' });
+    }
+
+    const relationship = await db
+      .insert(relationships)
+      .values({
+        lineageId: access.lineage.id,
+        fromPersonId,
+        toPersonId,
+        type: type as typeof relationships.$inferInsert.type,
+        label,
+      })
+      .returning()
+      .get();
+
+    return c.json({ relationship }, 201);
+  },
+);
+
+personsRoute.delete(
+  '/:lineageId/relationships/:relationshipId',
+  async (c) => {
+    const access = requireLineagePermission(
+      await getLineageAccess(
+        c.var.db,
+        c.req.param('lineageId'),
+        c.var.user?.id ?? null,
+      ),
+      'canEdit',
+    );
+
+    const removed = await c.var.db
+      .delete(relationships)
+      .where(
+        and(
+          eq(relationships.id, c.req.param('relationshipId')),
+          eq(relationships.lineageId, access.lineage.id),
+        ),
+      )
+      .returning({ id: relationships.id })
+      .get();
+
+    if (!removed) {
+      throw new HTTPException(404, { message: 'Connection not found' });
+    }
+
+    return c.json({ ok: true });
+  },
+);
 
 export default personsRoute;

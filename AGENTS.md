@@ -51,6 +51,12 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 - **Backend Data Gating**: `GET /api/lineages/:id/proposals` strictly requires `requireLineageAdmin()`. Returns **HTTP 403 Forbidden** to non-admins.
 - **Client Memory Protection**: If `role` is not `owner` or `admin`, `api.listProposals` is never invoked, and client proposals state remains `[]`. Proposals data never leaks into the client memory of untrusted users.
 
+### Delete Concealment & Recycle Bin (Soft Delete) Architecture
+- **Strict Delete Concealment**: Normal members (`member`) and anonymous visitors (`guest`), as well as admins without the `canDelete` permission, must NEVER see any Delete buttons, Bin triggers, or deleted content. The Delete action and Recycle Bin are completely concealed from their UI and client memory.
+- **Backend Gating**: All Bin endpoints (`GET /api/lineages/:id/bin`, `POST /api/lineages/:id/bin/:id/restore`) strictly require `requireLineagePermission(access, 'canDelete')` and return **HTTP 403 Forbidden** to unauthorized users.
+- **Deleter Attribution**: When a relative is soft-deleted, the database records `deletedAt` and `deletedBy` (user ID). The Recycle Bin surfaces the deleter's full name, email, and timestamp.
+- **Creator-Exclusive Permanent Purge**: Emptying the bin (`DELETE /api/lineages/:id/bin`) or permanently purging an individual record (`DELETE /api/lineages/:id/bin/:personId`) is strictly gated to the **original lineage creator** (`access.lineage.createdBy === actor.id`). Co-owners and administrators cannot permanently wipe deleted records.
+
 ---
 
 ## 4. Proposals & Diff Auditing Protocol

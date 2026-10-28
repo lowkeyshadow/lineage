@@ -134,12 +134,17 @@ export const persons = sqliteTable(
     createdBy: text('created_by').references(() => users.id, {
       onDelete: 'set null',
     }),
+    deletedAt: integer('deleted_at', { mode: 'timestamp' }),
+    deletedBy: text('deleted_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     index('persons_lineage_id_idx').on(t.lineageId),
     index('persons_name_idx').on(t.name),
+    index('persons_deleted_at_idx').on(t.deletedAt),
   ],
 );
 

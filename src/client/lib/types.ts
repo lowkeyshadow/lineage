@@ -1,6 +1,7 @@
 export type Visibility = 'public' | 'unlisted' | 'private';
 export type LineageRole = 'owner' | 'admin' | 'member' | null;
 export type RelationKind = 'parent' | 'child' | 'spouse' | 'sibling';
+export type RelationshipType = 'parent' | 'spouse' | 'sibling' | 'guardian';
 
 export interface User {
   id: string;
@@ -111,6 +112,20 @@ export interface PersonHistoryEntry {
   reviewedAt: string | null;
   rejectReason: string | null;
   proposalCreatedAt: string | null;
+}
+
+export interface BinnedPerson {
+  id: string;
+  name: string;
+  gender: 'male' | 'female' | 'other' | 'unknown';
+  birthDate: string | null;
+  deathDate: string | null;
+  photoKey: string | null;
+  deletedAt: string;
+  deletedBy: string | null;
+  deleterName?: string | null;
+  deleterEmail?: string | null;
+  deleterAvatarUrl?: string | null;
 }
 
 export interface Admin {

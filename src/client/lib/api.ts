@@ -2,12 +2,14 @@ import type {
   Admin,
   AdminPermissions,
   AppConfig,
+  BinnedPerson,
   Lineage,
   Person,
   PersonDraft,
   PersonHistoryEntry,
   Proposal,
   Relationship,
+  RelationshipType,
   RelationKind,
   User,
   Visibility,
@@ -95,6 +97,7 @@ export const api = {
       permissions: AdminPermissions;
       persons: Person[];
       relationships: Relationship[];
+      binCount: number;
     }>(`/api/lineages/${lineageId}/tree`),
 
   createPerson: (
@@ -121,8 +124,51 @@ export const api = {
     ),
 
   deletePerson: (lineageId: string, personId: string) =>
-    request<{ ok: boolean }>(
+    request<{ ok: boolean; softDeleted?: boolean }>(
       `/api/lineages/${lineageId}/persons/${personId}`,
+      { method: 'DELETE' },
+    ),
+
+  getBin: (lineageId: string) =>
+    request<{ bin: BinnedPerson[] }>(`/api/lineages/${lineageId}/bin`),
+
+  restorePerson: (lineageId: string, personId: string) =>
+    request<{ ok: boolean }>(
+      `/api/lineages/${lineageId}/bin/${personId}/restore`,
+      { method: 'POST' },
+    ),
+
+  purgePerson: (lineageId: string, personId: string) =>
+    request<{ ok: boolean; permanentlyDeleted?: boolean }>(
+      `/api/lineages/${lineageId}/bin/${personId}`,
+      { method: 'DELETE' },
+    ),
+
+  emptyBin: (lineageId: string) =>
+    request<{ ok: boolean }>(`/api/lineages/${lineageId}/bin`, {
+      method: 'DELETE',
+    }),
+
+  createRelationship: (
+    lineageId: string,
+    input: {
+      fromPersonId: string;
+      toPersonId: string;
+      type: RelationshipType;
+      label?: string;
+    },
+  ) =>
+    request<{ relationship: Relationship }>(
+      `/api/lineages/${lineageId}/relationships`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      },
+    ),
+
+  deleteRelationship: (lineageId: string, relationshipId: string) =>
+    request<{ ok: boolean }>(
+      `/api/lineages/${lineageId}/relationships/${relationshipId}`,
       { method: 'DELETE' },
     ),
 

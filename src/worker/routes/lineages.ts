@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { and, desc, eq, inArray, or } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import { lineageAdmins, lineages, persons, relationships, users } from '../db/schema';
 import {
   getLineageAccess,
@@ -257,18 +257,40 @@ lineagesRoute.get('/:id/tree', async (c) => {
     }
   }
 
-  const [treePersons, treeRelationships] = await Promise.all([
+  const [treePersons, allRelationships, binResult] = await Promise.all([
     c.var.db
       .select()
       .from(persons)
-      .where(eq(persons.lineageId, lineageId))
+      .where(
+        and(
+          eq(persons.lineageId, lineageId),
+          isNull(persons.deletedAt),
+        ),
+      )
       .orderBy(persons.createdAt),
     c.var.db
       .select()
       .from(relationships)
       .where(eq(relationships.lineageId, lineageId))
       .orderBy(relationships.createdAt),
+    c.var.db
+      .select({ total: count() })
+      .from(persons)
+      .where(
+        and(
+          eq(persons.lineageId, lineageId),
+          isNotNull(persons.deletedAt),
+        ),
+      ),
   ]);
+
+  const activePersonIds = new Set(treePersons.map((person) => person.id));
+  const treeRelationships = allRelationships.filter(
+    (relationship) =>
+      activePersonIds.has(relationship.fromPersonId) &&
+      activePersonIds.has(relationship.toPersonId),
+  );
+  const binCount = Number(binResult[0]?.total ?? 0);
 
   let maxUpdated = access!.lineage.updatedAt ? new Date(access!.lineage.updatedAt).getTime() : 0;
   for (const p of treePersons) {
@@ -304,6 +326,7 @@ lineagesRoute.get('/:id/tree', async (c) => {
     permissions: access!.permissions,
     persons: treePersons,
     relationships: treeRelationships,
+    binCount,
   };
 
   const response = c.json(payload);

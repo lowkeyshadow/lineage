@@ -8,6 +8,7 @@ import {
   Share2,
   ShieldCheck,
   Sun,
+  Trash2,
   Trees,
   Wand2,
   Waypoints,
@@ -22,10 +23,15 @@ interface NavbarProps {
   current: Lineage | null;
   showAdmins: boolean;
   environment: string;
+  canEdit: boolean;
+  canDelete: boolean;
+  binCount: number;
   onGoHome: () => void;
   onSelectLineage: (lineageId: string) => void;
   onCreateLineage: () => void;
   onEditLineage?: () => void;
+  onAddPerson: () => void;
+  onOpenBin: () => void;
   onAutoAlign: () => void;
   showRelationships: boolean;
   onToggleRelationships: () => void;
@@ -42,10 +48,15 @@ export function Navbar({
   current,
   showAdmins,
   environment,
+  canEdit,
+  canDelete,
+  binCount,
   onGoHome,
   onSelectLineage,
   onCreateLineage,
   onEditLineage,
+  onAddPerson,
+  onOpenBin,
   onAutoAlign,
   showRelationships,
   onToggleRelationships,
@@ -151,6 +162,18 @@ export function Navbar({
       </div>
 
       <div className="flex items-center gap-1">
+        {current && canEdit && (
+          <button
+            type="button"
+            onClick={onAddPerson}
+            title="Add a person"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          >
+            <Plus className="h-4 w-4" />
+            <span className="hidden lg:inline">Add person</span>
+          </button>
+        )}
+
         {current && (
           <>
             <button
@@ -178,6 +201,23 @@ export function Navbar({
               <Waypoints className="h-4 w-4" />
               <span className="hidden lg:inline">Relationships</span>
             </button>
+
+            {canDelete && (
+              <button
+                type="button"
+                onClick={onOpenBin}
+                title="Open recycle bin"
+                className="relative inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              >
+                <Trash2 className="h-4 w-4" />
+                <span className="hidden lg:inline">Bin</span>
+                {binCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold leading-none text-white">
+                    {binCount > 99 ? '99+' : binCount}
+                  </span>
+                )}
+              </button>
+            )}
 
             <button
               type="button"

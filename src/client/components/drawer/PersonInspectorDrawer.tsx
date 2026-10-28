@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import {
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';import {
   Camera,
   Check,
   Clock,
+  Link2,
+  Link2Off,
   Loader2,
+  Plus,
   Sparkles,
   Trash2,
   X,
@@ -16,7 +18,9 @@ import type {
   PersonHistoryEntry,
   Proposal,
   ProposalChange,
+  Relationship,
   RelationKind,
+  RelationshipType,
   User,
 } from '../../lib/types';
 import { cn, getPhotoUrl, initials, lifeSpan } from '../../lib/utils';
@@ -31,9 +35,12 @@ interface PersonInspectorDrawerProps {
   draftRelation: RelationKind | null;
   anchorPerson: Person | null;
   canEdit: boolean;
+  canDelete: boolean;
   user: User | null;
   lineageId: string | null;
   turnstileSiteKey: string | null;
+  persons: Person[];
+  relationships: Relationship[];
   proposal?: Proposal | null;
   isAdminOrOwner?: boolean;
   onApproveProposal?: (proposalId: string) => Promise<void>;
@@ -51,6 +58,12 @@ interface PersonInspectorDrawerProps {
   ) => Promise<void>;
   onDeletePerson?: (personId: string) => Promise<void>;
   onDiscardDraft?: () => void;
+  onConnectRelative?: (
+    fromPersonId: string,
+    toPersonId: string,
+    type: RelationshipType,
+  ) => Promise<void>;
+  onUnlinkRelative?: (relationshipId: string) => Promise<void>;
 }
 
 const GENDERS: Array<{ value: PersonDraft['gender']; label: string }> = [
@@ -111,9 +124,12 @@ export function PersonInspectorDrawer({
   draftRelation,
   anchorPerson,
   canEdit,
+  canDelete,
   user,
   lineageId,
   turnstileSiteKey,
+  persons,
+  relationships,
   proposal = null,
   isAdminOrOwner = false,
   onApproveProposal,
@@ -122,6 +138,8 @@ export function PersonInspectorDrawer({
   onSaveEdits,
   onDeletePerson,
   onDiscardDraft,
+  onConnectRelative,
+  onUnlinkRelative,
 }: PersonInspectorDrawerProps) {
   const [draft, setDraft] = useState<PersonDraft>(emptyDraft);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
@@ -139,7 +157,55 @@ export function PersonInspectorDrawer({
   const [history, setHistory] = useState<PersonHistoryEntry[] | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [connecting, setConnecting] = useState(false);
+  const [linkKind, setLinkKind] = useState<'parent' | 'child' | 'spouse' | 'sibling'>('parent');
+  const [linkTargetId, setLinkTargetId] = useState<string>('');
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkIdBusy, setLinkIdBusy] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const connectedRelationships = useMemo(() => {
+    if (!person || isDraft) return [];
+    return relationships.filter(
+      (relationship) =>
+        relationship.fromPersonId === person.id ||
+        relationship.toPersonId === person.id,
+    );
+  }, [person, isDraft, relationships]);
+
+  const linkCandidates = useMemo(() => {
+    if (!person || isDraft) return [];
+    return persons.filter(
+      (candidate) =>
+        candidate.id !== person.id &&
+        !candidate.isDraft &&
+        !candidate.isProposedNew,
+    );
+  }, [person, isDraft, persons]);
+
+  const linkLabelFor = (relationship: Relationship): string | null => {
+    if (!person) return null;
+    const otherId =
+      relationship.fromPersonId === person.id
+        ? relationship.toPersonId
+        : relationship.fromPersonId;
+    const other = persons.find((candidate) => candidate.id === otherId);
+    if (!other) return null;
+    const base =
+      relationship.type === 'spouse'
+        ? 'Spouse'
+        : relationship.type === 'sibling'
+          ? 'Sibling'
+          : relationship.type === 'guardian'
+            ? relationship.fromPersonId === person.id
+              ? 'Guardian of'
+              : 'Guardian'
+            : relationship.fromPersonId === person.id
+              ? 'Child'
+              : 'Parent';
+    return `${base} · ${other.name}`;
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -220,6 +286,12 @@ export function PersonInspectorDrawer({
     setHistory(null);
     setHistoryError(null);
     setHistoryLoading(false);
+    setConnecting(false);
+    setLinkKind('parent');
+    setLinkTargetId('');
+    setLinkBusy(false);
+    setLinkIdBusy(null);
+    setLinkError(null);
   }, [open, person?.id, isDraft, proposal?.id]);
 
   useEffect(() => {
@@ -373,6 +445,47 @@ export function PersonInspectorDrawer({
       );
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const submitLink = async () => {
+    if (!person || !linkTargetId || !onConnectRelative || linkBusy) return;
+    setLinkBusy(true);
+    setLinkError(null);
+    try {
+      let fromPersonId = person.id;
+      let toPersonId = linkTargetId;
+      let type: RelationshipType = linkKind === 'child' ? 'parent' : linkKind;
+      if (linkKind === 'parent') {
+        fromPersonId = linkTargetId;
+        toPersonId = person.id;
+      } else if (linkKind === 'sibling') {
+        fromPersonId = linkTargetId;
+      }
+      await onConnectRelative(fromPersonId, toPersonId, type);
+      setConnecting(false);
+      setLinkTargetId('');
+    } catch (caught) {
+      setLinkError(
+        caught instanceof Error ? caught.message : 'Unable to connect this relative',
+      );
+    } finally {
+      setLinkBusy(false);
+    }
+  };
+
+  const handleUnlink = async (relationshipId: string) => {
+    if (!onUnlinkRelative || linkIdBusy) return;
+    setLinkIdBusy(relationshipId);
+    setLinkError(null);
+    try {
+      await onUnlinkRelative(relationshipId);
+    } catch (caught) {
+      setLinkError(
+        caught instanceof Error ? caught.message : 'Unable to unlink this connection',
+      );
+    } finally {
+      setLinkIdBusy(null);
     }
   };
 
@@ -791,6 +904,133 @@ export function PersonInspectorDrawer({
                   />
                 </Field>
 
+                {!proposal && canEdit && !isDraft && person && !person.isProposedNew && (
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
+                      Connected relatives
+                    </p>
+                    {connectedRelationships.length === 0 ? (
+                      <p className="text-[11px] italic text-ink/45 dark:text-zinc-500">
+                        No connections yet.
+                      </p>
+                    ) : (
+                      <ul className="space-y-1.5">
+                        {connectedRelationships.map((relationship) => (
+                          <li
+                            key={relationship.id}
+                            className="flex items-center justify-between gap-2 rounded-xl border border-ink/15 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-800"
+                          >
+                            <span className="flex min-w-0 items-center gap-1.5 text-xs text-ink dark:text-zinc-100">
+                              <Link2 className="h-3.5 w-3.5 shrink-0 text-sepia" />
+                              <span className="truncate">
+                                {linkLabelFor(relationship) ?? 'Connected relative'}
+                              </span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleUnlink(relationship.id)}
+                              disabled={linkIdBusy === relationship.id}
+                              title="Unlink connection"
+                              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 px-2 py-1 text-[10px] font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50 dark:border-red-900/60 dark:text-red-300 dark:hover:bg-red-950/40"
+                            >
+                              {linkIdBusy === relationship.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <Link2Off className="h-3 w-3" />
+                              )}
+                              Unlink
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                    {connecting ? (
+                      <div className="space-y-2 rounded-xl border border-ink/15 bg-parchment/60 p-3 dark:border-zinc-700 dark:bg-zinc-950/40">
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="block space-y-1">
+                            <span className="text-[10px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
+                              Relation
+                            </span>
+                            <select
+                              value={linkKind}
+                              onChange={(event) =>
+                                setLinkKind(
+                                  event.target
+                                    .value as typeof linkKind,
+                                )
+                              }
+                              className="w-full rounded-lg border border-ink/15 bg-white px-2 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+                            >
+                              <option value="parent">Parent</option>
+                              <option value="child">Child</option>
+                              <option value="spouse">Spouse</option>
+                              <option value="sibling">Sibling</option>
+                            </select>
+                          </label>
+                          <label className="block space-y-1">
+                            <span className="text-[10px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
+                              Relative
+                            </span>
+                            <select
+                              value={linkTargetId}
+                              onChange={(event) => setLinkTargetId(event.target.value)}
+                              className="w-full rounded-lg border border-ink/15 bg-white px-2 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+                            >
+                              <option value="">Select a person…</option>
+                              {linkCandidates.map((candidate) => (
+                                <option key={candidate.id} value={candidate.id}>
+                                  {candidate.name}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConnecting(false);
+                              setLinkError(null);
+                            }}
+                            className="rounded-full border border-ink/15 px-3 py-1.5 text-[10px] font-medium text-ink/60 transition hover:bg-ink/5 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={submitLink}
+                            disabled={!linkTargetId || linkBusy}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-3 py-1.5 text-[10px] font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-60"
+                          >
+                            {linkBusy ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Link2 className="h-3 w-3" />
+                            )}
+                            Connect
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConnecting(true)}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-ink/25 px-3 py-1.5 text-[11px] font-medium text-ink/60 transition hover:border-sepia/60 hover:text-ink dark:border-zinc-600 dark:text-zinc-300 dark:hover:border-sepia/60"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Connect relative
+                      </button>
+                    )}
+
+                    {linkError && (
+                      <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                        {linkError}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {!proposal && (
                   <TurnstileWidget siteKey={turnstileSiteKey} onToken={handleToken} />
                 )}
@@ -900,7 +1140,7 @@ export function PersonInspectorDrawer({
               Discard
             </button>
           )}
-          {!isDraft && canEdit && person && onDeletePerson && (
+          {!isDraft && canDelete && person && onDeletePerson && (
             <button
               type="button"
               onClick={handleDelete}
