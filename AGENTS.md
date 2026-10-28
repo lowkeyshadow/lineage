@@ -1,0 +1,95 @@
+# Lineage – Engineering & Architectural Source of Truth (SSOT)
+
+> **Canonical Document**: This file serves as the definitive source of truth for the **Lineage** architecture, security models, data contracts, and behavioral rules. All agents and contributors must adhere to these directives.
+
+---
+
+## 1. Cloudflare-Native Architecture (Zero External BaaS)
+
+Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-service (no Supabase, Firebase, or external DBs):
+- **Edge Compute**: Cloudflare Workers with [Hono](https://hono.dev) framework (`src/worker/`).
+- **Database**: Cloudflare D1 (Serverless SQLite) with [Drizzle ORM](https://orm.drizzle.team) (`lineage-db`).
+- **Storage**: Cloudflare R2 bucket (`lineage-media`) with inline base64 data URI fallback up to 1,000,000 bytes.
+- **Bot Protection**: Cloudflare Turnstile with graceful fallback.
+- **Authentication**: Native Google OAuth 2.0 with D1 session tables, HttpOnly `SameSite=Lax` cookies, and local developer authentication when in non-production environments.
+
+---
+
+## 2. Permalinks & Route Architecture
+
+### Canonical `/l/:id` URLs
+- All lineages use permanent unguessable UUIDs: `/l/<uuid>` (e.g. `/l/a887131f-602b-445b-a9cf-6658eb240f45`).
+- **Never use `/pub/` or `/priv/` in URLs**:
+  - Tree visibility can change at any time (public $\leftrightarrow$ private). URLs must remain permanent so shared links, emails, and bookmarks never break.
+  - Opaque URLs prevent leaking privacy metadata to network monitors or referrer headers.
+- **Never use raw slugs in URLs**: Raw names in URLs can be guessed, collide, or change upon renaming.
+- **Backward Compatibility**: The client router gracefully handles legacy `/p/:id`, `/tree/:id`, and `?lineage=<id>` parameters.
+- **Brand Home Action**: Clicking the Lineage logo/brand in the navbar always resets to the root landing/dashboard (`/`).
+
+---
+
+## 3. Strict Role-Based Access Control (RBAC) & Proposal Isolation
+
+### Role Hierarchy
+1. **`owner` (Creator)**:
+   - Creator of the lineage.
+   - Has full direct edit permissions, member invitations, role management, lineage renaming, visibility changing, and lineage deletion.
+   - Has proposal review, approval, and rejection authority.
+2. **`admin` (Appointed Administrator)**:
+   - Has direct edit permissions and proposal review/approval authority.
+   - Can invite members and view the administrative drawer.
+3. **`member` (Registered User)**:
+   - Invited to private or shared lineages.
+   - Can view the tree and propose additions/modifications.
+   - **STRICT PROPOSAL ISOLATION**: Members can NEVER view other people's pending proposals or access the review drawer.
+4. **`guest` (Anonymous Visitor)**:
+   - Can view public lineages and propose additions/corrections.
+   - Completely barred from proposals list or administrative panels.
+
+### The Proposal Isolation Invariant
+- **Navbar Proposals Button**: ONLY rendered for `owner` or `admin` (`role === 'owner' || role === 'admin'`). Strictly removed for members and guests.
+- **Backend Data Gating**: `GET /api/lineages/:id/proposals` strictly requires `requireLineageAdmin()`. Returns **HTTP 403 Forbidden** to non-admins.
+- **Client Memory Protection**: If `role` is not `owner` or `admin`, `api.listProposals` is never invoked, and client proposals state remains `[]`. Proposals data never leaks into the client memory of untrusted users.
+
+---
+
+## 4. Proposals & Diff Auditing Protocol
+
+### Backend Enriched Changes
+- When `GET /api/lineages/:id/proposals` is called by an authorized admin/owner, it must query `proposal_changes` for the proposal IDs and return them enriched with parsed JSON payloads.
+
+### Visual Before/After Diffs
+- The review drawer (`ProposalDrawer.tsx`) must display:
+  1. **Visual Photo Diff**: If a portrait was updated, render a side-by-side comparison of **Current photo** vs. **Proposed photo**.
+  2. **Field-Level Diffing**: Compare `existing` person state with `proposed` payload. **Only fields that were actually changed must be displayed**. Never spam unchanged fields.
+  3. **Diff Presentation**:
+     - Old value: Strikethrough text with subtle red tint.
+     - New value: Bold text with emerald green styling.
+  4. **Status & Actions**: One-click **Approve** (applies batch SQL statement atomically in D1) or **Reject** with optional feedback reason.
+
+---
+
+## 5. Human Verification (Turnstile) Safeguards
+
+- **Authenticated Exemption**: Authenticated/signed-in users automatically bypass Turnstile captcha verification. Logged-in humans are already authenticated by Google OAuth or session cookies.
+- **Unconfigured Graceful Pass-Through**: If `TURNSTILE_SECRET_KEY` is not provisioned in Cloudflare environment secrets, verification passes rather than blocking human users with 403 errors.
+- **Testing Token Support**: Cloudflare test tokens (`1x00000000000000000000AA`, `XXXX.DUMMY.TOKEN.XXXX`) must always be accepted.
+
+---
+
+## 6. Photo & Media Invariants
+
+- **Aspect Ratio**: Standard 3:4 portrait ratio for all ancestor cards.
+- **Crop Pipeline**: Client-side interactive cropping modal with zoom, pan, and real-time preview before uploading.
+- **Storage Strategy**:
+  - Primary: Cloudflare R2 bucket (`lineage-media`) via pre-signed URL or worker upload proxy.
+  - Fallback: High-resolution data URI stored directly in D1 up to 1,000,000 characters.
+
+---
+
+## 7. Universal UI/UX Invariants
+
+- **Dark & Light Mode Parity**: Semantic CSS variables and Tailwind classes (`dark:bg-zinc-950`, `dark:text-zinc-100`, `dark:border-zinc-800`). Never hardcode arbitrary grays that break theme parity.
+- **Production Cleanliness (Zero Demo Clutter)**: Production user interfaces must not display intrusive "Load demo" badges, pills, or duplicate buttons.
+- **Single-Action Rule**: Every user intent on any screen must have exactly one canonical trigger. No duplicate CTAs in the same viewport.
+- **Auto-Align Layout**: Dagre hierarchical layout engine arranges multi-generation trees automatically without manual node juggling.
