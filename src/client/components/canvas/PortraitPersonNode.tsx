@@ -230,50 +230,88 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
               id={`${side}-target`}
               type="target"
               position={pos}
-              isConnectable={!isDraft}
+              isConnectable={!isDraft && showRelationships}
               title={config.title}
+              data-no-open="true"
+              data-action-btn="true"
+              onClick={(event) => {
+                event.stopPropagation();
+                if (showRelationships) {
+                  setOpenMenu((current) => (current === side ? null : side));
+                }
+              }}
               className={cn(
-                '!w-3.5 !h-3.5 !rounded-full !border-2 !border-white dark:!border-zinc-900 !shadow-md transition-all',
                 showRelationships
-                  ? '!opacity-100'
-                  : '!opacity-0 group-hover:!opacity-100 focus:!opacity-100',
-                'hover:!scale-125 cursor-crosshair',
+                  ? '!w-4 !h-4 !rounded-full !border-2 !border-white dark:!border-zinc-900 !shadow-md hover:!scale-125 cursor-crosshair !opacity-100'
+                  : '!w-0 !h-0 !opacity-0 !pointer-events-none',
                 isConnectingSource && 'ring-4 ring-emerald-400 animate-ping',
               )}
-              style={{
-                backgroundColor: config.handleColor,
-                zIndex: 10,
-              }}
+              style={
+                showRelationships
+                  ? {
+                      backgroundColor: config.handleColor,
+                      pointerEvents: 'all',
+                      zIndex: 25,
+                    }
+                  : {
+                      opacity: 0,
+                      pointerEvents: 'none',
+                      background: 'transparent',
+                      border: 'none',
+                      width: 0,
+                      height: 0,
+                    }
+              }
             />
             <Handle
               id={`${side}-source`}
               type="source"
               position={pos}
-              isConnectable={!isDraft}
+              isConnectable={!isDraft && showRelationships}
               title={config.title}
+              data-no-open="true"
+              data-action-btn="true"
+              onClick={(event) => {
+                event.stopPropagation();
+                if (showRelationships) {
+                  setOpenMenu((current) => (current === side ? null : side));
+                }
+              }}
               className={cn(
-                '!w-3.5 !h-3.5 !rounded-full !border-2 !border-white dark:!border-zinc-900 !shadow-md transition-all',
                 showRelationships
-                  ? '!opacity-100'
-                  : '!opacity-0 group-hover:!opacity-100 focus:!opacity-100',
-                'hover:!scale-125 cursor-crosshair',
+                  ? '!w-4 !h-4 !rounded-full !border-2 !border-white dark:!border-zinc-900 !shadow-md hover:!scale-125 cursor-crosshair !opacity-100'
+                  : '!w-0 !h-0 !opacity-0 !pointer-events-none',
                 isConnectingSource && 'ring-4 ring-emerald-400 animate-ping',
               )}
-              style={{
-                backgroundColor: config.handleColor,
-                zIndex: 11,
-              }}
+              style={
+                showRelationships
+                  ? {
+                      backgroundColor: config.handleColor,
+                      pointerEvents: 'all',
+                      zIndex: 26,
+                    }
+                  : {
+                      opacity: 0,
+                      pointerEvents: 'none',
+                      background: 'transparent',
+                      border: 'none',
+                      width: 0,
+                      height: 0,
+                    }
+              }
             />
           </div>
         );
       })}
 
-      {!isProposedNew && canEdit && (
+      {!isProposedNew && canEdit && !showRelationships && (
         <>
           {(['top', 'bottom', 'left', 'right'] as Side[]).map((side) => (
             <button
               key={side}
               type="button"
+              data-action-btn="true"
+              data-no-open="true"
               title={
                 side === 'top'
                   ? 'Add or connect parent'
@@ -306,45 +344,50 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
               <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
             </button>
           ))}
-
-          {openMenu && (
-            <div
-              className={cn(
-                'absolute z-30 flex min-w-[176px] flex-col gap-1 rounded-xl border border-ink/10 bg-white/95 p-1.5 shadow-xl backdrop-blur dark:border-zinc-700 dark:bg-zinc-800/95',
-                SIDE_MENU[openMenu],
-              )}
-              onClick={(event) => event.stopPropagation()}
-            >
-              <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-ink/40 dark:text-zinc-500">
-                New Person
-              </div>
-              {SIDE_CONFIG[openMenu].adds.map((option) => (
-                <button
-                  key={option.label}
-                  type="button"
-                  onClick={() => chooseNew(openMenu, option)}
-                  className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-left text-xs font-medium text-ink transition hover:bg-parchment dark:text-zinc-100 dark:hover:bg-zinc-700"
-                >
-                  <Plus className="h-3 w-3 shrink-0 text-sepia" />
-                  <span>+ New {option.label}</span>
-                </button>
-              ))}
-
-              <div className="my-0.5 border-t border-ink/10 dark:border-zinc-700" />
-              <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-ink/40 dark:text-zinc-500">
-                Connect Relative
-              </div>
-              <button
-                type="button"
-                onClick={() => startConnect(openMenu)}
-                className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-left text-xs font-medium text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
-              >
-                <Link2 className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                <span>{SIDE_CONFIG[openMenu].connectLabel}</span>
-              </button>
-            </div>
-          )}
         </>
+      )}
+
+      {openMenu && (
+        <div
+          data-no-open="true"
+          className={cn(
+            'absolute z-30 flex min-w-[176px] flex-col gap-1 rounded-xl border border-ink/10 bg-white/95 p-1.5 shadow-xl backdrop-blur dark:border-zinc-700 dark:bg-zinc-800/95',
+            SIDE_MENU[openMenu],
+          )}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-ink/40 dark:text-zinc-500">
+            New Person
+          </div>
+          {SIDE_CONFIG[openMenu].adds.map((option) => (
+            <button
+              key={option.label}
+              type="button"
+              data-action-btn="true"
+              data-no-open="true"
+              onClick={() => chooseNew(openMenu, option)}
+              className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-left text-xs font-medium text-ink transition hover:bg-parchment dark:text-zinc-100 dark:hover:bg-zinc-700"
+            >
+              <Plus className="h-3 w-3 shrink-0 text-sepia" />
+              <span>+ New {option.label}</span>
+            </button>
+          ))}
+
+          <div className="my-0.5 border-t border-ink/10 dark:border-zinc-700" />
+          <div className="px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-ink/40 dark:text-zinc-500">
+            Connect Relative
+          </div>
+          <button
+            type="button"
+            data-action-btn="true"
+            data-no-open="true"
+            onClick={() => startConnect(openMenu)}
+            className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-left text-xs font-medium text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
+          >
+            <Link2 className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <span>{SIDE_CONFIG[openMenu].connectLabel}</span>
+          </button>
+        </div>
       )}
 
       {pendingCount > 0 && (

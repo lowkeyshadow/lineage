@@ -348,7 +348,23 @@ export function FamilyTreeCanvas({
         onNodeDragStop={(_event, node) => {
           onPositionChange?.(node.id, node.position.x, node.position.y);
         }}
-        onNodeClick={(_event, node) => onOpenPerson(node.data.person)}
+        onNodeClick={(event, node) => {
+          const target = event.target as HTMLElement | null;
+          if (
+            target?.closest('.react-flow__handle') ||
+            target?.closest('[data-no-open]') ||
+            target?.closest('[data-action-btn]')
+          ) {
+            return;
+          }
+          if (connectingState) {
+            if (connectingState.sourcePersonId !== node.id) {
+              void handleSelectConnectTarget(node.id);
+            }
+            return;
+          }
+          onOpenPerson(node.data.person);
+        }}
         fitView
         fitViewOptions={{ padding: 0.22 }}
         minZoom={0.15}
