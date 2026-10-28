@@ -184,7 +184,7 @@ export function App() {
         ? { ...previous, ...data.lineage }
         : previous,
     );
-    if (data.role) {
+    if (data.role === 'owner' || data.role === 'admin') {
       const result = await api.listProposals(lineageId);
       setProposals(result.proposals);
     } else {
@@ -521,9 +521,11 @@ export function App() {
       turnstileToken: input.turnstileToken,
       note: 'Proposed addition from the family tree canvas.',
     });
-    if (role) {
+    if (role === 'owner' || role === 'admin') {
       const result = await api.listProposals(current.id);
       setProposals(result.proposals);
+    } else {
+      setProposals([]);
     }
     notify('Proposal submitted. A lineage admin will review it.', 'success');
   };
@@ -583,9 +585,11 @@ export function App() {
       turnstileToken,
       note: 'Proposed edit from the family tree canvas.',
     });
-    if (role) {
+    if (role === 'owner' || role === 'admin') {
       const result = await api.listProposals(current.id);
       setProposals(result.proposals);
+    } else {
+      setProposals([]);
     }
     notify('Edit proposal submitted for review.', 'success');
   };
@@ -728,11 +732,12 @@ export function App() {
   const pendingCount = proposals.filter(
     (proposal) => proposal.status === 'pending',
   ).length;
+  const isAdminOrOwner = role === 'owner' || role === 'admin';
   const canApprove =
-    demoMode || (Boolean(role) && permissions.canApprove);
-  const canEdit = demoMode || permissions.canEdit;
-  const showProposals = Boolean(current) && canApprove;
-  const showAdmins = Boolean(current) && (demoMode || Boolean(role));
+    demoMode || (isAdminOrOwner && permissions.canApprove);
+  const canEdit = demoMode || permissions.canEdit || isAdminOrOwner;
+  const showProposals = Boolean(current) && (demoMode || (isAdminOrOwner && canApprove));
+  const showAdmins = Boolean(current) && (demoMode || isAdminOrOwner);
 
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-parchment text-ink dark:bg-zinc-950 dark:text-zinc-100">
@@ -878,24 +883,28 @@ export function App() {
         onVisibilityChange={handleVisibilityChange}
       />
 
-      <ProposalDrawer
-        open={proposalsOpen}
-        onClose={() => setProposalsOpen(false)}
-        proposals={proposals}
-        persons={persons}
-        onApprove={handleApproveProposal}
-        onReject={handleRejectProposal}
-      />
+      {showProposals && (
+        <ProposalDrawer
+          open={proposalsOpen}
+          onClose={() => setProposalsOpen(false)}
+          proposals={proposals}
+          persons={persons}
+          onApprove={handleApproveProposal}
+          onReject={handleRejectProposal}
+        />
+      )}
 
-      <ManageAdminsModal
-        open={adminsOpen}
-        onClose={() => setAdminsOpen(false)}
-        lineage={current}
-        currentUserId={user?.id ?? null}
-        isOwner={role === 'owner'}
-        canInvite={canEdit}
-        demoMode={demoMode}
-      />
+      {showAdmins && (
+        <ManageAdminsModal
+          open={adminsOpen}
+          onClose={() => setAdminsOpen(false)}
+          lineage={current}
+          currentUserId={user?.id ?? null}
+          isOwner={role === 'owner'}
+          canInvite={canEdit}
+          demoMode={demoMode}
+        />
+      )}
 
       <LineageModal
         open={lineageModalOpen}

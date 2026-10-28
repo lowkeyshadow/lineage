@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import {
   persons,
   proposalChanges,
@@ -548,7 +548,45 @@ proposalsRoute.get('/lineages/:lineageId/proposals', async (c) => {
     .limit(limit)
     .offset(offset);
 
-  return c.json({ proposals: rows });
+  const proposalIds = rows.map((r) => r.id);
+  const allChanges =
+    proposalIds.length > 0
+      ? await c.var.db
+          .select()
+          .from(proposalChanges)
+          .where(inArray(proposalChanges.proposalId, proposalIds))
+          .orderBy(asc(proposalChanges.createdAt))
+      : [];
+
+  const changesByProposalId = new Map<string, typeof allChanges>();
+  for (const change of allChanges) {
+    const list = changesByProposalId.get(change.proposalId) ?? [];
+    list.push(change);
+    changesByProposalId.set(change.proposalId, list);
+  }
+
+  const safePayload = (raw: unknown): Record<string, unknown> => {
+    if (!raw) return {};
+    if (typeof raw === 'string') {
+      try {
+        const parsed = JSON.parse(raw);
+        return typeof parsed === 'object' && parsed !== null ? parsed : {};
+      } catch {
+        return {};
+      }
+    }
+    return typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
+  };
+
+  const enriched = rows.map((p) => ({
+    ...p,
+    changes: (changesByProposalId.get(p.id) ?? []).map((ch) => ({
+      ...ch,
+      payload: safePayload(ch.payload),
+    })),
+  }));
+
+  return c.json({ proposals: enriched });
 });
 
 proposalsRoute.get('/proposals/:id', async (c) => {

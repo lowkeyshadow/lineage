@@ -130,20 +130,30 @@ function PersonDiff({
     );
   }
 
-  const changedKeys = Object.keys(payload).filter(
-    (key) =>
-      key !== 'relation' &&
-      key !== 'positionX' &&
-      key !== 'positionY' &&
-      (key !== 'photoKey' || payload.photoKey !== existing?.photoKey),
-  );
+  const normalizeVal = (val: unknown) => {
+    if (val === undefined || val === null) return null;
+    if (typeof val === 'string') {
+      const trimmed = val.trim();
+      return trimmed.length > 0 ? trimmed : null;
+    }
+    return String(val);
+  };
+
   const proposedPhotoKey =
-    typeof payload.photoKey === 'string'
-      ? payload.photoKey
-      : (existing?.photoKey ?? null);
+    typeof payload.photoKey === 'string' && payload.photoKey.trim().length > 0
+      ? payload.photoKey.trim()
+      : null;
   const oldPhoto = getPhotoUrl(existing?.photoKey ?? null);
   const newPhoto = getPhotoUrl(proposedPhotoKey);
-  const photoChanged = oldPhoto !== newPhoto;
+  const photoChanged = Boolean(proposedPhotoKey && oldPhoto !== newPhoto);
+
+  const changedKeys = Object.keys(payload).filter((key) => {
+    if (key === 'relation' || key === 'positionX' || key === 'positionY') return false;
+    if (key === 'photoKey') return photoChanged;
+    const before = existing ? normalizeVal((existing as unknown as Record<string, unknown>)[key]) : null;
+    const after = normalizeVal(payload[key]);
+    return before !== after;
+  });
 
   return (
     <div className="space-y-2 rounded-xl border border-ink/10 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-800/60">
@@ -152,14 +162,14 @@ function PersonDiff({
           {existing?.name ?? 'Person edit'}
         </p>
         <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-medium text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
-          {changedKeys.length} field{changedKeys.length === 1 ? '' : 's'}
+          {changedKeys.length} proposed change{changedKeys.length === 1 ? '' : 's'}
         </span>
       </div>
 
       {photoChanged ? (
         <div className="grid grid-cols-2 gap-2">
-          <Photo src={oldPhoto} label="Current" name={existing?.name ?? 'Person'} />
-          <Photo src={newPhoto} label="Proposed" name={existing?.name ?? 'Person'} />
+          <Photo src={oldPhoto} label="Current photo" name={existing?.name ?? 'Person'} />
+          <Photo src={newPhoto} label="Proposed photo" name={existing?.name ?? 'Person'} />
         </div>
       ) : (
         existing && (
@@ -183,7 +193,24 @@ function PersonDiff({
 
       <dl className="space-y-1.5">
         {changedKeys.map((key) => {
-          if (key === 'photoKey' && !photoChanged) return null;
+          if (key === 'photoKey') {
+            return (
+              <div
+                key={key}
+                className="grid grid-cols-[72px_1fr] gap-2 border-t border-ink/5 pt-1.5 text-[11px] dark:border-zinc-700/60"
+              >
+                <dt className="text-ink/40 dark:text-zinc-500">Portrait</dt>
+                <dd className="space-y-0.5">
+                  <span className="block text-ink/45 line-through decoration-red-300/70 dark:text-zinc-500 dark:decoration-red-400/50">
+                    {oldPhoto ? 'Existing portrait' : 'No previous portrait'}
+                  </span>
+                  <span className="block font-medium text-emerald-700 dark:text-emerald-400">
+                    New portrait photo proposed
+                  </span>
+                </dd>
+              </div>
+            );
+          }
           const before = existing
             ? (existing as unknown as Record<string, unknown>)[key]
             : undefined;
@@ -196,15 +223,20 @@ function PersonDiff({
               <dt className="text-ink/40 dark:text-zinc-500">{FIELD_LABELS[key] ?? key}</dt>
               <dd className="space-y-0.5">
                 <span className="block text-ink/45 line-through decoration-red-300/70 dark:text-zinc-500 dark:decoration-red-400/50">
-                  {key === 'photoKey' ? 'Current portrait' : valueText(before)}
+                  {valueText(before)}
                 </span>
                 <span className="block font-medium text-emerald-700 dark:text-emerald-400">
-                  {key === 'photoKey' ? 'New portrait' : valueText(after)}
+                  {valueText(after)}
                 </span>
               </dd>
             </div>
           );
         })}
+        {changedKeys.length === 0 && (
+          <p className="text-[11px] italic text-ink/45 dark:text-zinc-500">
+            No field values changed.
+          </p>
+        )}
       </dl>
     </div>
   );
