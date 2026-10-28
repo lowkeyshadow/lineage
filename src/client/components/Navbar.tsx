@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
   LogOut,
+  Menu,
   Moon,
   Pencil,
   Plus,
@@ -68,6 +69,8 @@ export function Navbar({
 }: NavbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
+  const actionsMenuRef = useRef<HTMLDivElement>(null);
   const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
@@ -78,6 +81,24 @@ export function Navbar({
     window.addEventListener('mousedown', handler);
     return () => window.removeEventListener('mousedown', handler);
   }, [menuOpen]);
+
+  useEffect(() => {
+    if (!actionsMenuOpen) return;
+    const clickHandler = (event: MouseEvent) => {
+      if (!actionsMenuRef.current?.contains(event.target as Node)) {
+        setActionsMenuOpen(false);
+      }
+    };
+    const keyHandler = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setActionsMenuOpen(false);
+    };
+    window.addEventListener('mousedown', clickHandler);
+    window.addEventListener('keydown', keyHandler);
+    return () => {
+      window.removeEventListener('mousedown', clickHandler);
+      window.removeEventListener('keydown', keyHandler);
+    };
+  }, [actionsMenuOpen]);
 
   const visibility = current?.visibility ?? 'private';
 
@@ -162,16 +183,66 @@ export function Navbar({
       </div>
 
       <div className="flex items-center gap-1">
-        {current && canEdit && (
-          <button
-            type="button"
-            onClick={onAddPerson}
-            title="Add a person"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 dark:text-zinc-300 dark:hover:bg-zinc-800"
-          >
-            <Plus className="h-4 w-4" />
-            <span className="hidden lg:inline">Add person</span>
-          </button>
+        {current && (canEdit || canDelete) && (
+          <div className="relative inline-block" ref={actionsMenuRef}>
+            <button
+              type="button"
+              onClick={() => setActionsMenuOpen((value) => !value)}
+              title="Actions (Add person, Recycle bin)"
+              className={cn(
+                'relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-ink/10 bg-white text-ink/70 transition hover:border-sepia/40 hover:text-ink dark:border-zinc-800 dark:bg-zinc-900/90 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200',
+                actionsMenuOpen &&
+                  'border-sepia/40 bg-sepia/10 text-ink dark:border-zinc-700 dark:bg-zinc-800',
+              )}
+            >
+              <Menu className="h-4 w-4" />
+              {canDelete && binCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold leading-none text-white">
+                  {binCount > 99 ? '99+' : binCount}
+                </span>
+              )}
+            </button>
+
+            {actionsMenuOpen && (
+              <div className="absolute left-0 top-full z-50 mt-1.5 min-w-[180px] overflow-hidden rounded-2xl border border-ink/10 bg-white/95 p-1.5 shadow-xl backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActionsMenuOpen(false);
+                      onAddPerson();
+                    }}
+                    title="Add a person"
+                    className="flex w-full items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-ink/70 transition hover:bg-ink/5 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add person
+                  </button>
+                )}
+                {canDelete && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActionsMenuOpen(false);
+                      onOpenBin();
+                    }}
+                    title="Open recycle bin"
+                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-ink/70 transition hover:bg-ink/5 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Trash2 className="h-4 w-4" />
+                      <span>Recycle bin</span>
+                    </span>
+                    {binCount > 0 && (
+                      <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold leading-none text-white">
+                        {binCount > 99 ? '99+' : binCount}
+                      </span>
+                    )}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         )}
 
         {current && (
@@ -201,23 +272,6 @@ export function Navbar({
               <Waypoints className="h-4 w-4" />
               <span className="hidden lg:inline">Relationships</span>
             </button>
-
-            {canDelete && (
-              <button
-                type="button"
-                onClick={onOpenBin}
-                title="Open recycle bin"
-                className="relative inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 dark:text-zinc-300 dark:hover:bg-zinc-800"
-              >
-                <Trash2 className="h-4 w-4" />
-                <span className="hidden lg:inline">Bin</span>
-                {binCount > 0 && (
-                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold leading-none text-white">
-                    {binCount > 99 ? '99+' : binCount}
-                  </span>
-                )}
-              </button>
-            )}
 
             <button
               type="button"
