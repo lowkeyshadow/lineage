@@ -202,7 +202,7 @@ async function buildApplyStatements(
           optionalString(payload.birthPlace, 'Birth place', 240),
           optionalString(payload.deathPlace, 'Death place', 240),
           optionalString(payload.bio, 'Bio', 4000),
-          optionalString(payload.photoKey, 'Photo key', 512),
+          optionalString(payload.photoKey, 'Photo key', 1_000_000),
           optionalNumber(payload.positionX, 'positionX'),
           optionalNumber(payload.positionY, 'positionY'),
           reviewerId,
@@ -278,6 +278,8 @@ async function buildApplyStatements(
           else if (key === 'gender') value = normalizeGender(payload.gender);
           else if (key === 'positionX' || key === 'positionY') {
             value = optionalNumber(payload[key], key);
+          } else if (key === 'photoKey') {
+            value = optionalString(payload[key], key, 1_000_000);
           } else {
             value = optionalString(payload[key], key);
           }

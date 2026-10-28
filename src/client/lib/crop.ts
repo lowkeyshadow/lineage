@@ -17,9 +17,9 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 
 export async function cropImage(
   src: string,
-  area: Area,
-  outputWidth = 900,
-  outputHeight = 1200,
+  area?: Area | null,
+  outputWidth = 600,
+  outputHeight = 800,
 ): Promise<CroppedImage> {
   const image = await loadImage(src);
   const canvas = document.createElement('canvas');
@@ -29,21 +29,43 @@ export async function cropImage(
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Canvas is not supported');
 
+  let sx = area?.x ?? 0;
+  let sy = area?.y ?? 0;
+  let sWidth = area?.width ?? 0;
+  let sHeight = area?.height ?? 0;
+
+  if (!sWidth || !sHeight) {
+    // Default to center 3:4 aspect crop if user didn't move the cropper
+    const imgAspect = image.naturalWidth / image.naturalHeight;
+    const targetAspect = 3 / 4;
+    if (imgAspect > targetAspect) {
+      sHeight = image.naturalHeight;
+      sWidth = sHeight * targetAspect;
+      sx = (image.naturalWidth - sWidth) / 2;
+      sy = 0;
+    } else {
+      sWidth = image.naturalWidth;
+      sHeight = sWidth / targetAspect;
+      sx = 0;
+      sy = (image.naturalHeight - sHeight) / 2;
+    }
+  }
+
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
   context.drawImage(
     image,
-    area.x,
-    area.y,
-    area.width,
-    area.height,
+    sx,
+    sy,
+    sWidth,
+    sHeight,
     0,
     0,
     outputWidth,
     outputHeight,
   );
 
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (result) => {
@@ -51,7 +73,7 @@ export async function cropImage(
         else reject(new Error('Unable to crop image'));
       },
       'image/jpeg',
-      0.9,
+      0.88,
     );
   });
 

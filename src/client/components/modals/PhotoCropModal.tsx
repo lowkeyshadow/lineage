@@ -59,7 +59,7 @@ export function PhotoCropModal({
           <ModalButton variant="secondary" onClick={onClose} disabled={busy}>
             Cancel
           </ModalButton>
-          <ModalButton onClick={apply} disabled={busy || !area}>
+          <ModalButton onClick={apply} disabled={busy || !imageSrc}>
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
             Use photo
           </ModalButton>

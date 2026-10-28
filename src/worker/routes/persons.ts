@@ -91,7 +91,7 @@ function normalizePerson(payload: PersonInput) {
     birthPlace: optionalString(payload.birthPlace, 'Birth place', 240),
     deathPlace: optionalString(payload.deathPlace, 'Death place', 240),
     bio: optionalString(payload.bio, 'Bio', 4000),
-    photoKey: optionalString(payload.photoKey, 'Photo key', 512),
+    photoKey: optionalString(payload.photoKey, 'Photo key', 1_000_000),
     positionX: optionalNumber(payload.positionX, 'positionX'),
     positionY: optionalNumber(payload.positionY, 'positionY'),
   };
@@ -233,7 +233,7 @@ personsRoute.patch('/:lineageId/persons/:personId', async (c) => {
   if ('birthPlace' in p) changes.birthPlace = optionalString(p.birthPlace, 'Birth place', 240);
   if ('deathPlace' in p) changes.deathPlace = optionalString(p.deathPlace, 'Death place', 240);
   if ('bio' in p) changes.bio = optionalString(p.bio, 'Bio', 4000);
-  if ('photoKey' in p) changes.photoKey = optionalString(p.photoKey, 'Photo key', 512);
+  if ('photoKey' in p) changes.photoKey = optionalString(p.photoKey, 'Photo key', 1_000_000);
   if ('positionX' in p) changes.positionX = optionalNumber(p.positionX, 'positionX');
   if ('positionY' in p) changes.positionY = optionalNumber(p.positionY, 'positionY');
 

@@ -29,7 +29,7 @@ function decodeKey(rawKey: string): string {
 }
 
 media.post('/', async (c) => {
-  const user = requireUser(c);
+  const user = c.var.user;
 
   const form = await c.req.formData();
   const file = form.get('file');
@@ -53,12 +53,16 @@ media.post('/', async (c) => {
   const lineageIdValue = form.get('lineageId');
   const lineageId = typeof lineageIdValue === 'string' ? lineageIdValue : null;
   if (lineageId) {
-    await requireLineageAdmin(
-      await getLineageAccess(c.var.db, lineageId, user.id),
-    );
+    const access = await getLineageAccess(c.var.db, lineageId, user?.id ?? null);
+    if (!access) {
+      throw new HTTPException(404, { message: 'Lineage not found' });
+    }
+    if (access.lineage.visibility === 'private' && !access.role) {
+      throw new HTTPException(403, { message: 'This lineage is private' });
+    }
   }
 
-  const scope = lineageId ? `lineages/${lineageId}` : `users/${user.id}`;
+  const scope = lineageId ? `lineages/${lineageId}` : user ? `users/${user.id}` : 'proposals';
   const key = `${scope}/${crypto.randomUUID()}.${extension}`;
 
   if (!c.env.MEDIA_BUCKET) {
@@ -87,7 +91,7 @@ media.post('/', async (c) => {
       cacheControl: 'public, max-age=31536000, immutable',
     },
     customMetadata: {
-      uploadedBy: user.id,
+      uploadedBy: user?.id ?? 'anonymous',
       originalName: file.name.slice(0, 256),
     },
   });

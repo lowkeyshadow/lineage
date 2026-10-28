@@ -89,10 +89,6 @@ export function AddPersonModal({
 
   const pickFile = (file: File | undefined) => {
     if (!file) return;
-    if (!user) {
-      setError('Sign in to attach a portrait photo. You can still submit the rest of the details.');
-      return;
-    }
     if (!file.type.startsWith('image/')) {
       setError('Please choose an image file.');
       return;
@@ -108,14 +104,18 @@ export function AddPersonModal({
 
   const handleCropSave = async (image: CroppedImage) => {
     setPhotoPreview(image.dataUrl);
+    setField('photoKey', image.dataUrl);
     setError(null);
-    if (!lineageId) return;
+    if (!lineageId || lineageId === 'demo') return;
     setUploading(true);
     try {
       const uploaded = await api.uploadMedia(image.blob, 'portrait.jpg', lineageId);
-      setField('photoKey', uploaded.key);
+      if (uploaded?.key) {
+        setField('photoKey', uploaded.key);
+      }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Photo upload failed');
+      console.warn('Backend photo upload failed, using local dataUrl', caught);
+      setField('photoKey', image.dataUrl);
     } finally {
       setUploading(false);
     }
@@ -225,15 +225,7 @@ export function AddPersonModal({
             />
             <button
               type="button"
-              onClick={() => {
-                if (!user) {
-                  setError(
-                    'Sign in to attach a portrait photo. You can still submit the rest of the details.',
-                  );
-                  return;
-                }
-                fileRef.current?.click();
-              }}
+              onClick={() => fileRef.current?.click()}
               className="w-full rounded-full border border-ink/15 bg-white px-3 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               {photoPreview ? 'Change photo' : 'Upload photo'}
