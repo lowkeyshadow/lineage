@@ -28,37 +28,6 @@ function quickHash(str: string): string {
   return (hash >>> 0).toString(36);
 }
 
-function slugify(value: string): string {
-  const base = value
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
-  return base || 'lineage';
-}
-
-async function uniqueSlug(
-  db: AppEnv['Variables']['db'],
-  name: string,
-): Promise<string> {
-  const base = slugify(name);
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const candidate =
-      attempt === 0
-        ? base
-        : `${base}-${Math.random().toString(36).slice(2, 8)}`;
-    const existing = await db
-      .select({ id: lineages.id })
-      .from(lineages)
-      .where(eq(lineages.slug, candidate))
-      .get();
-    if (!existing) return candidate;
-  }
-  return `${base}-${crypto.randomUUID().slice(0, 8)}`;
-}
-
 function parseVisibility(value: unknown, fallback: Visibility = 'private'): Visibility {
   if (typeof value === 'string' && VISIBILITIES.includes(value as Visibility)) {
     return value as Visibility;
@@ -138,14 +107,12 @@ lineagesRoute.post('/', async (c) => {
   if (typeof body.name !== 'string' || body.name.trim().length === 0) {
     throw new HTTPException(400, { message: 'Lineage name is required' });
   }
-  const name = body.name.trim().slice(0, 120);
+   const name = body.name.trim().slice(0, 120);
   const id = crypto.randomUUID();
-  const slug = await uniqueSlug(db, name);
 
   await db.batch([
     db.insert(lineages).values({
       id,
-      slug,
       name,
       description:
         typeof body.description === 'string'
@@ -257,12 +224,10 @@ lineagesRoute.delete('/:id/history', async (c) => {
   const user = requireUser(c);
   const { db } = c.var;
 
-  const lineage = await db
+   const lineage = await db
     .select()
     .from(lineages)
-    .where(
-      or(eq(lineages.id, c.req.param('id')), eq(lineages.slug, c.req.param('id'))),
-    )
+    .where(eq(lineages.id, c.req.param('id')))
     .get();
 
   if (!lineage) {

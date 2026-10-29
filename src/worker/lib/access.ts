@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { and, eq, or } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { lineageAdmins, lineages } from '../db/schema';
 import type { Db } from '../db';
 import type { AppEnv } from '../types';
@@ -33,7 +33,7 @@ export async function getLineageAccess(
   const lineage = await db
     .select()
     .from(lineages)
-    .where(or(eq(lineages.id, lineageId), eq(lineages.slug, lineageId)))
+     .where(eq(lineages.id, lineageId))
     .get();
 
   if (!lineage) return null;

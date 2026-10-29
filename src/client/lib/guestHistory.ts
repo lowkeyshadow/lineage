@@ -3,9 +3,8 @@ import type { Lineage } from './types';
 const STORAGE_KEY = 'lineage_guest_history';
 
 export interface GuestHistoryEntry {
-  id: string;
+   id: string;
   name: string;
-  slug: string;
   description: string | null;
   updatedAt: string;
   visitedAt: string;
@@ -41,7 +40,6 @@ export function saveGuestHistory(lineage: Lineage): void {
       {
         id: lineage.id,
         name: lineage.name,
-        slug: lineage.slug,
         description: lineage.description,
         updatedAt: lineage.updatedAt,
         visitedAt: new Date().toISOString(),

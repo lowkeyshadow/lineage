@@ -63,7 +63,6 @@ export const lineages = sqliteTable(
   'lineages',
   {
     id: id(),
-    slug: text('slug').notNull(),
     name: text('name').notNull(),
     description: text('description'),
     coverImageKey: text('cover_image_key'),
@@ -77,7 +76,6 @@ export const lineages = sqliteTable(
     updatedAt: updatedAt(),
   },
   (t) => [
-    uniqueIndex('lineages_slug_idx').on(t.slug),
     index('lineages_created_by_idx').on(t.createdBy),
   ],
 );

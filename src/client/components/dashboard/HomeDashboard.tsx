@@ -329,7 +329,6 @@ export function HomeDashboard({
                     onOpen={() =>
                       onOpenLineage({
                         id: entry.id,
-                        slug: entry.slug,
                         name: entry.name,
                         description: entry.description,
                         coverImageKey: null,

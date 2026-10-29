@@ -58,7 +58,6 @@ export function createDemoData(): DemoData {
 
   const lineage: Lineage = {
     id: 'demo-lineage',
-    slug: 'demo-bennett-family',
     name: 'The Bennett Family',
     description:
       'A three-generation demo tree. Drag people around, use the + handles to add relatives, run Auto-align, and approve a proposal.',

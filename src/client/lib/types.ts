@@ -18,8 +18,7 @@ export interface AdminPermissions {
 }
 
 export interface Lineage {
-  id: string;
-  slug: string;
+   id: string;
   name: string;
   description: string | null;
   coverImageKey: string | null;

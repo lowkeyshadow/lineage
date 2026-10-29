@@ -27,7 +27,7 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 - **Never use `/pub/` or `/priv/` in URLs**:
   - Tree visibility can change at any time (public $\leftrightarrow$ private). URLs must remain permanent so shared links, emails, and bookmarks never break.
   - Opaque URLs prevent leaking privacy metadata to network monitors or referrer headers.
-- **Never use raw slugs in URLs**: Raw names in URLs can be guessed, collide, or change upon renaming.
+- **Strict UUID Permalinks (Zero Slugs)**: Raw slugs have been completely removed from the database schema and routing. All lineages are uniquely and permanently identified via opaque UUIDs (`/l/<uuid>`) to prevent guessing, collision, or breakage upon renaming.
 - **Backward Compatibility**: The client router gracefully handles legacy `/p/:id`, `/tree/:id`, and `?lineage=<id>` parameters.
 - **Brand Home Action**: Clicking the Lineage logo/brand in the navbar navigates to `/home` for authenticated users (or `/` for unauthenticated visitors without history).
 

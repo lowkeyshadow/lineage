@@ -627,7 +627,7 @@ export function App() {
           }
         } else if (param) {
           const initial = listResult.lineages.find(
-            (lineage) => lineage.id === param || lineage.slug === param,
+            (lineage) => lineage.id === param,
           );
 
           if (initial) {
