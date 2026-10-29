@@ -9,6 +9,7 @@
 Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-service (no Supabase, Firebase, or external DBs):
 - **Edge Compute**: Cloudflare Workers with [Hono](https://hono.dev) framework (`src/worker/`).
 - **Database**: Cloudflare D1 (Serverless SQLite) with [Drizzle ORM](https://orm.drizzle.team) (`lineage-db`).
+  - **Automated Remote Migration Invariant**: Whenever any schema changes or D1 migrations are generated (via `pnpm db:generate`), the agent MUST apply them immediately to the remote production database (`pnpm db:migrate:remote`) autonomously without waiting for explicit user instructions. (Deploying the worker/frontend bundle remains separate and user-directed, but remote D1 database migrations must always remain 100% synchronized and applied immediately).
 - **Storage**: Cloudflare R2 bucket (`lineage-media`) with inline base64 data URI fallback up to 1,000,000 bytes.
 - **Bot Protection**: Cloudflare Turnstile with graceful fallback.
 - **Authentication**: Native Google OAuth 2.0 with D1 session tables, HttpOnly `SameSite=Lax` cookies, and local developer authentication when in non-production environments.
