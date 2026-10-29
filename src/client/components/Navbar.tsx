@@ -3,6 +3,7 @@ import {
   Check,
   ChevronDown,
   Home,
+  LayoutGrid,
   LogOut,
   Moon,
   Pencil,
@@ -16,7 +17,6 @@ import {
   Waypoints,
 } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
-import { getGuestHistory } from '../lib/guestHistory';
 import type { Lineage, User } from '../lib/types';
 import { cn, initials } from '../lib/utils';
 
@@ -24,6 +24,9 @@ interface NavbarProps {
   user: User | null;
   lineages: Lineage[];
   current: Lineage | null;
+  route?: 'landing' | 'home' | 'tree';
+  guestHistoryCount?: number;
+  onBrandClick?: () => void;
   showAdmins: boolean;
   environment: string;
   canEdit: boolean;
@@ -50,6 +53,9 @@ export function Navbar({
   user,
   lineages,
   current,
+  route,
+  guestHistoryCount,
+  onBrandClick,
   showAdmins,
   environment,
   canEdit,
@@ -114,7 +120,6 @@ export function Navbar({
   }, [switcherOpen]);
 
   const visibility = current?.visibility ?? 'private';
-  const hasDashboardAccess = Boolean(user || lineages.length > 0 || getGuestHistory().length > 0);
 
   return (
     <header className="relative z-30 flex items-center justify-between border-b border-ink/10 bg-parchment/90 px-3 py-2 backdrop-blur-md dark:border-zinc-800 dark:bg-[#0c0c0e]/90 sm:px-4">
@@ -122,7 +127,7 @@ export function Navbar({
       <div className="flex min-w-0 items-center gap-2">
         <button
           type="button"
-          onClick={onGoLanding ?? onGoHome}
+          onClick={onBrandClick ?? (route === 'home' ? (onGoLanding ?? onGoHome) : user || (guestHistoryCount ?? 0) > 0 ? onGoHome : (onGoLanding ?? onGoHome))}
           aria-label="Lineage home"
           className="flex cursor-pointer items-center gap-2 rounded-lg transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sepia/60 shrink-0"
         >
@@ -135,14 +140,32 @@ export function Navbar({
         </button>
 
         {!current ? (
-          hasDashboardAccess ? (
+          route === 'home' ? (
             <div className="flex items-center gap-2">
               <span className="select-none font-light text-ink/20 dark:text-zinc-700">/</span>
-              <span className="select-none text-xs font-medium text-ink/50 dark:text-zinc-400">
+              <span className="select-none text-xs font-semibold text-ink dark:text-zinc-100">
                 Dashboard
               </span>
             </div>
-          ) : null
+          ) : (
+            <div className="flex items-center gap-2">
+              <span className="select-none font-light text-ink/20 dark:text-zinc-700">/</span>
+              <button
+                type="button"
+                onClick={onGoHome}
+                aria-label="Go to Dashboard"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sepia/60 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span>Dashboard</span>
+                {guestHistoryCount !== undefined && guestHistoryCount > 0 && (
+                  <span className="rounded-full bg-sepia/15 px-1.5 py-0.2 text-[10px] font-semibold text-sepia dark:bg-sepia/25 dark:text-sepia-200">
+                    {guestHistoryCount}
+                  </span>
+                )}
+              </button>
+            </div>
+          )
         ) : (
           <div className="flex min-w-0 items-center gap-2">
             <span className="select-none font-light text-ink/20 dark:text-zinc-700">/</span>

@@ -142,9 +142,14 @@ function GuestHistoryCard({
   return (
     <div className="group flex flex-col gap-3 rounded-2xl border border-ink/10 bg-white p-4 shadow-sm transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/80">
       <div className="flex-1">
-        <h3 className="font-display text-lg font-semibold text-ink dark:text-zinc-100">
-          {entry.name}
-        </h3>
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="font-display text-lg font-semibold text-ink dark:text-zinc-100">
+            {entry.name}
+          </h3>
+          <span className="inline-flex items-center rounded-full border border-sepia/20 bg-sepia/10 px-2 py-0.5 text-[10px] font-medium text-sepia dark:border-sepia/30 dark:bg-sepia/20 dark:text-sepia-200">
+            Saved on device
+          </span>
+        </div>
         {entry.description ? (
           <p className="mt-1 line-clamp-2 text-sm text-ink/55 dark:text-zinc-400">
             {entry.description}
@@ -196,7 +201,7 @@ export function HomeDashboard({
     );
 
     return (
-      <div className="flex h-[100dvh] flex-col overflow-hidden bg-parchment text-ink dark:bg-[#090909] dark:text-zinc-100">
+      <div className="flex h-full flex-col overflow-hidden bg-parchment text-ink dark:bg-[#090909] dark:text-zinc-100">
         <main className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto max-w-5xl px-4 py-10">
             <div className="mb-8 flex items-center justify-between">
@@ -265,7 +270,7 @@ export function HomeDashboard({
   }
 
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-parchment text-ink dark:bg-[#090909] dark:text-zinc-100">
+    <div className="flex h-full flex-col overflow-hidden bg-parchment text-ink dark:bg-[#090909] dark:text-zinc-100">
       <main className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-5xl px-4 py-10">
           <div className="mb-8 flex items-center justify-between">

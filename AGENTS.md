@@ -45,18 +45,25 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 ## 3. Strict Role-Based Access Control (RBAC) & Proposal Isolation
 
 ### Role Hierarchy
-1. **`owner` (Creator)**:
-   - Creator of the lineage.
-   - Has full direct edit permissions, member invitations, role management, lineage renaming, visibility changing, and lineage deletion.
-   - Has proposal review, approval, and rejection authority.
-2. **`admin` (Appointed Administrator)**:
-   - Has direct edit permissions and proposal review/approval authority.
-   - Can invite members and view the administrative drawer.
-3. **`member` (Registered User)**:
+1. **`owner` (Original Creator)**:
+   - The user who created the lineage (`createdBy === userId`).
+   - Has full direct edit permissions, member invitations, role management, lineage renaming, visibility changing, soft-delete, and lineage deletion.
+   - Has exclusive authority to permanently purge the Recycle Bin (`DELETE /api/lineages/:id/bin`).
+   - Immutable: cannot be removed or demoted.
+2. **`co-owner` (`owner` role, non-creator)**:
+   - Appointed lineage partner with authority to manage members and roles (inviting members/admins, updating admin permissions, and revoking members/admins).
+   - Has direct edit (`canEdit: true`) and proposal review/approval authority (`canApprove: true`).
+   - **Strictly No Delete Permission (`canDelete: false`)**: Co-owners cannot delete relatives, cannot access the Recycle Bin, cannot restore deleted records, and cannot delete the lineage. Deletion authority remains reserved for the Creator (or admins explicitly granted `canDelete`).
+   - Cannot modify or remove the original creator or other co-owners.
+3. **`admin` (Appointed Administrator)**:
+   - Has configurable granular permissions (`canApprove`, `canEdit`, `canDelete`).
+   - Can review proposals and directly edit the tree if permitted.
+   - Cannot modify member roles or admin permissions.
+4. **`member` (Registered User)**:
    - Invited to private or shared lineages.
    - Can view the tree and propose additions/modifications.
    - **STRICT PROPOSAL ISOLATION**: Members can NEVER view other people's pending proposals or access the review drawer.
-4. **`guest` (Anonymous Visitor)**:
+5. **`guest` (Anonymous Visitor)**:
    - Can view public lineages and propose additions/corrections.
    - Completely barred from proposals list or administrative panels.
 

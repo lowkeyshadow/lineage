@@ -429,12 +429,14 @@ export function App() {
   }, []);
 
   const handleBrandClick = useCallback(() => {
-    if (user || guestHistory.length > 0) {
+    if (route === 'home') {
+      goLanding();
+    } else if (user || guestHistory.length > 0) {
       goHome();
     } else {
       goLanding();
     }
-  }, [user, guestHistory.length, goHome, goLanding]);
+  }, [route, user, guestHistory.length, goHome, goLanding]);
 
   const setBrowserUrl = (lineageId: string | null) => {
     if (typeof window === 'undefined') return;
@@ -577,6 +579,16 @@ export function App() {
         setConfig(configResult);
         setUser(meResult.user);
         setLineages(meResult.user ? listResult.lineages : []);
+
+        if (meResult.user && getGuestHistory().length > 0) {
+          const guestItems = getGuestHistory();
+          await Promise.all(guestItems.map(item => api.getTree(item.id).catch(() => null)));
+          const refreshed = await api.listLineages().catch(() => ({ lineages: [] }));
+          if (cancelled) return;
+          setLineages(refreshed.lineages);
+          clearGuestHistory();
+          setGuestHistory([]);
+        }
 
         if (treeResult) {
           lastLoadedTreeIdRef.current = treeResult.lineage.id;
@@ -850,6 +862,16 @@ export function App() {
       setUser(result.user);
       const list = await api.listLineages();
       setLineages(list.lineages);
+
+      if (getGuestHistory().length > 0) {
+        const guestItems = getGuestHistory();
+        await Promise.all(guestItems.map(item => api.getTree(item.id).catch(() => null)));
+        const refreshed = await api.listLineages().catch(() => ({ lineages: [] }));
+        setLineages(refreshed.lineages);
+        clearGuestHistory();
+        setGuestHistory([]);
+      }
+
       if (current && !demoMode) await loadTreeData(current.id);
       notify('Signed in with a developer account.', 'success');
     } catch (error) {
@@ -2025,6 +2047,9 @@ export function App() {
         user={user}
         lineages={lineages}
         current={current}
+        route={route}
+        guestHistoryCount={guestHistory.length}
+        onBrandClick={handleBrandClick}
         showAdmins={showAdmins}
         environment={config?.environment ?? 'production'}
         canEdit={canEdit && Boolean(current)}
@@ -2139,6 +2164,7 @@ export function App() {
         ) : (
           <Landing
             signedIn={Boolean(user)}
+            guestHistoryCount={guestHistory.length}
             canDevSignIn={(config?.environment ?? 'production') !== 'production'}
             onCreateLineage={() => {
               setLineageToEdit(null);
@@ -2289,6 +2315,7 @@ function EmptyTree({
 
 function Landing({
   signedIn,
+  guestHistoryCount = 0,
   canDevSignIn,
   onCreateLineage,
   onGoDashboard,
@@ -2296,6 +2323,7 @@ function Landing({
   onDevSignIn,
 }: {
   signedIn: boolean;
+  guestHistoryCount?: number;
   canDevSignIn: boolean;
   onCreateLineage: () => void;
   onGoDashboard?: () => void;
@@ -2326,13 +2354,18 @@ function Landing({
             >
               <Plus className="h-4 w-4" /> Start a lineage
             </button>
-            {signedIn && onGoDashboard && (
+            {onGoDashboard && (
               <button
                 type="button"
                 onClick={onGoDashboard}
                 className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-white/80 px-5 py-2.5 text-sm font-medium text-ink transition hover:bg-white dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-100 dark:hover:bg-zinc-800"
               >
-                <LayoutGrid className="h-4 w-4" /> Go to Dashboard
+                <LayoutGrid className="h-4 w-4" />
+                {signedIn
+                  ? 'Go to Dashboard'
+                  : guestHistoryCount > 0
+                    ? `Recently viewed (${guestHistoryCount})`
+                    : 'Go to Dashboard'}
               </button>
             )}
             {!signedIn && (

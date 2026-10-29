@@ -78,11 +78,11 @@ export function ManageAdminsModal({
     setInviting(true);
     setError(null);
     try {
-      const result = await api.inviteAdmin(lineage.id, {
-        email: email.trim().toLowerCase(),
-        role,
-        ...invitePermissions,
-      });
+       const result = await api.inviteAdmin(lineage.id, {
+         email: email.trim().toLowerCase(),
+         role,
+         ...(role !== 'owner' ? invitePermissions : {}),
+       });
       setAdmins((current) => [...current, result.admin]);
       setEmail('');
     } catch (caught) {
@@ -119,7 +119,9 @@ export function ManageAdminsModal({
   };
 
   const revoke = async (admin: Admin) => {
-    if (!lineage || !isOwner || admin.role === 'owner') return;
+    if (!lineage) return;
+    const isCreator = admin.userId === lineage.createdBy;
+    if (!isOwner || isCreator) return;
     if (!window.confirm(`Remove ${admin.name} as a lineage admin?`)) return;
     setSaving(admin.userId);
     setError(null);
@@ -192,7 +194,7 @@ export function ManageAdminsModal({
                   >
                     <option value="admin">Admin (Review & Edit)</option>
                     <option value="member">Member (View & Propose)</option>
-                    {isOwner && <option value="owner">Co-owner</option>}
+                    {isOwner && <option value="owner">Co-owner (Manage roles & tree)</option>}
                   </select>
                 </div>
                 {role === 'member' ? (
@@ -207,6 +209,37 @@ export function ManageAdminsModal({
                     >
                       {inviting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       Add member
+                    </ModalButton>
+                  </div>
+                ) : role === 'owner' ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <p className="text-[11px] text-ink/60 dark:text-zinc-400">
+                      Co-owners can manage members &amp; roles, edit the tree, and review proposals.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
+                        <ShieldCheck className="h-3 w-3" />
+                        Approve
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
+                        <ShieldCheck className="h-3 w-3" />
+                        Edit
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-medium text-amber-700 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-300">
+                        <Crown className="h-3 w-3" />
+                        Manage roles
+                      </span>
+                      <span className="inline-flex items-center rounded-full border border-ink/10 bg-ink/[0.02] px-2 py-1 text-[10px] font-medium text-ink/35 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-500">
+                        No delete
+                      </span>
+                    </div>
+                    <ModalButton
+                      onClick={invite}
+                      disabled={inviting}
+                      className="!px-3 !py-1.5 !text-xs"
+                    >
+                      {inviting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      Add co-owner
                     </ModalButton>
                   </div>
                 ) : (
@@ -271,6 +304,11 @@ export function ManageAdminsModal({
           ) : (
             admins.map((admin) => {
               const isBusy = saving === admin.userId;
+              const isCreator = admin.userId === lineage?.createdBy;
+              const isCoOwner = admin.role === 'owner' && !isCreator;
+              const canRevoke =
+                isOwner && !isCreator && (isCoOwner ? currentUserId === lineage?.createdBy : true);
+
               return (
                 <div
                   key={admin.userId}
@@ -290,7 +328,7 @@ export function ManageAdminsModal({
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-1.5 truncate text-sm font-medium text-ink dark:text-zinc-100">
                       {admin.name}
-                      {admin.role === 'owner' && (
+                      {(admin.role === 'owner' || isCreator) && (
                         <Crown className="h-3.5 w-3.5 shrink-0 text-amber-600" />
                       )}
                       {admin.userId === currentUserId && (
@@ -300,21 +338,59 @@ export function ManageAdminsModal({
                       )}
                     </p>
                     <p className="truncate text-[10px] text-ink/45 dark:text-zinc-500">
-                      {admin.email} · {admin.role}
+                      {admin.email} ·{' '}
+                      {isCreator
+                        ? 'Creator'
+                        : isCoOwner
+                          ? 'Co-owner'
+                          : admin.role === 'admin'
+                            ? 'Admin'
+                            : 'Member'}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
-                    {admin.role === 'member' ? (
-                      <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[10px] font-medium text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300">
-                        Member · View & Propose
-                      </span>
-                    ) : (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {isCreator ? (
+                      <>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
+                          <ShieldCheck className="h-3 w-3" />
+                          Approve
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
+                          <ShieldCheck className="h-3 w-3" />
+                          Edit
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
+                          <ShieldCheck className="h-3 w-3" />
+                          Delete
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-medium text-amber-700 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-300">
+                          <Crown className="h-3 w-3" />
+                          Manage roles
+                        </span>
+                      </>
+                    ) : isCoOwner ? (
+                      <>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
+                          <ShieldCheck className="h-3 w-3" />
+                          Approve
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
+                          <ShieldCheck className="h-3 w-3" />
+                          Edit
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-medium text-amber-700 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-300">
+                          <Crown className="h-3 w-3" />
+                          Manage roles
+                        </span>
+                        <span className="inline-flex items-center rounded-full border border-ink/10 bg-ink/[0.02] px-2 py-1 text-[10px] font-medium text-ink/35 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-500">
+                          No delete
+                        </span>
+                      </>
+                    ) : admin.role === 'admin' ? (
                       PERMISSIONS.map((permission) => {
-                        const active =
-                          admin.role === 'owner' || admin[permission.key];
-                        const disabled =
-                          !isOwner || admin.role === 'owner' || isBusy;
+                        const active = admin[permission.key];
+                        const disabled = !isOwner || isBusy;
                         return (
                           <button
                             key={permission.key}
@@ -337,17 +413,21 @@ export function ManageAdminsModal({
                           </button>
                         );
                       })
+                    ) : (
+                      <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[10px] font-medium text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300">
+                        Member · View & Propose
+                      </span>
                     )}
                     {isBusy && (
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-ink/40 dark:text-zinc-500" />
                     )}
-                    {isOwner && admin.role !== 'owner' && (
+                    {canRevoke && (
                       <button
                         type="button"
                         onClick={() => revoke(admin)}
                         disabled={isBusy}
                         className="rounded-full p-1.5 text-ink/35 transition hover:bg-red-50 hover:text-red-600 dark:text-zinc-500 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-                        title="Revoke admin"
+                        title="Revoke"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

@@ -38,6 +38,8 @@ export async function getLineageAccess(
 
   if (!lineage) return null;
 
+  const isCreator = userId ? lineage.createdBy === userId : false;
+
   let role: LineageRole | null = null;
   let permissions = NO_PERMISSIONS;
   if (userId) {
@@ -59,9 +61,10 @@ export async function getLineageAccess(
 
     if (membership) {
       role = membership.role as LineageRole;
-      permissions =
-        role === 'owner'
-          ? { canApprove: true, canEdit: true, canDelete: true }
+      permissions = isCreator
+        ? { canApprove: true, canEdit: true, canDelete: true }
+        : role === 'owner'
+          ? { canApprove: true, canEdit: true, canDelete: false }
           : role === 'member'
             ? NO_PERMISSIONS
             : {
@@ -69,6 +72,9 @@ export async function getLineageAccess(
                 canEdit: membership.canEdit,
                 canDelete: membership.canDelete,
               };
+    } else if (isCreator) {
+      role = 'owner';
+      permissions = { canApprove: true, canEdit: true, canDelete: true };
     }
   }
 
