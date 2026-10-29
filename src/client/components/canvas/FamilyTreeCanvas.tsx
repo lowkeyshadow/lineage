@@ -8,6 +8,7 @@ import {
   useEdgesState,
   useNodesState,
   ConnectionMode,
+  ConnectionLineType,
   type Connection,
   type EdgeTypes,
   type NodeTypes,
@@ -85,6 +86,11 @@ export function FamilyTreeCanvas({
     null,
   );
   const lastLayoutSignal = useRef(0);
+  const connectInProgressRef = useRef<{
+    nodeId: string | null;
+    handleId: string | null;
+  } | null>(null);
+  const connectionFiredRef = useRef(false);
 
   nodesRef.current = nodes;
 
@@ -128,8 +134,24 @@ export function FamilyTreeCanvas({
     [connectingState, onConnectRelationship],
   );
 
+  const handleConnectStart = useCallback(
+    (
+      _event: MouseEvent | TouchEvent,
+      params: { nodeId: string | null; handleId: string | null },
+    ) => {
+      connectionFiredRef.current = false;
+      connectInProgressRef.current = {
+        nodeId: params.nodeId,
+        handleId: params.handleId,
+      };
+    },
+    [],
+  );
+
   const handleConnect = useCallback(
     async (connection: Connection) => {
+      connectionFiredRef.current = true;
+      connectInProgressRef.current = null;
       if (!connection.source || !connection.target || !onConnectRelationship) return;
       if (connection.source === connection.target) return;
 
@@ -155,6 +177,58 @@ export function FamilyTreeCanvas({
       }
 
       await onConnectRelationship(fromPersonId, toPersonId, type);
+    },
+    [onConnectRelationship],
+  );
+
+  const handleConnectEnd = useCallback(
+    async (event: MouseEvent | TouchEvent) => {
+      const inProgress = connectInProgressRef.current;
+      connectInProgressRef.current = null;
+
+      if (connectionFiredRef.current) {
+        connectionFiredRef.current = false;
+        return;
+      }
+
+      if (!inProgress?.nodeId || !onConnectRelationship) return;
+
+      const clientX =
+        'clientX' in event
+          ? event.clientX
+          : event.changedTouches?.[0]?.clientX;
+      const clientY =
+        'clientY' in event
+          ? event.clientY
+          : event.changedTouches?.[0]?.clientY;
+      if (clientX == null || clientY == null) return;
+
+      const targetEl = document.elementFromPoint(clientX, clientY);
+      const nodeEl = targetEl?.closest('.react-flow__node');
+      const targetNodeId = nodeEl?.getAttribute('data-id');
+
+      if (targetNodeId && targetNodeId !== inProgress.nodeId) {
+        const handleId = inProgress.handleId ?? '';
+        let fromPersonId = inProgress.nodeId;
+        let toPersonId = targetNodeId;
+        let type: RelationshipType = 'parent';
+
+        if (handleId.startsWith('top')) {
+          fromPersonId = targetNodeId;
+          toPersonId = inProgress.nodeId;
+          type = 'parent';
+        } else if (handleId.startsWith('bottom')) {
+          fromPersonId = inProgress.nodeId;
+          toPersonId = targetNodeId;
+          type = 'parent';
+        } else if (handleId.startsWith('left')) {
+          type = 'spouse';
+        } else if (handleId.startsWith('right')) {
+          type = 'sibling';
+        }
+
+        await onConnectRelationship(fromPersonId, toPersonId, type);
+      }
     },
     [onConnectRelationship],
   );
@@ -374,7 +448,17 @@ export function FamilyTreeCanvas({
         zoomOnDoubleClick={false}
         nodesConnectable={canEdit}
         connectionMode={ConnectionMode.Loose}
+        connectionRadius={60}
+        connectionLineType={ConnectionLineType.SmoothStep}
+        connectionLineStyle={{
+          stroke: isDark ? '#38bdf8' : '#0ea5e9',
+          strokeWidth: 2.5,
+          strokeDasharray: '6 4',
+        }}
+        autoPanOnConnect
+        onConnectStart={handleConnectStart}
         onConnect={handleConnect}
+        onConnectEnd={handleConnectEnd}
         elementsSelectable
         proOptions={{ hideAttribution: true }}
         className="bg-[#f6f1e7] dark:bg-[#090909]"

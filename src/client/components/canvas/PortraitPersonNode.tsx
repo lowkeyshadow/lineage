@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { Link2, Plus, UserRound } from 'lucide-react';
 import type { Person, Proposal, RelationKind } from '../../lib/types';
@@ -100,6 +100,7 @@ const SIDE_MENU: Record<Side, string> = {
 
 export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
   const [openMenu, setOpenMenu] = useState<Side | null>(null);
+  const pointerDownPos = useRef<{ x: number; y: number } | null>(null);
   const {
     person,
     pendingCount,
@@ -230,19 +231,28 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
               id={`${side}-target`}
               type="target"
               position={pos}
-              isConnectable={!isDraft && showRelationships}
+              isConnectable={!isDraft && showRelationships && canEdit}
+              isConnectableStart={true}
+              isConnectableEnd={true}
               title={config.title}
               data-no-open="true"
               data-action-btn="true"
-              onClick={(event) => {
-                event.stopPropagation();
-                if (showRelationships) {
-                  setOpenMenu((current) => (current === side ? null : side));
+              onPointerDown={(event) => {
+                pointerDownPos.current = { x: event.clientX, y: event.clientY };
+              }}
+              onPointerUp={(event) => {
+                if (!pointerDownPos.current) return;
+                const dx = Math.abs(event.clientX - pointerDownPos.current.x);
+                const dy = Math.abs(event.clientY - pointerDownPos.current.y);
+                pointerDownPos.current = null;
+                if (dx < 6 && dy < 6 && showRelationships && canEdit) {
+                  event.stopPropagation();
+                  onStartConnecting?.(person.id, config.relation);
                 }
               }}
               className={cn(
                 showRelationships
-                  ? '!w-4 !h-4 !rounded-full !border-2 !border-white dark:!border-zinc-900 !shadow-md hover:!scale-125 cursor-crosshair !opacity-100'
+                  ? '!flex !items-center !justify-center !w-[18px] !h-[18px] !rounded-full !border-[2.5px] !border-white dark:!border-zinc-900 !shadow-[0_2px_8px_rgba(0,0,0,0.25)] hover:!scale-125 cursor-crosshair !opacity-100 transition-transform'
                   : '!w-0 !h-0 !opacity-0 !pointer-events-none',
                 isConnectingSource && 'ring-4 ring-emerald-400 animate-ping',
               )}
@@ -262,24 +272,37 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
                       height: 0,
                     }
               }
-            />
+            >
+              {showRelationships && (
+                <span className="block h-1.5 w-1.5 rounded-full bg-white/95 shadow-sm pointer-events-none" />
+              )}
+            </Handle>
             <Handle
               id={`${side}-source`}
               type="source"
               position={pos}
-              isConnectable={!isDraft && showRelationships}
+              isConnectable={!isDraft && showRelationships && canEdit}
+              isConnectableStart={true}
+              isConnectableEnd={true}
               title={config.title}
               data-no-open="true"
               data-action-btn="true"
-              onClick={(event) => {
-                event.stopPropagation();
-                if (showRelationships) {
-                  setOpenMenu((current) => (current === side ? null : side));
+              onPointerDown={(event) => {
+                pointerDownPos.current = { x: event.clientX, y: event.clientY };
+              }}
+              onPointerUp={(event) => {
+                if (!pointerDownPos.current) return;
+                const dx = Math.abs(event.clientX - pointerDownPos.current.x);
+                const dy = Math.abs(event.clientY - pointerDownPos.current.y);
+                pointerDownPos.current = null;
+                if (dx < 6 && dy < 6 && showRelationships && canEdit) {
+                  event.stopPropagation();
+                  onStartConnecting?.(person.id, config.relation);
                 }
               }}
               className={cn(
                 showRelationships
-                  ? '!w-4 !h-4 !rounded-full !border-2 !border-white dark:!border-zinc-900 !shadow-md hover:!scale-125 cursor-crosshair !opacity-100'
+                  ? '!flex !items-center !justify-center !w-[18px] !h-[18px] !rounded-full !border-[2.5px] !border-white dark:!border-zinc-900 !shadow-[0_2px_8px_rgba(0,0,0,0.25)] hover:!scale-125 cursor-crosshair !opacity-100 transition-transform'
                   : '!w-0 !h-0 !opacity-0 !pointer-events-none',
                 isConnectingSource && 'ring-4 ring-emerald-400 animate-ping',
               )}
@@ -299,7 +322,11 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
                       height: 0,
                     }
               }
-            />
+            >
+              {showRelationships && (
+                <span className="block h-1.5 w-1.5 rounded-full bg-white/95 shadow-sm pointer-events-none" />
+              )}
+            </Handle>
           </div>
         );
       })}
