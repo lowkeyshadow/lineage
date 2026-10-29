@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -7,20 +7,15 @@ import {
   ReactFlow,
   useEdgesState,
   useNodesState,
-  ConnectionMode,
-  ConnectionLineType,
-  type Connection,
   type EdgeTypes,
   type NodeTypes,
   type ReactFlowInstance,
 } from '@xyflow/react';
-import { X } from 'lucide-react';
 import type {
   Person,
   Proposal,
   RelationKind,
   Relationship,
-  RelationshipType,
 } from '../../lib/types';
 import { useTheme } from '../../hooks/useTheme';
 import { layoutFamilyTree } from '../../lib/layout';
@@ -44,11 +39,6 @@ export interface FamilyTreeCanvasProps {
     relation: RelationKind,
     gender?: 'male' | 'female',
   ) => void;
-  onConnectRelationship?: (
-    fromPersonId: string,
-    toPersonId: string,
-    type: RelationshipType,
-  ) => Promise<void>;
   onApproveProposal?: (proposalId: string) => Promise<void>;
   onRejectProposal?: (proposalId: string) => Promise<void>;
   onOpenPerson: (person: Person) => void;
@@ -65,7 +55,6 @@ export function FamilyTreeCanvas({
   autoAlignSignal,
   showRelationships,
   onAddRelation,
-  onConnectRelationship,
   onApproveProposal,
   onRejectProposal,
   onOpenPerson,
@@ -74,11 +63,6 @@ export function FamilyTreeCanvas({
 }: FamilyTreeCanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<PersonNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<FamilyEdgeType>([]);
-  const [connectingState, setConnectingState] = useState<{
-    sourcePersonId: string;
-    relation: RelationKind;
-  } | null>(null);
-
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const nodesRef = useRef<PersonNode[]>([]);
@@ -86,152 +70,8 @@ export function FamilyTreeCanvas({
     null,
   );
   const lastLayoutSignal = useRef(0);
-  const connectInProgressRef = useRef<{
-    nodeId: string | null;
-    handleId: string | null;
-  } | null>(null);
-  const connectionFiredRef = useRef(false);
 
   nodesRef.current = nodes;
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setConnectingState(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
-  const handleStartConnecting = useCallback(
-    (anchorPersonId: string, relation: RelationKind) => {
-      setConnectingState({
-        sourcePersonId: anchorPersonId,
-        relation,
-      });
-    },
-    [],
-  );
-
-  const handleSelectConnectTarget = useCallback(
-    async (targetPersonId: string) => {
-      if (!connectingState || !onConnectRelationship) return;
-      const { sourcePersonId, relation } = connectingState;
-      if (sourcePersonId === targetPersonId) return;
-
-      let fromPersonId = sourcePersonId;
-      let toPersonId = targetPersonId;
-      let type: RelationshipType = relation === 'child' ? 'parent' : relation;
-      if (relation === 'parent') {
-        fromPersonId = targetPersonId;
-        toPersonId = sourcePersonId;
-      }
-
-      setConnectingState(null);
-      await onConnectRelationship(fromPersonId, toPersonId, type);
-    },
-    [connectingState, onConnectRelationship],
-  );
-
-  const handleConnectStart = useCallback(
-    (
-      _event: MouseEvent | TouchEvent,
-      params: { nodeId: string | null; handleId: string | null },
-    ) => {
-      connectionFiredRef.current = false;
-      connectInProgressRef.current = {
-        nodeId: params.nodeId,
-        handleId: params.handleId,
-      };
-    },
-    [],
-  );
-
-  const handleConnect = useCallback(
-    async (connection: Connection) => {
-      connectionFiredRef.current = true;
-      connectInProgressRef.current = null;
-      if (!connection.source || !connection.target || !onConnectRelationship) return;
-      if (connection.source === connection.target) return;
-
-      const sourceHandle = connection.sourceHandle ?? '';
-      const targetHandle = connection.targetHandle ?? '';
-
-      let fromPersonId = connection.source;
-      let toPersonId = connection.target;
-      let type: RelationshipType = 'parent';
-
-      if (sourceHandle.startsWith('top') || targetHandle.startsWith('bottom')) {
-        fromPersonId = connection.target;
-        toPersonId = connection.source;
-        type = 'parent';
-      } else if (sourceHandle.startsWith('bottom') || targetHandle.startsWith('top')) {
-        fromPersonId = connection.source;
-        toPersonId = connection.target;
-        type = 'parent';
-      } else if (sourceHandle.startsWith('left') || targetHandle.startsWith('left')) {
-        type = 'spouse';
-      } else if (sourceHandle.startsWith('right') || targetHandle.startsWith('right')) {
-        type = 'sibling';
-      }
-
-      await onConnectRelationship(fromPersonId, toPersonId, type);
-    },
-    [onConnectRelationship],
-  );
-
-  const handleConnectEnd = useCallback(
-    async (event: MouseEvent | TouchEvent) => {
-      const inProgress = connectInProgressRef.current;
-      connectInProgressRef.current = null;
-
-      if (connectionFiredRef.current) {
-        connectionFiredRef.current = false;
-        return;
-      }
-
-      if (!inProgress?.nodeId || !onConnectRelationship) return;
-
-      const clientX =
-        'clientX' in event
-          ? event.clientX
-          : event.changedTouches?.[0]?.clientX;
-      const clientY =
-        'clientY' in event
-          ? event.clientY
-          : event.changedTouches?.[0]?.clientY;
-      if (clientX == null || clientY == null) return;
-
-      const targetEl = document.elementFromPoint(clientX, clientY);
-      const nodeEl = targetEl?.closest('.react-flow__node');
-      const targetNodeId = nodeEl?.getAttribute('data-id');
-
-      if (targetNodeId && targetNodeId !== inProgress.nodeId) {
-        const handleId = inProgress.handleId ?? '';
-        let fromPersonId = inProgress.nodeId;
-        let toPersonId = targetNodeId;
-        let type: RelationshipType = 'parent';
-
-        if (handleId.startsWith('top')) {
-          fromPersonId = targetNodeId;
-          toPersonId = inProgress.nodeId;
-          type = 'parent';
-        } else if (handleId.startsWith('bottom')) {
-          fromPersonId = inProgress.nodeId;
-          toPersonId = targetNodeId;
-          type = 'parent';
-        } else if (handleId.startsWith('left')) {
-          type = 'spouse';
-        } else if (handleId.startsWith('right')) {
-          type = 'sibling';
-        }
-
-        await onConnectRelationship(fromPersonId, toPersonId, type);
-      }
-    },
-    [onConnectRelationship],
-  );
 
   const buildNodes = useCallback(
     (positions: Record<string, { x: number; y: number }>): PersonNode[] =>
@@ -251,30 +91,12 @@ export function FamilyTreeCanvas({
           hasPendingUpdate: person.hasPendingUpdate,
           isProposedNew: person.isProposedNew,
           pendingProposal: person.pendingProposal,
-          showRelationships,
-          isConnectingSource: connectingState?.sourcePersonId === person.id,
-          connectingRelation:
-            connectingState && connectingState.sourcePersonId !== person.id
-              ? connectingState.relation
-              : null,
           onAddRelation,
-          onStartConnecting: handleStartConnecting,
-          onSelectConnectTarget: handleSelectConnectTarget,
           onOpenPerson,
         },
         draggable: true,
       })),
-    [
-      persons,
-      proposals,
-      canEdit,
-      showRelationships,
-      connectingState,
-      onAddRelation,
-      handleStartConnecting,
-      handleSelectConnectTarget,
-      onOpenPerson,
-    ],
+    [persons, proposals, canEdit, onAddRelation, onOpenPerson],
   );
 
   const buildEdges = useCallback(
@@ -378,36 +200,8 @@ export function FamilyTreeCanvas({
     }, 60);
   }, [autoAlignSignal, relationships, setNodes, setEdges, buildEdges, onPositionsChange]);
 
-  const connectingSourcePerson = connectingState
-    ? persons.find((p) => p.id === connectingState.sourcePersonId)
-    : null;
-
   return (
-    <div className="relative h-full w-full">
-      {connectingState && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2.5 rounded-full border border-emerald-500/40 bg-zinc-950/90 px-4 py-2 text-xs font-medium text-emerald-200 shadow-2xl backdrop-blur">
-          <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
-          <span>
-            Click any relative to connect as{' '}
-            <strong className="text-white capitalize">
-              {connectingState.relation}
-            </strong>{' '}
-            of{' '}
-            <strong className="text-emerald-300">
-              {connectingSourcePerson?.name ?? 'relative'}
-            </strong>
-          </span>
-          <button
-            type="button"
-            onClick={() => setConnectingState(null)}
-            className="ml-2 inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-zinc-300 transition hover:bg-white/20"
-          >
-            <X className="h-3 w-3" />
-            Cancel (Esc)
-          </button>
-        </div>
-      )}
-
+    <div className="h-full w-full">
       <ReactFlow<PersonNode, FamilyEdgeType>
         nodes={nodes}
         edges={edges}
@@ -422,23 +216,7 @@ export function FamilyTreeCanvas({
         onNodeDragStop={(_event, node) => {
           onPositionChange?.(node.id, node.position.x, node.position.y);
         }}
-        onNodeClick={(event, node) => {
-          const target = event.target as HTMLElement | null;
-          if (
-            target?.closest('.react-flow__handle') ||
-            target?.closest('[data-no-open]') ||
-            target?.closest('[data-action-btn]')
-          ) {
-            return;
-          }
-          if (connectingState) {
-            if (connectingState.sourcePersonId !== node.id) {
-              void handleSelectConnectTarget(node.id);
-            }
-            return;
-          }
-          onOpenPerson(node.data.person);
-        }}
+        onNodeClick={(_event, node) => onOpenPerson(node.data.person)}
         fitView
         fitViewOptions={{ padding: 0.22 }}
         minZoom={0.15}
@@ -446,19 +224,7 @@ export function FamilyTreeCanvas({
         panOnScroll
         zoomOnPinch
         zoomOnDoubleClick={false}
-        nodesConnectable={canEdit}
-        connectionMode={ConnectionMode.Loose}
-        connectionRadius={60}
-        connectionLineType={ConnectionLineType.SmoothStep}
-        connectionLineStyle={{
-          stroke: isDark ? '#38bdf8' : '#0ea5e9',
-          strokeWidth: 2.5,
-          strokeDasharray: '6 4',
-        }}
-        autoPanOnConnect
-        onConnectStart={handleConnectStart}
-        onConnect={handleConnect}
-        onConnectEnd={handleConnectEnd}
+        nodesConnectable={false}
         elementsSelectable
         proOptions={{ hideAttribution: true }}
         className="bg-[#f6f1e7] dark:bg-[#090909]"

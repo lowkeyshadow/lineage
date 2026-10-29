@@ -2109,7 +2109,6 @@ export function App() {
               autoAlignSignal={autoAlignSignal}
               showRelationships={showRelationships}
               onAddRelation={handleAddRelation}
-              onConnectRelationship={canEdit ? handleConnectRelative : undefined}
               onApproveProposal={canApprove ? handleApproveProposal : undefined}
               onRejectProposal={canApprove ? handleRejectProposal : undefined}
               onOpenPerson={handleOpenPerson}
@@ -2202,6 +2201,7 @@ export function App() {
         onSaveEdits={handleSaveEdits}
         onDeletePerson={canDelete ? handleDeletePerson : undefined}
         onDiscardDraft={handleDiscardDraft}
+        onConnectRelative={canEdit ? handleConnectRelative : undefined}
         onUnlinkRelative={canEdit ? handleUnlinkRelative : undefined}
       />
 
