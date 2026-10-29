@@ -1531,19 +1531,6 @@ export function App() {
     }
   };
 
-  const handleAddSoloPerson = useCallback(() => {
-    if (inspector?.isDraft && inspector.person?.id) {
-      removeDraftPerson(inspector.person.id);
-    }
-    setInspector({
-      person: null,
-      isDraft: true,
-      relation: null,
-      anchorPersonId: null,
-      proposal: null,
-    });
-  }, [inspector, removeDraftPerson]);
-
   const handleConnectRelative = async (
     fromPersonId: string,
     toPersonId: string,
@@ -2059,7 +2046,6 @@ export function App() {
               }
             : undefined
         }
-        onAddPerson={handleAddSoloPerson}
         onOpenBin={handleOpenBin}
         onAutoAlign={() => setAutoAlignSignal((value) => value + 1)}
         showRelationships={showRelationships}
