@@ -144,7 +144,7 @@ export function Navbar({
           type="button"
           onClick={onBrandClick ?? (route === 'home' ? (onGoLanding ?? onGoHome) : user || (guestHistoryCount ?? 0) > 0 ? onGoHome : (onGoLanding ?? onGoHome))}
           aria-label="Lineage home"
-          className="flex cursor-pointer items-center gap-2 rounded-lg transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sepia/60 shrink-0"
+           className="flex cursor-pointer items-center gap-2 rounded-lg transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sepia/60 shrink-0 touch-manipulation"
         >
           <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-ink/5 bg-ink/5 text-ink transition-colors hover:bg-ink/10 dark:border-zinc-700/60 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700">
             <Trees className="h-4 w-4" />
@@ -169,7 +169,7 @@ export function Navbar({
                 type="button"
                 onClick={onGoHome}
                 aria-label="Go to Dashboard"
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sepia/60 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sepia/60 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 touch-manipulation"
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
                 <span>Dashboard</span>
@@ -189,10 +189,10 @@ export function Navbar({
             <div className="relative" ref={switcherRef}>
               <button
                 type="button"
-                onClick={() => setSwitcherOpen((value) => !value)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-ink/10 bg-white/70 px-2.5 text-xs font-semibold text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:border-zinc-700 dark:hover:bg-zinc-800"
+                 onClick={() => setSwitcherOpen((value) => !value)}
+                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-ink/10 bg-white/70 px-2.5 text-xs font-semibold text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 touch-manipulation"
               >
-                <span className="max-w-[140px] truncate sm:max-w-[200px]">{current.name}</span>
+                <span className="max-w-[120px] truncate sm:max-w-[200px]">{current.name}</span>
                 <ChevronDown className="h-3.5 w-3.5 text-ink/40 dark:text-zinc-500" />
               </button>
 
@@ -293,9 +293,9 @@ export function Navbar({
           <>
             <button
               type="button"
-              onClick={onAutoAlign}
-              title="Auto-align tree"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                 onClick={onAutoAlign}
+               title="Auto-align tree"
+               className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 touch-manipulation"
             >
               <Wand2 className="h-4 w-4" />
               <span className="hidden lg:inline">Auto-align</span>
@@ -307,7 +307,7 @@ export function Navbar({
               title="Show relationship labels"
               aria-pressed={showRelationships}
               className={cn(
-                'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition',
+                'inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition touch-manipulation',
                 showRelationships
                   ? 'border border-sepia/30 bg-sepia/15 text-sepia dark:border-sepia/40 dark:bg-sepia/25 dark:text-sepia-200'
                   : 'text-ink/70 hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
@@ -317,10 +317,32 @@ export function Navbar({
               <span className="hidden lg:inline">Relationships</span>
             </button>
 
-            <div
-              className="inline-flex h-8 items-center gap-0.5 rounded-lg border border-ink/10 bg-white/70 p-0.5 dark:border-zinc-800 dark:bg-zinc-900/70"
-              title="Canvas name language"
+            {/* Compact Mobile Language Switcher (< sm) */}
+            <button
+              type="button"
+              onClick={() => {
+                const next =
+                  nameDisplayMode === 'primary'
+                    ? 'both'
+                    : nameDisplayMode === 'both'
+                      ? 'secondary'
+                      : 'primary';
+                onNameDisplayChange(next);
+              }}
+              title={`Language: ${nameDisplayMode} (tap to cycle)`}
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-ink/10 bg-white/70 px-2 text-xs font-medium text-ink/70 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 sm:hidden touch-manipulation"
             >
+              <Languages className="h-3.5 w-3.5" />
+              <span className="text-[10px] font-semibold uppercase text-sepia dark:text-sepia-200">
+                {nameDisplayMode === 'primary'
+                  ? (current.primaryLanguage?.slice(0, 3) || 'Pri')
+                  : nameDisplayMode === 'secondary'
+                    ? (current.secondaryLanguage?.slice(0, 3) || 'Sec')
+                    : 'All'}
+              </span>
+            </button>
+            {/* Full Switcher (>= sm) */}
+            <div className="hidden h-8 items-center gap-0.5 rounded-lg border border-ink/10 bg-white/70 p-0.5 dark:border-zinc-800 dark:bg-zinc-900/70 sm:inline-flex" title="Canvas name language">
               <Languages className="mx-1 h-3.5 w-3.5 text-ink/50 dark:text-zinc-400" />
               {(
                 [
@@ -335,7 +357,7 @@ export function Navbar({
                   onClick={() => onNameDisplayChange(option.value)}
                   aria-pressed={nameDisplayMode === option.value}
                   className={cn(
-                    'h-7 max-w-[84px] truncate rounded-md px-2 text-[11px] font-medium transition',
+                    'h-7 max-w-[84px] truncate rounded-md px-2 text-[11px] font-medium transition touch-manipulation',
                     nameDisplayMode === option.value
                       ? 'bg-sepia/15 text-sepia dark:bg-sepia/25 dark:text-sepia-200'
                       : 'text-ink/60 hover:bg-ink/5 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
@@ -355,7 +377,7 @@ export function Navbar({
                 type="button"
                 onClick={onOpenMyProposals}
                 title="My proposals"
-                className="relative inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                className="relative inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 touch-manipulation"
               >
                 <ClipboardList className="h-4 w-4" />
                 <span className="hidden lg:inline">My proposals</span>
@@ -381,7 +403,7 @@ export function Navbar({
               type="button"
               onClick={onShare}
               title="Share lineage"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+               className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 touch-manipulation"
             >
               <Share2 className="h-4 w-4" />
               <span className="hidden lg:inline">Share</span>
@@ -392,7 +414,7 @@ export function Navbar({
                 type="button"
                 onClick={onOpenAdmins}
                 title="Manage members & roles"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 touch-manipulation"
               >
                 <ShieldCheck className="h-4 w-4" />
               </button>
@@ -409,7 +431,7 @@ export function Navbar({
             type="button"
             onClick={onOpenBin}
             title={unseenBinCount > 0 ? `Recycle bin (${unseenBinCount} new)` : 'Recycle bin'}
-            className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-ink/10 bg-white/70 text-ink/70 transition hover:bg-white hover:text-ink dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+             className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-ink/10 bg-white/70 text-ink/70 transition hover:bg-white hover:text-ink dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 touch-manipulation"
           >
             <Trash2 className="h-4 w-4" />
             {unseenBinCount > 0 && (
@@ -426,7 +448,7 @@ export function Navbar({
             onClick={onGoPricing}
             title="View plans & pricing"
             className={cn(
-              'inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition',
+              'inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition touch-manipulation',
               route === 'pricing'
                 ? 'border-sepia/40 bg-sepia/10 font-semibold text-sepia dark:border-sepia/50 dark:bg-sepia/20'
                 : 'border-ink/10 bg-white/70 text-ink/75 hover:border-ink/20 hover:bg-white hover:text-ink dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
@@ -444,8 +466,8 @@ export function Navbar({
           aria-label={
             theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
           }
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-ink/10 bg-white/70 text-ink/70 transition hover:bg-white hover:text-ink dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-        >
+           className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-ink/10 bg-white/70 text-ink/70 transition hover:bg-white hover:text-ink dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 touch-manipulation"
+         >
           {theme === 'dark' ? (
             <Sun className="h-4 w-4" />
           ) : (
@@ -458,7 +480,7 @@ export function Navbar({
             <button
               type="button"
               onClick={() => setMenuOpen((value) => !value)}
-              className="relative inline-flex h-8 items-center gap-2 rounded-full border border-ink/10 bg-white/70 pl-1 pr-2.5 transition hover:border-sepia/40 dark:border-zinc-800 dark:bg-zinc-900/70 dark:hover:border-zinc-700"
+               className="relative inline-flex h-8 items-center gap-2 rounded-full border border-ink/10 bg-white/70 pl-1 pr-2.5 transition hover:border-sepia/40 dark:border-zinc-800 dark:bg-zinc-900/70 dark:hover:border-zinc-700 touch-manipulation"
             >
               <span className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-sepia/15 text-[10px] font-semibold text-sepia">
                 {user.avatarUrl ? (
@@ -486,7 +508,7 @@ export function Navbar({
             <button
               type="button"
               onClick={onSignIn}
-              className="inline-flex h-8 items-center rounded-full bg-ink px-3.5 text-xs font-medium text-parchment transition hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-900"
+               className="inline-flex h-8 items-center rounded-full bg-ink px-3.5 text-xs font-medium text-parchment transition hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-900 touch-manipulation"
             >
               Sign in
             </button>
@@ -611,7 +633,7 @@ export function Navbar({
           <button
             type="button"
             onClick={onDevSignIn}
-            className="hidden h-8 items-center rounded-lg border border-dashed border-ink/20 px-2 text-[10px] font-medium text-ink/50 transition hover:border-ink/40 hover:text-ink dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-500 dark:hover:text-zinc-200 sm:inline-flex"
+             className="hidden h-8 items-center rounded-lg border border-dashed border-ink/20 px-2 text-[10px] font-medium text-ink/50 transition hover:border-ink/40 hover:text-ink dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-500 dark:hover:text-zinc-200 sm:inline-flex touch-manipulation"
             title="Sign in with a local developer account"
           >
             Dev login

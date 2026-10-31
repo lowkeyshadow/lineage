@@ -235,9 +235,10 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
                 setOpenMenu((current) => (current === side ? null : side));
               }}
               className={cn(
-                'absolute z-20 flex h-6 w-6 items-center justify-center rounded-full border border-ink/15 bg-parchment text-ink shadow-md transition dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100',
-                'opacity-0 group-hover:opacity-100 focus:opacity-100',
-                openMenu === side && 'opacity-100',
+                'absolute z-20 flex h-6 w-6 items-center justify-center rounded-full border border-ink/15 bg-parchment text-ink shadow-md transition dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 touch-manipulation',
+                'after:absolute after:-inset-2.5 after:content-[\'\']',
+                'opacity-90 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 group-focus-within:opacity-100',
+                (selected || openMenu === side) && '!opacity-100 scale-105',
                 SIDE_BUTTON[side],
               )}
             >
@@ -261,7 +262,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
                   data-action-btn="true"
                   data-no-open="true"
                   onClick={() => choose(openMenu, option)}
-                  className="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-ink transition hover:bg-parchment dark:text-zinc-100 dark:hover:bg-zinc-700"
+                   className="inline-flex shrink-0 min-h-[38px] items-center gap-1.5 rounded-lg px-3 sm:px-2.5 py-2 sm:py-1.5 text-xs font-medium text-ink transition hover:bg-parchment dark:text-zinc-100 dark:hover:bg-zinc-700 touch-manipulation"
                 >
                   {option.label}
                 </button>
@@ -295,7 +296,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
               event.stopPropagation();
               void onDismissProposal(pendingProposal.id);
             }}
-            className="absolute -right-2 -top-2 z-30 flex h-6 w-6 items-center justify-center rounded-full bg-rose-600 text-white shadow-md ring-2 ring-parchment transition hover:scale-110 hover:bg-rose-700 active:scale-95 dark:ring-zinc-900"
+            className="absolute -right-2 -top-2 z-30 flex h-6 w-6 items-center justify-center rounded-full bg-rose-600 text-white shadow-md ring-2 ring-parchment transition hover:scale-110 hover:bg-rose-700 active:scale-95 dark:ring-zinc-900 after:absolute after:-inset-2.5 after:content-[''] touch-manipulation"
           >
             <X className="h-3.5 w-3.5" strokeWidth={2.5} />
           </button>

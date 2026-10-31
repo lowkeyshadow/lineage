@@ -112,7 +112,7 @@ export function MyProposalsModal({
         role="dialog"
         aria-modal="true"
         aria-label="My proposals"
-        className="relative flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-ink/10 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        className="relative flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-ink/10 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
       >
         <header className="flex items-center justify-between gap-3 border-b border-ink/10 px-5 py-4 dark:border-zinc-800">
           <div className="flex min-w-0 items-center gap-2">
@@ -151,8 +151,8 @@ export function MyProposalsModal({
                 key={option.value}
                 type="button"
                 onClick={() => setFilter(option.value)}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium transition',
+                   className={cn(
+                     'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition min-h-[38px] touch-manipulation',
                   filter === option.value
                     ? 'bg-ink text-parchment dark:bg-zinc-100 dark:text-zinc-900'
                     : 'text-ink/60 hover:bg-ink/5 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
@@ -258,7 +258,7 @@ export function MyProposalsModal({
                           <button
                             type="button"
                             onClick={() => onViewOnCanvas(proposal)}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-ink/15 bg-white px-2.5 py-1 text-[10px] font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-ink/15 bg-white px-3 py-1.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 min-h-[36px] touch-manipulation"
                           >
                             <Eye className="h-3 w-3" />
                             View on canvas
@@ -268,7 +268,7 @@ export function MyProposalsModal({
                               type="button"
                               onClick={() => onDismiss(proposal.id)}
                               disabled={busyId === proposal.id}
-                              className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[10px] font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
+                              className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70 min-h-[36px] touch-manipulation"
                             >
                               {busyId === proposal.id ? (
                                 <Loader2 className="h-3 w-3 animate-spin" />

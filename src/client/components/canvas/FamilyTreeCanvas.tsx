@@ -232,7 +232,13 @@ export function FamilyTreeCanvas({
         onNodeDragStop={(_event, node) => {
           onPositionChange?.(node.id, node.position.x, node.position.y);
         }}
-        onNodeClick={(_event, node) => onOpenPerson(node.data.person)}
+        onNodeClick={(event, node) => {
+          const target = event.target as HTMLElement | null;
+          if (target?.closest?.('[data-no-open="true"]')) {
+            return;
+          }
+          onOpenPerson(node.data.person);
+        }}
         fitView
         fitViewOptions={{ padding: 0.22 }}
         minZoom={0.15}
@@ -267,7 +273,7 @@ export function FamilyTreeCanvas({
           maskColor={
             isDark ? 'rgba(9,9,9,0.75)' : 'rgba(246,241,231,0.75)'
           }
-          className="!rounded-xl !border !border-ink/10 !bg-white/90 dark:!border-zinc-700 dark:!bg-zinc-900/90"
+          className="hidden !rounded-xl !border !border-ink/10 !bg-white/90 dark:!border-zinc-700 dark:!bg-zinc-900/90 sm:block"
         />
       </ReactFlow>
     </div>

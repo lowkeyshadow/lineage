@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
 html,
 body,
 #root {
@@ -18,6 +26,8 @@ body {
 
 .react-flow__controls-button {
   @apply border-ink/10 bg-transparent text-ink/70 hover:bg-ink/5 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800;
+  min-width: 34px !important;
+  min-height: 34px !important;
 }
 
 .react-flow__controls-button svg {

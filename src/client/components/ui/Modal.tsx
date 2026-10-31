@@ -57,7 +57,7 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         className={cn(
-          'relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl border border-ink/10 bg-parchment shadow-2xl dark:border-zinc-700 dark:bg-zinc-900 sm:rounded-3xl',
+          'relative z-10 flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-ink/10 bg-parchment shadow-2xl dark:border-zinc-700 dark:bg-zinc-900 sm:rounded-3xl',
           SIZES[size],
         )}
       >
@@ -76,7 +76,7 @@ export function Modal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full p-1.5 text-ink/50 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+              className="rounded-full p-1.5 flex items-center justify-center min-h-[44px] min-w-[44px] text-ink/50 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 touch-manipulation"
               aria-label="Close"
             >
               <X className="h-5 w-5" />
@@ -87,7 +87,7 @@ export function Modal({
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
 
         {footer && (
-          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-ink/10 bg-white/40 px-6 py-4 dark:border-zinc-800 dark:bg-zinc-950/40">
+          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-ink/10 bg-white/40 px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-zinc-800 dark:bg-zinc-950/40">
             {footer}
           </footer>
         )}
@@ -126,7 +126,7 @@ export function ModalButton({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 min-h-[40px] touch-manipulation',
         variants[variant],
         className,
       )}

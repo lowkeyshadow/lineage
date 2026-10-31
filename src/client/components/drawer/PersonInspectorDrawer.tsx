@@ -661,7 +661,7 @@ export function PersonInspectorDrawer({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l border-ink/10 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:w-[420px]"
+         className="fixed inset-y-0 right-0 z-40 flex h-[100dvh] max-h-[100dvh] w-full flex-col border-l border-ink/10 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:w-[420px]"
       >
         <header className="flex items-start justify-between gap-3 border-b border-ink/10 px-5 py-4 dark:border-zinc-800">
           <div className="min-w-0">
@@ -719,7 +719,7 @@ export function PersonInspectorDrawer({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full p-1.5 text-ink/50 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+              className="rounded-full p-2 flex items-center justify-center min-h-[44px] min-w-[44px] text-ink/50 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 touch-manipulation"
               aria-label="Close person inspector"
             >
               <X className="h-5 w-5" />
@@ -1012,7 +1012,7 @@ export function PersonInspectorDrawer({
                         disabled={isFieldReadOnly}
                         onClick={() => setField('gender', option.value)}
                         className={cn(
-                          'rounded-full border px-3 py-1.5 text-xs font-medium transition',
+                          'rounded-full border px-3 py-1.5 text-xs font-medium transition min-h-[38px] touch-manipulation',
                           draft.gender === option.value
                             ? 'border-sepia bg-sepia text-parchment'
                             : 'border-ink/15 bg-white text-ink/70 hover:border-sepia/50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:border-sepia/60',
@@ -1269,38 +1269,38 @@ export function PersonInspectorDrawer({
           )}
         </div>
 
-        <footer className="flex items-center gap-2 border-t border-ink/10 px-5 py-4 dark:border-zinc-800">
+        <footer className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 border-t border-ink/10 px-5 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-zinc-800 bg-white dark:bg-zinc-900">
           {isAdminOrOwner && historyOpen ? (
             <>
               <button
                 type="button"
-                onClick={() => setHistoryOpen(false)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
-              >
-                Back to details
+                 onClick={() => setHistoryOpen(false)}
+                 className="inline-flex items-center gap-1.5 rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 min-h-[38px] touch-manipulation"
+               >
+                 Back to details
               </button>
               <div className="ml-auto flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={onClose}
-                  className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
-                >
-                  Close
-                </button>
-              </div>
-            </>
-          ) : proposal ? (
+                onClick={onClose}
+                   className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 min-h-[38px] touch-manipulation"
+                 >
+                   Close
+                 </button>
+               </div>
+             </>
+           ) : proposal ? (
             proposal.status === 'rejected' ? (
-              <div className="flex w-full items-center justify-between gap-2">
+              <div className="flex w-full flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400">
                   <X className="h-3.5 w-3.5" /> Proposal rejected
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   <button
                     type="button"
                     onClick={onClose}
                     disabled={dismissing || submitting}
-                    className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                    className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 min-h-[38px] touch-manipulation"
                   >
                     Close
                   </button>
@@ -1309,7 +1309,7 @@ export function PersonInspectorDrawer({
                       type="button"
                       onClick={dismissRejectedProposal}
                       disabled={dismissing || submitting}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 px-3 py-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50 disabled:opacity-60 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 px-3 py-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50 disabled:opacity-60 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/40 min-h-[38px] touch-manipulation"
                     >
                       {dismissing && (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1333,7 +1333,7 @@ export function PersonInspectorDrawer({
                           ? 'Make changes to enable resending'
                           : undefined
                       }
-                      className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40 min-h-[38px] touch-manipulation"
                     >
                       {submitting ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1351,7 +1351,7 @@ export function PersonInspectorDrawer({
                   type="button"
                   onClick={() => actOnProposal('reject')}
                   disabled={Boolean(proposalBusy)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-60 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-60 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70 min-h-[38px] touch-manipulation"
                 >
                   {proposalBusy === 'reject' ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1363,17 +1363,17 @@ export function PersonInspectorDrawer({
                 <div className="ml-auto flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={onClose}
-                    disabled={Boolean(proposalBusy)}
-                    className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
-                  >
-                    Close
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => actOnProposal('approve')}
-                    disabled={Boolean(proposalBusy)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-60"
+               onClick={onClose}
+                     disabled={Boolean(proposalBusy)}
+                     className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 min-h-[38px] touch-manipulation"
+                   >
+                     Close
+                   </button>
+                   <button
+                     type="button"
+                     onClick={() => actOnProposal('approve')}
+                     disabled={Boolean(proposalBusy)}
+                     className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-60 min-h-[38px] touch-manipulation"
                   >
                     {proposalBusy === 'approve' ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1392,7 +1392,7 @@ export function PersonInspectorDrawer({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                  className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 min-h-[38px] touch-manipulation"
                 >
                   Close
                 </button>
@@ -1408,7 +1408,7 @@ export function PersonInspectorDrawer({
                 onClose();
               }}
               disabled={submitting}
-              className="rounded-full px-3 py-2 text-xs font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-950/40"
+               className="rounded-full px-3 py-2 text-xs font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-950/40 min-h-[38px] touch-manipulation"
             >
               Discard
             </button>
@@ -1418,7 +1418,7 @@ export function PersonInspectorDrawer({
               type="button"
               onClick={handleDelete}
               disabled={submitting}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-950/40"
+               className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-950/40 min-h-[38px] touch-manipulation"
             >
               <Trash2 className="h-3.5 w-3.5" /> Delete
             </button>
@@ -1428,10 +1428,10 @@ export function PersonInspectorDrawer({
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
-            >
-              Cancel
-            </button>
+               className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 min-h-[38px] touch-manipulation"
+             >
+               Cancel
+             </button>
             <button
               type="button"
               onClick={submit}
@@ -1440,7 +1440,7 @@ export function PersonInspectorDrawer({
                 uploading ||
                 (Boolean(turnstileSiteKey) && !turnstileToken)
               }
-              className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-semibold text-parchment transition hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+               className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-semibold text-parchment transition hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 min-h-[38px] touch-manipulation"
             >
               {(submitting || uploading) && (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1748,7 +1748,7 @@ function HistoryTimeline({
 }
 
 const inputClass =
-  'w-full rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm text-ink outline-none transition placeholder:text-ink/30 focus:border-sepia focus:ring-2 focus:ring-sepia/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-sepia';
+  'w-full rounded-xl border border-ink/15 bg-white px-3 py-2 text-base sm:text-sm text-ink outline-none transition placeholder:text-ink/30 focus:border-sepia focus:ring-2 focus:ring-sepia/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-sepia';
 
 function Field({
   label,

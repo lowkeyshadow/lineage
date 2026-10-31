@@ -107,24 +107,24 @@ function LineageCard({
         </span>
       </div>
       <div className="flex items-center gap-2 pt-1">
-        <button
-          type="button"
-          onClick={onOpen}
-          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-ink/15 bg-white px-3 py-2 text-xs font-medium text-ink transition hover:bg-ink/5 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
-        >
-          <LayoutGrid className="h-3.5 w-3.5" />
-          Open
-        </button>
-        {showRemove && (
-          <button
-            type="button"
-            onClick={onRemove}
-            title="Remove from list"
-            className="inline-flex items-center justify-center rounded-full border border-ink/15 bg-white p-2 text-xs font-medium text-ink/60 transition hover:border-red-300 hover:text-red-600 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:border-red-900/60 dark:hover:text-red-400"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        )}
+         <button
+           type="button"
+           onClick={onOpen}
+           className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-ink/15 bg-white px-3 py-2 text-xs font-medium text-ink transition hover:bg-ink/5 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 min-h-[40px] touch-manipulation"
+         >
+           <LayoutGrid className="h-3.5 w-3.5" />
+           Open
+         </button>
+         {showRemove && (
+           <button
+             type="button"
+             onClick={onRemove}
+             title="Remove from list"
+             className="inline-flex min-w-[40px] min-h-[40px] items-center justify-center rounded-full border border-ink/15 bg-white p-2 text-xs font-medium text-ink/60 transition hover:border-red-300 hover:text-red-600 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:border-red-900/60 dark:hover:text-red-400 touch-manipulation"
+           >
+             <Trash2 className="h-3.5 w-3.5" />
+           </button>
+         )}
       </div>
     </div>
   );
@@ -164,7 +164,7 @@ function GuestHistoryCard({
         <button
           type="button"
           onClick={onOpen}
-          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-ink/15 bg-white px-3 py-2 text-xs font-medium text-ink transition hover:bg-ink/5 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-ink/15 bg-white px-3 py-2 text-xs font-medium text-ink transition hover:bg-ink/5 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 min-h-[40px] touch-manipulation"
         >
           <LayoutGrid className="h-3.5 w-3.5" />
           Open
@@ -173,7 +173,7 @@ function GuestHistoryCard({
           type="button"
           onClick={onRemove}
           title="Remove from history"
-          className="inline-flex items-center justify-center rounded-full border border-ink/15 bg-white p-2 text-xs font-medium text-ink/60 transition hover:border-red-300 hover:text-red-600 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:border-red-900/60 dark:hover:text-red-400"
+          className="inline-flex min-w-[40px] min-h-[40px] items-center justify-center rounded-full border border-ink/15 bg-white p-2 text-xs font-medium text-ink/60 transition hover:border-red-300 hover:text-red-600 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:border-red-900/60 dark:hover:text-red-400 touch-manipulation"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>
