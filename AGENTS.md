@@ -220,6 +220,18 @@ Public and shared lineages (`/l/:id`) are optimized for sub-100ms first paint an
 - **SWR Session Storage**: If cached tree data exists in `sessionStorage` (`lineage_tree_<id>`), state is initialized immediately on mount. The tree renders in **0 milliseconds** with zero loading spinner or layout shift.
 - **Parallel Network Requests**: On boot, `api.getTree` is fetched concurrently with `api.getConfig()`, `api.getMe()`, and `api.listLineages()`, eliminating sequential network waterfalls. Redundant duplicate fetches are suppressed.
 
+### Social Preview & Open Graph Architecture (WhatsApp, Telegram, Twitter, iMessage)
+- **Lineage Cover & Share Image (`coverImageKey`)**: Lineage owners and editors can upload and frame a custom landscape preview image (`1200×630`, 1.91:1 aspect ratio) directly from the **Share** modal. Uploads run client-side NSFW checks before saving.
+- **Public Cover Delivery (`GET /api/lineages/:id/cover`)**: A dedicated public media endpoint serving the lineage preview image for social crawlers:
+  - If stored in Cloudflare R2 (`MEDIA_BUCKET`): streams the binary image with `Content-Type: image/jpeg` (or WebP), immutable caching (`public, max-age=31536000, immutable`), and deterministic ETag validation.
+  - If stored in fallback base64 data URIs: parses the binary payload into Uint8Array chunks and streams with `public, max-age=86400`.
+  - If hosted externally: issues a `302 Found` redirect.
+  - If the lineage is `private` or lacks a cover image: returns `404 Not Found` to prevent leaking private tree metadata.
+- **Dynamic Edge Meta Tag Streaming (`HTMLRewriter`)**: When crawlers (WhatsApp, Facebook, Twitter, Slack, Telegram, Discord, Googlebot) or browsers request `/l/:id` (or `/tree/:id`, `/p/:id`):
+  - Cloudflare Worker inspects the requested lineage in D1 serverlessly.
+  - Uses `HTMLRewriter` to dynamically inject `<title>`, `<meta name="description">`, `<meta property="og:title">`, `<meta property="og:description">`, `<meta property="og:image">` (pointing to `${origin}/api/lineages/${lineageId}/cover`), `<meta property="og:image:width" content="1200">`, `<meta property="og:image:height" content="630">`, and `<meta name="twitter:card" content="summary_large_image">`.
+  - Strips any default static Open Graph tags to ensure zero duplicate tag conflicts across all social platforms.
+
 ---
 
 ## 9. Edge Rate Limiting & Anti-Abuse Defense Architecture

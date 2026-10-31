@@ -20,6 +20,8 @@ export async function cropImage(
   area?: Area | null,
   outputWidth = 1200,
   outputHeight = 1600,
+  mimeType: 'image/webp' | 'image/jpeg' = 'image/jpeg',
+  quality = 0.85,
 ): Promise<CroppedImage> {
   const image = await loadImage(src);
 
@@ -36,9 +38,8 @@ export async function cropImage(
   let sHeight = area?.height ?? 0;
 
   if (!sWidth || !sHeight) {
-    // Default to center 3:4 aspect crop if user didn't move the cropper
+    const targetAspect = outputWidth / outputHeight;
     const imgAspect = image.naturalWidth / image.naturalHeight;
-    const targetAspect = 3 / 4;
     if (imgAspect > targetAspect) {
       sHeight = image.naturalHeight;
       sWidth = sHeight * targetAspect;
@@ -66,15 +67,15 @@ export async function cropImage(
     outputHeight,
   );
 
-  const dataUrl = canvas.toDataURL('image/webp', 0.85);
+  const dataUrl = canvas.toDataURL(mimeType, quality);
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (result) => {
         if (result) resolve(result);
         else reject(new Error('Unable to crop image'));
       },
-      'image/webp',
-      0.85,
+      mimeType,
+      quality,
     );
   });
 

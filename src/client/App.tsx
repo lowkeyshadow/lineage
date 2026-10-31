@@ -2116,6 +2116,34 @@ export function App() {
     notify('Visibility updated.', 'success');
   };
 
+  const handleCoverImageChange = useCallback(
+    async (coverImageKey: string | null) => {
+      if (!current) return;
+      if (demoMode) {
+        setCurrent((previous) =>
+          previous ? { ...previous, coverImageKey } : previous,
+        );
+        notify('Cover image updated.', 'success');
+        return;
+      }
+      try {
+        const result = await api.updateLineage(current.id, {
+          coverImageKey,
+        });
+        setCurrent(result.lineage);
+        setLineages((existing) =>
+          existing.map((item) =>
+            item.id === result.lineage.id ? result.lineage : item,
+          ),
+        );
+        notify('Cover image updated.', 'success');
+      } catch (error) {
+        notify(errorMessage(error), 'error');
+      }
+    },
+    [current, demoMode, notify],
+  );
+
   const isAdminOrOwner = role === 'owner' || role === 'admin';
   const activeProposals = isAdminOrOwner ? proposals : myProposals;
   const pendingCount = activeProposals.filter(
@@ -2620,6 +2648,7 @@ export function App() {
         lineage={current}
         canEdit={canEdit}
         onVisibilityChange={handleVisibilityChange}
+        onCoverImageChange={handleCoverImageChange}
       />
 
       {showAdmins && (

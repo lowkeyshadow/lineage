@@ -9,6 +9,12 @@ interface PhotoCropModalProps {
   imageSrc: string | null;
   onClose: () => void;
   onSave: (image: CroppedImage) => void;
+  aspect?: number;
+  title?: string;
+  description?: string;
+  outputWidth?: number;
+  outputHeight?: number;
+  mimeType?: 'image/webp' | 'image/jpeg';
 }
 
 export function PhotoCropModal({
@@ -16,6 +22,12 @@ export function PhotoCropModal({
   imageSrc,
   onClose,
   onSave,
+  aspect = 3 / 4,
+  title = 'Crop portrait',
+  description = 'Frame a crisp 3:4 portrait. This is how the person appears in the tree.',
+  outputWidth = 1200,
+  outputHeight = 1600,
+  mimeType = 'image/webp',
 }: PhotoCropModalProps) {
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
@@ -37,7 +49,7 @@ export function PhotoCropModal({
     setBusy(true);
     setError(null);
     try {
-      const cropped = await cropImage(imageSrc, area);
+      const cropped = await cropImage(imageSrc, area, outputWidth, outputHeight, mimeType);
       onSave(cropped);
       onClose();
     } catch (caught) {
@@ -51,8 +63,8 @@ export function PhotoCropModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Crop portrait"
-      description="Frame a crisp 3:4 portrait. This is how the person appears in the tree."
+      title={title}
+      description={description}
       size="md"
       footer={
         <>
@@ -73,7 +85,7 @@ export function PhotoCropModal({
               image={imageSrc}
               crop={crop}
               zoom={zoom}
-              aspect={3 / 4}
+              aspect={aspect}
               cropShape="rect"
               showGrid
               onCropChange={setCrop}

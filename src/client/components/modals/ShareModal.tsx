@@ -1,8 +1,22 @@
-import { useEffect, useState } from 'react';
-import { Check, Copy, Globe2, Link2, Lock, Users } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Check,
+  Copy,
+  Globe2,
+  Link2,
+  Lock,
+  Loader2,
+  Trash2,
+  Upload,
+  Users,
+} from 'lucide-react';
 import type { Lineage, Visibility } from '../../lib/types';
+import { api } from '../../lib/api';
+import { checkImageNsfw } from '../../lib/nsfwCheck';
 import { cn, getPhotoUrl } from '../../lib/utils';
+import type { CroppedImage } from '../../lib/crop';
 import { Modal, ModalButton } from '../ui/Modal';
+import { PhotoCropModal } from './PhotoCropModal';
 
 interface ShareModalProps {
   open: boolean;
@@ -10,6 +24,7 @@ interface ShareModalProps {
   lineage: Lineage | null;
   canEdit: boolean;
   onVisibilityChange: (visibility: Visibility) => Promise<void>;
+  onCoverImageChange?: (coverImageKey: string | null) => Promise<void>;
 }
 
 const VISIBILITY_OPTIONS: Array<{
@@ -44,16 +59,23 @@ export function ShareModal({
   lineage,
   canEdit,
   onVisibilityChange,
+  onCoverImageChange,
 }: ShareModalProps) {
   const [copied, setCopied] = useState(false);
   const [updating, setUpdating] = useState<Visibility | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [cropOpen, setCropOpen] = useState(false);
+  const [cropSrc, setCropSrc] = useState<string | null>(null);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open) {
       setCopied(false);
       setError(null);
       setUpdating(null);
+      setCropOpen(false);
+      setCropSrc(null);
     }
   }, [open]);
 
@@ -65,6 +87,9 @@ export function ShareModal({
     typeof window !== 'undefined'
       ? `${window.location.origin}/l/${lineage.id}`
       : '';
+
+  const cover = getPhotoUrl(lineage.coverImageKey);
+  const hasCover = Boolean(cover);
 
   const copy = async () => {
     try {
@@ -91,7 +116,65 @@ export function ShareModal({
     }
   };
 
-  const cover = getPhotoUrl(lineage.coverImageKey);
+  const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = () => reject(new Error('Failed to read image'));
+      reader.readAsDataURL(file);
+    });
+    setError(null);
+    try {
+      const result = await checkImageNsfw(dataUrl);
+      if (result.isNsfw) {
+        setError('Image could not be uploaded. Please choose a different photo.');
+        return;
+      }
+    } catch {
+      // graceful pass-through if the NSFW model is unavailable
+    }
+    setCropSrc(dataUrl);
+    setCropOpen(true);
+    event.target.value = '';
+  };
+
+  const handleCropSave = async (cropped: CroppedImage) => {
+    setUploadingCover(true);
+    setError(null);
+    try {
+      const uploaded = await api.uploadMedia(
+        cropped.blob,
+        'share-cover.jpg',
+        lineage.id,
+      );
+      await onCoverImageChange?.(uploaded.key);
+      setCropSrc(null);
+      setCropOpen(false);
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : 'Unable to upload cover image',
+      );
+    } finally {
+      setUploadingCover(false);
+    }
+  };
+
+  const handleRemoveCover = async () => {
+    setError(null);
+    try {
+      await onCoverImageChange?.(null);
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : 'Unable to remove cover image',
+      );
+    }
+  };
+
+  const triggerFileInput = () => {
+    fileInputRef.current?.click();
+  };
 
   return (
     <Modal
@@ -116,7 +199,26 @@ export function ShareModal({
                 className="h-full w-full object-cover opacity-80"
               />
             )}
-            <div className="absolute inset-0 bg-gradient-to-t from-ink/45 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-ink/50 via-transparent to-black/20" />
+
+            {/* Quick action pill on the card itself */}
+            {canEdit && (
+              <button
+                type="button"
+                onClick={triggerFileInput}
+                disabled={uploadingCover}
+                className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/45 hover:bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur border border-white/20 transition disabled:opacity-50"
+                title={hasCover ? 'Change share preview image' : 'Upload share preview image'}
+              >
+                {uploadingCover ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <Upload className="h-3 w-3" />
+                )}
+                {hasCover ? 'Change' : 'Upload image'}
+              </button>
+            )}
+
             <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-3">
               <div>
                 <p className="text-[10px] uppercase tracking-[0.24em] text-parchment/80">
@@ -126,7 +228,7 @@ export function ShareModal({
                   {lineage.name}
                 </h3>
               </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-1 text-[10px] font-medium text-white backdrop-blur">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-1 text-[10px] font-medium text-white backdrop-blur">
                 {lineage.visibility === 'private' ? (
                   <Lock className="h-3 w-3" />
                 ) : lineage.visibility === 'unlisted' ? (
@@ -146,6 +248,54 @@ export function ShareModal({
             <p className="truncate text-xs text-sepia">{publicUrl}</p>
           </div>
         </div>
+
+        {canEdit && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-ink/10 bg-white/70 p-3.5 shadow-sm dark:border-zinc-800 dark:bg-zinc-800/40">
+            <div className="space-y-0.5">
+              <p className="text-xs font-semibold text-ink dark:text-zinc-100">
+                Social preview &amp; cover image
+              </p>
+              <p className="text-[11px] text-ink/60 dark:text-zinc-400">
+                Shown when sharing this lineage on WhatsApp, Telegram, Twitter, and messages.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={triggerFileInput}
+                disabled={uploadingCover}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3 py-1.5 text-xs font-medium text-parchment shadow-sm transition hover:bg-ink/90 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+              >
+                {uploadingCover ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Upload className="h-3.5 w-3.5" />
+                )}
+                {hasCover ? 'Change image' : 'Upload image'}
+              </button>
+              {hasCover && (
+                <button
+                  type="button"
+                  onClick={handleRemoveCover}
+                  disabled={uploadingCover}
+                  title="Remove preview image"
+                  className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-100 disabled:opacity-50 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/60"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Remove
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          hidden
+          onChange={handleFileSelect}
+        />
 
         <div className="flex gap-2">
           <input
@@ -213,6 +363,21 @@ export function ShareModal({
           </p>
         )}
       </div>
+
+      {cropOpen && (
+        <PhotoCropModal
+          open={cropOpen}
+          imageSrc={cropSrc}
+          onClose={() => setCropOpen(false)}
+          onSave={handleCropSave}
+          aspect={1200 / 630}
+          outputWidth={1200}
+          outputHeight={630}
+          mimeType="image/jpeg"
+          title="Crop share preview image"
+          description="Frame a landscape cover image. This is shown when sharing this lineage on WhatsApp, Twitter, and messages."
+        />
+      )}
     </Modal>
   );
 }

@@ -4,6 +4,7 @@ import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 import { secureHeaders } from 'hono/secure-headers';
 import { getCookie } from 'hono/cookie';
+import { eq } from 'drizzle-orm';
 import authRoutes from './routes/auth';
 import lineageRoutes from './routes/lineages';
 import proposalRoutes from './routes/proposals';
@@ -11,6 +12,7 @@ import mediaRoutes from './routes/media';
 import personRoutes from './routes/persons';
 import billingRoutes from './routes/billing';
 import { createDb } from './db';
+import { lineages } from './db/schema';
 import { SESSION_COOKIE, readSession } from './lib/auth';
 import { globalApiLimiter } from './lib/rateLimit';
 import type { AppEnv } from './types';
@@ -78,6 +80,23 @@ app.route('/api/media', mediaRoutes);
 app.route('/api', proposalRoutes);
 app.route('/api', billingRoutes);
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+const LINEAGE_PATH_PREFIXES = ['/l/', '/tree/', '/p/'];
+
+function parseLineageId(pathname: string): string | null {
+  const segments = pathname.split('/').filter(Boolean);
+  const last = segments[segments.length - 1];
+  return last || null;
+}
+
 app.notFound(async (c) => {
   const url = new URL(c.req.url);
   if (url.pathname.startsWith('/api/')) {
@@ -102,6 +121,101 @@ app.notFound(async (c) => {
   const indexResp = await c.env.ASSETS.fetch(new Request(indexUrl.toString(), c.req.raw));
   const headers = new Headers(indexResp.headers);
   headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+
+  const isLineageRoute = LINEAGE_PATH_PREFIXES.some((prefix) =>
+    url.pathname.startsWith(prefix),
+  );
+
+  if (isLineageRoute && indexResp.status !== 404) {
+    const lineageId = parseLineageId(url.pathname);
+    if (lineageId) {
+      const lineage = await c.var.db
+        .select({
+          name: lineages.name,
+          description: lineages.description,
+          coverImageKey: lineages.coverImageKey,
+          visibility: lineages.visibility,
+        })
+        .from(lineages)
+        .where(eq(lineages.id, lineageId))
+        .get();
+
+      if (lineage) {
+        const isPrivate = lineage.visibility === 'private';
+        const title = isPrivate
+          ? 'Private Lineage – Lineage'
+          : `${lineage.name} – Lineage`;
+        const description = isPrivate
+          ? 'This family tree is private. Sign in to view if you are an invited collaborator.'
+          : lineage.description ??
+            'A collaborative family tree, preserved one story at a time.';
+        const imageUrl = isPrivate
+          ? null
+          : lineage.coverImageKey
+            ? lineage.coverImageKey.startsWith('http')
+              ? lineage.coverImageKey
+              : `${url.origin}/api/lineages/${lineageId}/cover`
+            : null;
+
+        const ogImageTags = imageUrl
+          ? `<meta property="og:image" content="${escapeHtml(imageUrl)}" />
+<meta property="og:image:alt" content="${escapeHtml(title)}" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="${escapeHtml(title)}" />
+<meta name="twitter:description" content="${escapeHtml(description)}" />
+<meta name="twitter:image" content="${escapeHtml(imageUrl)}" />`
+          : `<meta name="twitter:card" content="summary" />
+<meta name="twitter:title" content="${escapeHtml(title)}" />
+<meta name="twitter:description" content="${escapeHtml(description)}" />`;
+
+        const rewriter = new HTMLRewriter()
+          .on('title', {
+            element(element) {
+              element.setInnerContent(escapeHtml(title));
+            },
+          })
+          .on('meta[name="description"]', {
+            element(element) {
+              element.setAttribute('content', description);
+            },
+          })
+          .on('meta[property^="og:"]', {
+            element(element) {
+              element.remove();
+            },
+          })
+          .on('meta[name^="twitter:"]', {
+            element(element) {
+              element.remove();
+            },
+          })
+          .on('head', {
+            element(element) {
+              element.append(
+                `\n<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Lineage" />
+<meta property="og:url" content="${escapeHtml(url.href)}" />
+<meta property="og:title" content="${escapeHtml(title)}" />
+<meta property="og:description" content="${escapeHtml(description)}" />
+${ogImageTags}`,
+                { html: true },
+              );
+            },
+          });
+
+        return rewriter.transform(
+          new Response(indexResp.body, {
+            status: indexResp.status,
+            statusText: indexResp.statusText,
+            headers,
+          }),
+        );
+      }
+    }
+  }
+
   return new Response(indexResp.body, {
     status: indexResp.status,
     statusText: indexResp.statusText,
