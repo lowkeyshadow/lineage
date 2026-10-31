@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { getLineageAccess, requireLineageAdmin } from '../lib/access';
 import { requireUser } from '../lib/auth';
+import { mediaUploadLimiter } from '../lib/rateLimit';
 import type { AppEnv } from '../types';
 
 const media = new Hono<AppEnv>();
@@ -28,7 +29,7 @@ function decodeKey(rawKey: string): string {
   return key;
 }
 
-media.post('/', async (c) => {
+media.post('/', mediaUploadLimiter, async (c) => {
   const user = c.var.user;
 
   const form = await c.req.formData();

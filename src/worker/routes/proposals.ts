@@ -6,14 +6,17 @@ import {
   proposalChanges,
   proposals,
   relationships,
+  users,
 } from '../db/schema';
 import {
+  canViewLineage,
   getLineageAccess,
   requireLineageAdmin,
   requireLineagePermission,
 } from '../lib/access';
 import { requireUser } from '../lib/auth';
 import { verifyTurnstile } from '../lib/turnstile';
+import { proposalSubmissionLimiter } from '../lib/rateLimit';
 import type { Db } from '../db';
 import type { AppEnv } from '../types';
 
@@ -405,7 +408,7 @@ async function buildApplyStatements(
   return statements;
 }
 
-proposalsRoute.post('/lineages/:lineageId/proposals', async (c) => {
+proposalsRoute.post('/lineages/:lineageId/proposals', proposalSubmissionLimiter, async (c) => {
   const { db, user } = c.var;
 
   const access = await getLineageAccess(
@@ -589,6 +592,96 @@ proposalsRoute.get('/lineages/:lineageId/proposals', async (c) => {
   return c.json({ proposals: enriched });
 });
 
+proposalsRoute.get('/lineages/:lineageId/my-proposals', async (c) => {
+  const actor = requireUser(c);
+  const { db } = c.var;
+  const lineageId = c.req.param('lineageId');
+  const access = await getLineageAccess(db, lineageId, actor.id);
+  if (!access || !canViewLineage(access)) {
+    throw new HTTPException(404, { message: 'Lineage not found' });
+  }
+
+  const rows = await db
+    .select({
+      proposal: proposals,
+      reviewerName: users.name,
+      reviewerEmail: users.email,
+      reviewerAvatarUrl: users.avatarUrl,
+    })
+    .from(proposals)
+    .leftJoin(users, eq(proposals.reviewedBy, users.id))
+    .where(
+      and(eq(proposals.lineageId, access.lineage.id), eq(proposals.userId, actor.id)),
+    )
+    .orderBy(desc(proposals.createdAt));
+
+  const proposalIds = rows.map((row) => row.proposal.id);
+  const allChanges =
+    proposalIds.length > 0
+      ? await db
+          .select()
+          .from(proposalChanges)
+          .where(inArray(proposalChanges.proposalId, proposalIds))
+          .orderBy(asc(proposalChanges.createdAt))
+      : [];
+
+  const changesByProposalId = new Map<string, typeof allChanges>();
+  for (const change of allChanges) {
+    const list = changesByProposalId.get(change.proposalId) ?? [];
+    list.push(change);
+    changesByProposalId.set(change.proposalId, list);
+  }
+
+  const safePayload = (raw: unknown): Record<string, unknown> => {
+    if (!raw) return {};
+    if (typeof raw === 'string') {
+      try {
+        const parsed = JSON.parse(raw);
+        return typeof parsed === 'object' && parsed !== null ? parsed : {};
+      } catch {
+        return {};
+      }
+    }
+    return typeof raw === 'object' && raw !== null
+      ? (raw as Record<string, unknown>)
+      : {};
+  };
+
+  const enriched = rows.map(({ proposal, reviewerName, reviewerEmail, reviewerAvatarUrl }) => ({
+    ...proposal,
+    reviewerName: reviewerName ?? null,
+    reviewerEmail: reviewerEmail ?? null,
+    reviewerAvatarUrl: reviewerAvatarUrl ?? null,
+    changes: (changesByProposalId.get(proposal.id) ?? []).map((ch) => ({
+      ...ch,
+      payload: safePayload(ch.payload),
+    })),
+  }));
+
+  return c.json({ proposals: enriched });
+});
+
+proposalsRoute.delete('/lineages/:lineageId/my-proposals/:id', async (c) => {
+  const actor = requireUser(c);
+  const { db } = c.var;
+  const access = await getLineageAccess(db, c.req.param('lineageId'), actor.id);
+  if (!access || !canViewLineage(access)) {
+    throw new HTTPException(404, { message: 'Lineage not found' });
+  }
+
+  await db
+    .delete(proposals)
+    .where(
+      and(
+        eq(proposals.id, c.req.param('id')),
+        eq(proposals.lineageId, access.lineage.id),
+        eq(proposals.userId, actor.id),
+      ),
+    );
+
+  return c.json({ ok: true });
+});
+
 proposalsRoute.get('/proposals/:id', async (c) => {
   const { db } = c.var;
   const proposal = await db
@@ -639,6 +732,14 @@ proposalsRoute.post('/proposals/:id/approve', async (c) => {
     });
   }
 
+  let body: { note?: unknown } = {};
+  try {
+    body = await c.req.json();
+  } catch {
+    body = {};
+  }
+  const note = optionalString(body.note, 'Note', 2000);
+
   const changes = await db
     .select()
     .from(proposalChanges)
@@ -660,10 +761,10 @@ proposalsRoute.post('/proposals/:id/approve', async (c) => {
   statements.push(
     c.env.DB.prepare(
       `UPDATE proposals
-         SET status = 'approved', reviewed_by = ?, reviewed_at = unixepoch(),
-             updated_at = unixepoch()
+         SET status = 'approved', review_note = ?, reviewed_by = ?,
+             reviewed_at = unixepoch(), updated_at = unixepoch()
        WHERE id = ? AND status = 'pending'`,
-    ).bind(actor.id, proposal.id),
+    ).bind(note, actor.id, proposal.id),
   );
 
   try {
@@ -716,19 +817,22 @@ proposalsRoute.post('/proposals/:id/reject', async (c) => {
     });
   }
 
-  let body: { reason?: unknown } = {};
+  let body: { reason?: unknown; note?: unknown } = {};
   try {
     body = await c.req.json();
   } catch {
     body = {};
   }
-  const reason = optionalString(body.reason, 'Reason', 1000);
+  const message =
+    optionalString(body.reason, 'Reason', 1000) ??
+    optionalString(body.note, 'Note', 2000);
 
   const updated = await db
     .update(proposals)
     .set({
       status: 'rejected',
-      rejectReason: reason,
+      rejectReason: message,
+      reviewNote: message,
       reviewedBy: actor.id,
       reviewedAt: new Date(),
       updatedAt: new Date(),

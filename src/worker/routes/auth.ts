@@ -12,9 +12,12 @@ import {
   requireUser,
   setStateCookie,
 } from '../lib/auth';
+import { authLimiter } from '../lib/rateLimit';
 import type { AppEnv } from '../types';
 
 const auth = new Hono<AppEnv>();
+
+auth.use('*', authLimiter);
 
 interface GoogleProfile {
   id: string;

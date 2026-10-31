@@ -15,6 +15,7 @@ import {
   requireLineagePermission,
 } from '../lib/access';
 import { requireUser } from '../lib/auth';
+import { treeMutationLimiter } from '../lib/rateLimit';
 import type { AppEnv } from '../types';
 
 const personsRoute = new Hono<AppEnv>();
@@ -106,7 +107,7 @@ function normalizePerson(payload: PersonInput) {
   };
 }
 
-personsRoute.post('/:lineageId/persons', async (c) => {
+personsRoute.post('/:lineageId/persons', treeMutationLimiter, async (c) => {
   const access = requireLineagePermission(
     await getLineageAccess(
       c.var.db,
@@ -206,7 +207,7 @@ personsRoute.post('/:lineageId/persons', async (c) => {
   return c.json({ person }, 201);
 });
 
-personsRoute.patch('/:lineageId/persons/:personId', async (c) => {
+personsRoute.patch('/:lineageId/persons/:personId', treeMutationLimiter, async (c) => {
   const access = requireLineagePermission(
     await getLineageAccess(
       c.var.db,
@@ -327,7 +328,7 @@ personsRoute.get('/:lineageId/persons/:personId/history', async (c) => {
   return c.json({ history });
 });
 
-personsRoute.delete('/:lineageId/persons/:personId', async (c) => {
+personsRoute.delete('/:lineageId/persons/:personId', treeMutationLimiter, async (c) => {
   const access = requireLineagePermission(
     await getLineageAccess(
       c.var.db,
@@ -493,6 +494,7 @@ personsRoute.delete('/:lineageId/bin', async (c) => {
 
 personsRoute.post(
   '/:lineageId/relationships',
+  treeMutationLimiter,
   async (c) => {
     const access = requireLineagePermission(
       await getLineageAccess(
@@ -586,6 +588,7 @@ personsRoute.post(
 
 personsRoute.delete(
   '/:lineageId/relationships/:relationshipId',
+  treeMutationLimiter,
   async (c) => {
     const access = requireLineagePermission(
       await getLineageAccess(

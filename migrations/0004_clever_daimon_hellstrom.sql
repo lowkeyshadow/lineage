@@ -1,0 +1,1 @@
+ALTER TABLE `proposals` ADD `review_note` text;

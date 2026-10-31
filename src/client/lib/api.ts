@@ -187,10 +187,10 @@ export const api = {
       `/api/proposals/${proposalId}`,
     ),
 
-  approveProposal: (proposalId: string) =>
+  approveProposal: (proposalId: string, note?: string) =>
     request<{ proposal: Proposal; appliedChanges: number }>(
       `/api/proposals/${proposalId}/approve`,
-      { method: 'POST' },
+      { method: 'POST', body: JSON.stringify({ note }) },
     ),
 
   rejectProposal: (proposalId: string, reason?: string) =>
@@ -198,6 +198,17 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ reason }),
     }),
+
+  getMyProposals: (lineageId: string) =>
+    request<{ proposals: Proposal[] }>(
+      `/api/lineages/${lineageId}/my-proposals`,
+    ),
+
+  dismissMyProposal: (lineageId: string, proposalId: string) =>
+    request<{ ok: boolean }>(
+      `/api/lineages/${lineageId}/my-proposals/${proposalId}`,
+      { method: 'DELETE' },
+    ),
 
   submitProposal: (
     lineageId: string,

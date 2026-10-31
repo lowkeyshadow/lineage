@@ -53,6 +53,8 @@ export interface Person {
   draftAnchorId?: string;
   hasPendingUpdate?: boolean;
   isProposedNew?: boolean;
+  isProposedRejected?: boolean;
+  hasRejectedUpdate?: boolean;
   pendingProposal?: Proposal;
 }
 
@@ -91,6 +93,10 @@ export interface Proposal {
   reviewedBy: string | null;
   reviewedAt: string | null;
   rejectReason: string | null;
+  reviewNote?: string | null;
+  reviewerName?: string | null;
+  reviewerEmail?: string | null;
+  reviewerAvatarUrl?: string | null;
   createdAt: string;
   updatedAt: string;
   changes?: ProposalChange[];

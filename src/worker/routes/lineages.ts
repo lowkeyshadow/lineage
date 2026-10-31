@@ -11,6 +11,7 @@ import {
   requireLineageView,
 } from '../lib/access';
 import { requireUser } from '../lib/auth';
+import { lineageCreationLimiter } from '../lib/rateLimit';
 import type { AppEnv } from '../types';
 
 const lineagesRoute = new Hono<AppEnv>();
@@ -93,7 +94,7 @@ lineagesRoute.get('/', async (c) => {
   });
 });
 
-lineagesRoute.post('/', async (c) => {
+lineagesRoute.post('/', lineageCreationLimiter, async (c) => {
   const user = requireUser(c);
   const { db } = c.var;
 

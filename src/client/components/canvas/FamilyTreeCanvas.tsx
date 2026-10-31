@@ -90,6 +90,8 @@ export function FamilyTreeCanvas({
           draftLabel: person.draftLabel,
           hasPendingUpdate: person.hasPendingUpdate,
           isProposedNew: person.isProposedNew,
+          isProposedRejected: person.isProposedRejected,
+          hasRejectedUpdate: person.hasRejectedUpdate,
           pendingProposal: person.pendingProposal,
           onAddRelation,
           onOpenPerson,

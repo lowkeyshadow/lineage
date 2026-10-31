@@ -43,8 +43,9 @@ interface PersonInspectorDrawerProps {
   relationships: Relationship[];
   proposal?: Proposal | null;
   isAdminOrOwner?: boolean;
-  onApproveProposal?: (proposalId: string) => Promise<void>;
-  onRejectProposal?: (proposalId: string) => Promise<void>;
+  onApproveProposal?: (proposalId: string, note?: string) => Promise<void>;
+  onRejectProposal?: (proposalId: string, reason?: string) => Promise<void>;
+  onDismissProposal?: (proposalId: string) => Promise<void> | void;
   onSavePerson: (
     draft: PersonDraft,
     anchorPersonId: string | null,
@@ -134,6 +135,7 @@ export function PersonInspectorDrawer({
   isAdminOrOwner = false,
   onApproveProposal,
   onRejectProposal,
+  onDismissProposal,
   onSavePerson,
   onSaveEdits,
   onDeletePerson,
@@ -153,6 +155,8 @@ export function PersonInspectorDrawer({
     null,
   );
   const [proposalError, setProposalError] = useState<string | null>(null);
+  const [reviewMessage, setReviewMessage] = useState('');
+  const [dismissing, setDismissing] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [history, setHistory] = useState<PersonHistoryEntry[] | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -282,6 +286,8 @@ export function PersonInspectorDrawer({
     setTurnstileToken(null);
     setProposalBusy(null);
     setProposalError(null);
+    setReviewMessage('');
+    setDismissing(false);
     setHistoryOpen(false);
     setHistory(null);
     setHistoryError(null);
@@ -413,11 +419,12 @@ export function PersonInspectorDrawer({
     if (!proposal || proposalBusy) return;
     setProposalBusy(action);
     setProposalError(null);
+    const message = reviewMessage.trim();
     try {
       if (action === 'approve') {
-        await onApproveProposal?.(proposal.id);
+        await onApproveProposal?.(proposal.id, message || undefined);
       } else {
-        await onRejectProposal?.(proposal.id);
+        await onRejectProposal?.(proposal.id, message || undefined);
       }
       onClose();
     } catch (caught) {
@@ -428,6 +435,24 @@ export function PersonInspectorDrawer({
       );
     } finally {
       setProposalBusy(null);
+    }
+  };
+
+  const dismissRejectedProposal = async () => {
+    if (!proposal || !onDismissProposal || dismissing) return;
+    setDismissing(true);
+    setProposalError(null);
+    try {
+      await onDismissProposal(proposal.id);
+      onClose();
+    } catch (caught) {
+      setProposalError(
+        caught instanceof Error
+          ? caught.message
+          : 'Unable to dismiss this proposal',
+      );
+    } finally {
+      setDismissing(false);
     }
   };
 
@@ -565,12 +590,18 @@ export function PersonInspectorDrawer({
                 <span
                   className={cn(
                     'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
-                    person?.isProposedNew
-                      ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300'
-                      : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
+                    proposal.status === 'rejected'
+                      ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
+                      : person?.isProposedNew
+                        ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300'
+                        : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
                   )}
                 >
-                  {person?.isProposedNew ? 'Proposed relative' : 'Proposed edit'}
+                  {proposal.status === 'rejected'
+                    ? 'Rejected'
+                    : person?.isProposedNew
+                      ? 'Proposed relative'
+                      : 'Proposed edit'}
                 </span>
               )}
             </div>
@@ -663,6 +694,64 @@ export function PersonInspectorDrawer({
                   {proposalError && (
                     <p className="mt-2 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
                       {proposalError}
+                    </p>
+                  )}
+                  {isAdminOrOwner && proposal.status === 'pending' && (
+                    <label className="mt-2 block space-y-1">
+                      <span className="text-[10px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
+                        Message to submitter (optional)
+                      </span>
+                      <textarea
+                        value={reviewMessage}
+                        onChange={(event) => setReviewMessage(event.target.value)}
+                        rows={2}
+                        placeholder="Add context for the contributor…"
+                        className={cn(inputClass, 'resize-none')}
+                      />
+                    </label>
+                  )}
+                </div>
+              )}
+
+              {proposal && proposal.status === 'rejected' && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+                  <p className="font-semibold">Proposal rejected</p>
+                  {(proposal.reviewNote || proposal.rejectReason) && (
+                    <p className="mt-1 whitespace-pre-wrap">
+                      Note from reviewer: {proposal.reviewNote ?? proposal.rejectReason}
+                    </p>
+                  )}
+                  {(proposal.reviewerName ||
+                    proposal.reviewerEmail ||
+                    proposal.reviewedAt) && (
+                    <p className="mt-1 text-[10px] text-rose-700/70 dark:text-rose-300/70">
+                      {proposal.reviewerName ??
+                        proposal.reviewerEmail ??
+                        'A lineage admin'}
+                      {proposal.reviewedAt
+                        ? ` · ${new Date(proposal.reviewedAt).toLocaleString()}`
+                        : ''}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {proposal && proposal.status === 'approved' && proposal.reviewNote && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+                  <p className="font-semibold">Proposal approved</p>
+                  <p className="mt-1 whitespace-pre-wrap">
+                    Note from reviewer: {proposal.reviewNote}
+                  </p>
+                  {(proposal.reviewerName ||
+                    proposal.reviewerEmail ||
+                    proposal.reviewedAt) && (
+                    <p className="mt-1 text-[10px] text-emerald-700/70 dark:text-emerald-300/70">
+                      {proposal.reviewerName ??
+                        proposal.reviewerEmail ??
+                        'A lineage admin'}
+                      {proposal.reviewedAt
+                        ? ` · ${new Date(proposal.reviewedAt).toLocaleString()}`
+                        : ''}
                     </p>
                   )}
                 </div>
@@ -1075,7 +1164,36 @@ export function PersonInspectorDrawer({
               </div>
             </>
           ) : proposal ? (
-            isAdminOrOwner ? (
+            proposal.status === 'rejected' ? (
+              <div className="flex w-full items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400">
+                  <X className="h-3.5 w-3.5" /> Proposal rejected
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    disabled={dismissing}
+                    className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                  >
+                    Close
+                  </button>
+                  {onDismissProposal && (
+                    <button
+                      type="button"
+                      onClick={dismissRejectedProposal}
+                      disabled={dismissing}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:opacity-60"
+                    >
+                      {dismissing && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      )}
+                      Dismiss proposal
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : isAdminOrOwner ? (
               <>
                 <button
                   type="button"

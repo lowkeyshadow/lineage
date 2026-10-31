@@ -12,6 +12,8 @@ export interface PersonNodeData extends Record<string, unknown> {
   draftLabel?: string;
   hasPendingUpdate?: boolean;
   isProposedNew?: boolean;
+  isProposedRejected?: boolean;
+  hasRejectedUpdate?: boolean;
   pendingProposal?: Proposal;
   onAddRelation: (
     anchorPersonId: string,
@@ -79,11 +81,17 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
     draftLabel,
     hasPendingUpdate,
     isProposedNew,
+    isProposedRejected: dataIsProposedRejected,
+    hasRejectedUpdate: dataHasRejectedUpdate,
     onAddRelation,
     onOpenPerson,
   } = data;
   const image = personImage(person);
   const isDeceased = Boolean(person.deathDate);
+  const isProposedRejected =
+    Boolean(dataIsProposedRejected) || Boolean(person.isProposedRejected);
+  const hasRejectedUpdate =
+    Boolean(dataHasRejectedUpdate) || Boolean(person.hasRejectedUpdate);
 
   const choose = (side: Side, option: RelationOption) => {
     setOpenMenu(null);
@@ -272,11 +280,19 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
         className={cn(
           'relative flex w-full flex-col overflow-hidden rounded-2xl border bg-white text-left transition dark:bg-zinc-900',
           'shadow-[0_10px_30px_-18px_rgba(27,26,23,0.55)] hover:shadow-[0_18px_40px_-20px_rgba(27,26,23,0.6)] dark:shadow-black/40',
-          hasPendingUpdate &&
+          (isProposedRejected || hasRejectedUpdate) &&
+            'border-rose-500 ring-2 ring-rose-400/50 shadow-rose-500/30 bg-rose-50/40 dark:bg-rose-950/30',
+          !isProposedRejected &&
+            !hasRejectedUpdate &&
+            hasPendingUpdate &&
             'border-emerald-500 ring-2 ring-emerald-400/50 shadow-emerald-500/30 animate-pulse hover:animate-none',
-          isProposedNew &&
+          !isProposedRejected &&
+            !hasRejectedUpdate &&
+            isProposedNew &&
             'border-sky-500 ring-2 ring-sky-400/50 shadow-sky-500/30 bg-sky-50/40 dark:bg-sky-950/30 animate-pulse hover:animate-none',
-          !hasPendingUpdate &&
+          !isProposedRejected &&
+            !hasRejectedUpdate &&
+            !hasPendingUpdate &&
             !isProposedNew &&
             (selected
               ? 'border-sepia ring-2 ring-sepia/30'
@@ -318,12 +334,22 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
           <p className="mt-1 text-[11px] tracking-wide text-ink/60 dark:text-zinc-400">
             {lifeSpan(person)}
           </p>
-          {hasPendingUpdate && (
+          {isProposedRejected && (
+            <p className="mt-1.5 inline-flex rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-medium text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+              Proposal rejected
+            </p>
+          )}
+          {!isProposedRejected && hasRejectedUpdate && (
+            <p className="mt-1.5 inline-flex rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-medium text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+              Edit rejected
+            </p>
+          )}
+          {!isProposedRejected && !hasRejectedUpdate && hasPendingUpdate && (
             <p className="mt-1.5 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
               Proposed edit
             </p>
           )}
-          {isProposedNew && (
+          {!isProposedRejected && !hasRejectedUpdate && isProposedNew && (
             <p className="mt-1.5 inline-flex rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-sky-950/50 dark:text-sky-300">
               Proposed relative
             </p>

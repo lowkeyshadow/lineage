@@ -205,6 +205,7 @@ export const proposals = sqliteTable(
     }),
     reviewedAt: integer('reviewed_at', { mode: 'timestamp' }),
     rejectReason: text('reject_reason'),
+    reviewNote: text('review_note'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

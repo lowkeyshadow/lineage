@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
+  ClipboardList,
   Home,
   LayoutGrid,
   LogOut,
@@ -33,6 +34,9 @@ interface NavbarProps {
   canDelete: boolean;
   binCount: number;
   unseenBinCount?: number;
+  myProposalPendingCount?: number;
+  myProposalRejectedCount?: number;
+  onOpenMyProposals?: () => void;
   onGoHome: () => void;
   onGoLanding?: () => void;
   onSelectLineage: (lineageId: string) => void;
@@ -62,6 +66,9 @@ export function Navbar({
   canDelete,
   binCount,
   unseenBinCount = 0,
+  myProposalPendingCount = 0,
+  myProposalRejectedCount = 0,
+  onOpenMyProposals,
   onGoHome,
   onGoLanding,
   onSelectLineage,
@@ -302,6 +309,33 @@ export function Navbar({
               <span className="hidden lg:inline">Relationships</span>
             </button>
 
+            {user && onOpenMyProposals && (
+              <button
+                type="button"
+                onClick={onOpenMyProposals}
+                title="My proposals"
+                className="relative inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+              >
+                <ClipboardList className="h-4 w-4" />
+                <span className="hidden lg:inline">My proposals</span>
+                {(myProposalRejectedCount > 0 ||
+                  myProposalPendingCount > 0) && (
+                  <span
+                    className={cn(
+                      'absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none text-white',
+                      myProposalRejectedCount > 0
+                        ? 'bg-rose-600'
+                        : 'bg-amber-500',
+                    )}
+                  >
+                    {myProposalRejectedCount > 0
+                      ? myProposalRejectedCount
+                      : myProposalPendingCount}
+                  </span>
+                )}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onShare}
@@ -406,6 +440,36 @@ export function Navbar({
                 </p>
               </div>
               <div className="pt-1">
+                {current && onOpenMyProposals && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onOpenMyProposals();
+                    }}
+                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                  >
+                    <span className="flex items-center gap-2">
+                      <ClipboardList className="h-3.5 w-3.5 text-ink/60 dark:text-zinc-400" />
+                      <span>My proposals</span>
+                    </span>
+                    {(myProposalRejectedCount > 0 ||
+                      myProposalPendingCount > 0) && (
+                      <span
+                        className={cn(
+                          'flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none text-white',
+                          myProposalRejectedCount > 0
+                            ? 'bg-rose-600'
+                            : 'bg-amber-500',
+                        )}
+                      >
+                        {myProposalRejectedCount > 0
+                          ? myProposalRejectedCount
+                          : myProposalPendingCount}
+                      </span>
+                    )}
+                  </button>
+                )}
                 {canDelete && current && (
                   <button
                     type="button"

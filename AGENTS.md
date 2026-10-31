@@ -108,12 +108,29 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 - **Proposal Isolation**: Regular members and anonymous visitors NEVER see other users' pending proposals; they see only confirmed, approved lineage nodes, plus their own submitted proposals (see Contributor Proposal Persistence below).
 
 ### Contributor Proposal Persistence & Live Canvas Feedback
-- **Submitted Proposal Retained on Canvas**: When a non-admin (logged-in member or guest) submits a proposal (either creating a new relative or editing an existing person), the proposed change does NOT vanish. It renders immediately on their canvas in blinking pulsing styling (`animate-pulse hover:animate-none`):
-  - **Proposed Relative**: Sky blue card with "Proposed relative" badge connected to its anchor relative.
-  - **Proposed Edit**: Emerald green glowing ring on the person's card with "Proposed edit" badge.
-- **In-Drawer Contributor View**: Clicking their own proposed node opens the standard avatar inspector drawer displaying their proposed fields and photo diff, with a footer stating *"Pending review by admin"* alongside a *"Close"* button (Approve and Reject buttons remain strictly admin-only).
+- **Submitted Proposal Retained on Canvas**: When a non-admin (logged-in member or guest) submits a proposal (either creating a new relative or editing an existing person), the proposed change does NOT vanish.
+  - **Pending State**:
+    - **Proposed Relative**: Sky blue card with "Proposed relative" badge connected to its anchor relative (`animate-pulse hover:animate-none`).
+    - **Proposed Edit**: Emerald green glowing ring on the person's card with "Proposed edit" badge (`animate-pulse hover:animate-none`).
+  - **Rejected State (Red/Rose Border & Dismissal)**:
+    - If an admin rejects a proposal, it renders on the contributor's canvas with a **rose/red border & glowing ring** (`border-rose-500 ring-2 ring-rose-400/50 shadow-rose-500/30 bg-rose-50/40 dark:bg-rose-950/30`) and a *"Proposal rejected"* (or *"Edit rejected"*) badge without pulsing.
+    - Clicking the card opens the inspector displaying:
+      - Rose rejection alert with reviewer name, timestamp, and optional reviewer note/message (`proposal.reviewNote ?? proposal.rejectReason`).
+      - A **"Dismiss proposal"** action that immediately removes the rejected proposal from canvas, local cache, and server database (`DELETE /api/lineages/:id/my-proposals/:id`).
+- **In-Drawer Contributor View & Reviewer Feedback**:
+  - For pending proposals: displays *"Pending review by admin"* alongside a *"Close"* button.
+  - For approved proposals: when opened, displays an emerald callout with reviewer note/message if provided by the reviewer.
+  - For rejected proposals: displays the rejection message and a *"Dismiss proposal"* button.
+- **Reviewer Message Input (Admins & Owners)**:
+  - When reviewing pending proposals, the right-side inspector provides an optional *"Message to submitter (optional)"* text field.
+  - The reviewer's note is attached atomically upon clicking **Approve** or **Reject** and persisted in `proposals.review_note` and `proposals.reject_reason`.
+- **"My Proposals" Modal & History Interface**:
+  - Authenticated contributors access a dedicated **"My proposals"** button in the top navbar and user profile dropdown.
+  - Features real-time status badge indicators (rose badge if rejected proposals exist, amber if pending).
+  - Provides filter tabs (*All*, *Pending*, *Approved*, *Rejected*), submission timestamps, reviewer messages, "View on canvas" navigation, and "Dismiss" for rejected proposals.
+  - Backed by `GET /api/lineages/:id/my-proposals` which joins reviewer metadata and change payloads.
 - **Session & Refresh Persistence Rules**:
-  - **Logged-In Contributor**: Their submitted proposals persist in `localStorage` under `lineage_my_proposals_${lineageId}_${userId}` so across page refreshes their proposed cards remain visible until an admin approves them.
+  - **Logged-In Contributor**: Their submitted proposals are synchronized with `GET /api/lineages/:id/my-proposals` and backed by `localStorage` under `lineage_my_proposals_${lineageId}_${userId}`. Across page reloads, pending and rejected proposals remain visible until approved or dismissed.
   - **Anonymous Guest**: Proposals exist strictly in memory for the duration of the page session. If the guest refreshes the page, the proposals are automatically cleared.
 - **Auto-Pruning on Approval**: When official tree data loads from the server and includes an approved person or update, matching locally tracked proposals are automatically pruned from client storage.
 
@@ -187,4 +204,44 @@ Public and shared lineages (`/l/:id`) are optimized for sub-100ms first paint an
 - **Synchronous Path Extraction**: The router parses the target lineage ID directly from the URL pathname (`/l/:id`) before React's first render.
 - **SWR Session Storage**: If cached tree data exists in `sessionStorage` (`lineage_tree_<id>`), state is initialized immediately on mount. The tree renders in **0 milliseconds** with zero loading spinner or layout shift.
 - **Parallel Network Requests**: On boot, `api.getTree` is fetched concurrently with `api.getConfig()`, `api.getMe()`, and `api.listLineages()`, eliminating sequential network waterfalls. Redundant duplicate fetches are suppressed.
+
+---
+
+## 9. Edge Rate Limiting & Anti-Abuse Defense Architecture
+
+To protect Cloudflare D1 compute, R2 storage budgets, and upstream resources from scripted abuse, scrapers, and denial-of-service loops, the backend enforces a multi-tier sliding-window rate limiter in [`src/worker/lib/rateLimit.ts`](./src/worker/lib/rateLimit.ts).
+
+### Dual-Window Sliding Architecture
+Every rate limiter enforces two concurrent windows:
+1. **Short Burst Window** (2–5 seconds): Blunts fast scripted bursts (e.g. loops firing 100 req/sec).
+2. **Sustained Window** (60 seconds to 10 minutes): Governs throughput across normal human activity.
+
+### Human Capability Limits Matrix
+
+| Endpoint Scope | Target Route | Guest Limit | Member Limit | Admin Limit | Owner Limit | Key Identity |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Media Uploads** | `POST /api/media` | **Burst:** 1 / 3s<br>**Window:** 3 / min | **Burst:** 2 / 5s<br>**Window:** 8 / min | **Burst:** 3 / 5s<br>**Window:** 15 / min | **Burst:** 5 / 5s<br>**Window:** 25 / min | IP (guests) / User ID + IP |
+| **Proposals** | `POST /api/lineages/:id/proposals` | **Burst:** 1 / 5s<br>**Window:** 5 / min | **Burst:** 2 / 5s<br>**Window:** 12 / min | **Burst:** 2 / 5s<br>**Window:** 12 / min | **Burst:** 2 / 5s<br>**Window:** 12 / min | IP (guests) / User ID |
+| **Tree Mutations** | `POST/PATCH/DELETE /persons`, `/relationships` | Blocked (403) | Blocked (403) | **Burst:** 5 / 2s<br>**Window:** 45 / min | **Burst:** 5 / 2s<br>**Window:** 45 / min | User ID + IP |
+| **Lineage Creation** | `POST /api/lineages` | Blocked (401) | **Window:** 3 / 10min | **Window:** 3 / 10min | **Window:** 3 / 10min | User ID |
+| **Auth Operations** | `/api/auth/*` | **Burst:** 3 / 2s<br>**Window:** 15 / min | **Burst:** 3 / 2s<br>**Window:** 15 / min | **Burst:** 3 / 2s<br>**Window:** 15 / min | **Burst:** 3 / 2s<br>**Window:** 15 / min | IP |
+| **Global API Baseline** | `/api/*` (reads & misc) | **Window:** 60 / min | **Window:** 180 / min | **Window:** 180 / min | **Window:** 180 / min | IP (guests) / User ID |
+
+### HTTP 429 Protocol & Headers
+When any client breaches a threshold:
+- **HTTP Status**: `429 Too Many Requests`
+- **Standard Headers**:
+  - `Retry-After: <seconds>` (calculated dynamically from the oldest timestamp in the active window)
+  - `X-RateLimit-Limit: <number>`
+  - `X-RateLimit-Remaining: 0`
+  - `X-RateLimit-Reset: <epoch_seconds>`
+- **Response Body**:
+  ```json
+  {
+    "error": "Too many requests. Please wait a moment before trying again.",
+    "retryAfter": 5
+  }
+  ```
+- **Health Exemption**: `/api/health` is strictly bypassed from rate limiting to preserve edge monitoring.
+
 

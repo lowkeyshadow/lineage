@@ -15,6 +15,7 @@ import { PersonInspectorDrawer } from './components/drawer/PersonInspectorDrawer
 import { LineageModal } from './components/modals/LineageModal';
 import { RecycleBinModal } from './components/modals/RecycleBinModal';
 import { ShareModal } from './components/modals/ShareModal';
+import { MyProposalsModal } from './components/proposals/MyProposalsModal';
 import { ManageAdminsModal } from './components/admin/ManageAdminsModal';
 import { HomeDashboard } from './components/dashboard/HomeDashboard';
 import { GoogleIcon } from './components/ui/GoogleButton';
@@ -386,6 +387,8 @@ export function App() {
   );
 
   const [inspector, setInspector] = useState<InspectorTarget | null>(null);
+  const [myProposalsOpen, setMyProposalsOpen] = useState(false);
+  const [proposalBusyId, setProposalBusyId] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [adminsOpen, setAdminsOpen] = useState(false);
   const [lineageModalOpen, setLineageModalOpen] = useState(false);
@@ -553,6 +556,17 @@ export function App() {
     } else {
       setProposals([]);
     }
+    if (user) {
+      try {
+        const mine = await api.getMyProposals(lineageId);
+        setMyProposals(mine.proposals);
+        persistStoredProposals(lineageId, user.id, mine.proposals);
+      } catch (error) {
+        console.debug('Failed to load my proposals', error);
+      }
+    } else {
+      setMyProposals([]);
+    }
   }, [binOpen, pruneFulfilledProposals, user]);
 
   useEffect(() => {
@@ -634,6 +648,20 @@ export function App() {
               .listProposals(treeResult.lineage.id)
               .then((r) => {
                 if (!cancelled) setProposals(r.proposals);
+              })
+              .catch(() => {});
+          }
+          if (meResult.user) {
+            api
+              .getMyProposals(treeResult.lineage.id)
+              .then((r) => {
+                if (cancelled) return;
+                setMyProposals(r.proposals);
+                persistStoredProposals(
+                  treeResult.lineage.id,
+                  meResult.user!.id,
+                  r.proposals,
+                );
               })
               .catch(() => {});
           }
@@ -1688,8 +1716,10 @@ export function App() {
     notify('Relatives unlinked.', 'success');
   };
 
-  const handleApproveProposal = async (proposalId: string) => {
-    const proposal = proposals.find((item) => item.id === proposalId);
+  const handleApproveProposal = async (proposalId: string, note?: string) => {
+    const proposal =
+      proposals.find((item) => item.id === proposalId) ??
+      myProposals.find((item) => item.id === proposalId);
     if (!proposal) return;
 
     if (demoMode) {
@@ -1780,7 +1810,7 @@ export function App() {
       return;
     }
 
-    await api.approveProposal(proposalId);
+    await api.approveProposal(proposalId, note);
     setMyProposals((currentProposals) => {
       const next = currentProposals.filter((item) => item.id !== proposalId);
       if (user && current) persistStoredProposals(current.id, user.id, next);
@@ -1790,7 +1820,7 @@ export function App() {
     notify('Proposal approved and applied.', 'success');
   };
 
-  const handleRejectProposal = async (proposalId: string) => {
+  const handleRejectProposal = async (proposalId: string, reason?: string) => {
     if (demoMode) {
       setProposals((currentProposals) =>
         currentProposals.filter((item) => item.id !== proposalId),
@@ -1798,16 +1828,48 @@ export function App() {
       notify('Proposal rejected.', 'success');
       return;
     }
-    await api.rejectProposal(proposalId);
+    await api.rejectProposal(proposalId, reason);
     setProposals((currentProposals) =>
       currentProposals.filter((item) => item.id !== proposalId),
     );
     setMyProposals((currentProposals) => {
-      const next = currentProposals.filter((item) => item.id !== proposalId);
+      const next = currentProposals.map((item) =>
+        item.id === proposalId
+          ? {
+              ...item,
+              status: 'rejected' as const,
+              rejectReason: reason ?? null,
+              reviewNote: reason ?? null,
+              reviewedBy: user?.id ?? null,
+              reviewedAt: new Date().toISOString(),
+            }
+          : item,
+      );
       if (user && current) persistStoredProposals(current.id, user.id, next);
       return next;
     });
     notify('Proposal rejected.', 'success');
+  };
+
+  const handleDismissProposal = async (proposalId: string) => {
+    if (!current) return;
+    setProposalBusyId(proposalId);
+    try {
+      if (!demoMode && user) {
+        await api.dismissMyProposal(current.id, proposalId);
+      }
+      setMyProposals((currentProposals) => {
+        const next = currentProposals.filter((item) => item.id !== proposalId);
+        if (user && current) persistStoredProposals(current.id, user.id, next);
+        return next;
+      });
+      if (inspector?.proposal?.id === proposalId) {
+        setInspector(null);
+      }
+      notify('Proposal dismissed.', 'success');
+    } finally {
+      setProposalBusyId(null);
+    }
   };
 
   const handleVisibilityChange = async (visibility: Visibility) => {
@@ -1877,6 +1939,30 @@ export function App() {
     }
   }
 
+  const rejectedUpdateByPerson = new Map<string, Proposal>();
+  const rejectedCreates: Array<{
+    proposal: Proposal;
+    payload: Record<string, unknown>;
+  }> = [];
+
+  for (const proposal of myProposals) {
+    if (proposal.status !== 'rejected') continue;
+    let addedCreate = false;
+    for (const change of proposal.changes ?? []) {
+      if (change.entity !== 'person') continue;
+      if (change.action === 'update' && change.entityId) {
+        if (!rejectedUpdateByPerson.has(change.entityId)) {
+          rejectedUpdateByPerson.set(change.entityId, proposal);
+        }
+      } else if (change.action === 'create' && !addedCreate) {
+        rejectedCreates.push({ proposal, payload: change.payload ?? {} });
+        addedCreate = true;
+      }
+    }
+  }
+
+  const createProposals = [...proposedCreates, ...rejectedCreates];
+
   const textOrNull = (value: unknown): string | null =>
     typeof value === 'string' && value.length > 0 ? value : null;
   const genderOf = (value: unknown): Person['gender'] =>
@@ -1887,11 +1973,16 @@ export function App() {
   const canvasPersons: Person[] = [
     ...persons.map((person) => {
       const proposal = pendingUpdateByPerson.get(person.id);
-      return proposal
-        ? { ...person, hasPendingUpdate: true, pendingProposal: proposal }
+      if (proposal) {
+        return { ...person, hasPendingUpdate: true, pendingProposal: proposal };
+      }
+      const rejected = rejectedUpdateByPerson.get(person.id);
+      return rejected
+        ? { ...person, hasRejectedUpdate: true, pendingProposal: rejected }
         : person;
     }),
-    ...proposedCreates.map(({ proposal, payload }) => {
+    ...createProposals.map(({ proposal, payload }) => {
+      const isRejected = proposal.status === 'rejected';
       const relation = payload.relation;
       const anchorId =
         isRecord(relation) && typeof relation.anchorPersonId === 'string'
@@ -1954,14 +2045,15 @@ export function App() {
         createdBy: proposal.userId,
         createdAt: proposal.createdAt,
         updatedAt: proposal.updatedAt,
-        isProposedNew: true,
+        isProposedNew: !isRejected,
+        isProposedRejected: isRejected,
         pendingProposal: proposal,
       };
     }),
   ];
 
   const proposedRelationships: Relationship[] = [];
-  for (const { proposal, payload } of proposedCreates) {
+  for (const { proposal, payload } of createProposals) {
     const relation = payload.relation;
     if (!isRecord(relation) || typeof relation.anchorPersonId !== 'string') {
       continue;
@@ -2041,6 +2133,37 @@ export function App() {
     ...proposedRelationships,
   ];
 
+  const handleViewProposal = (proposal: Proposal) => {
+    const personChange = proposal.changes?.find(
+      (change) => change.entity === 'person',
+    );
+    const targetId =
+      personChange?.action === 'create'
+        ? proposal.id
+        : personChange?.entityId ?? null;
+    const target =
+      (targetId
+        ? canvasPersons.find((person) => person.id === targetId)
+        : null) ?? null;
+    if (target) {
+      setInspector({
+        person: target,
+        isDraft: false,
+        relation: null,
+        anchorPersonId: null,
+        proposal,
+      });
+    }
+    setMyProposalsOpen(false);
+  };
+
+  const myProposalPendingCount = myProposals.filter(
+    (proposal) => proposal.status === 'pending',
+  ).length;
+  const myProposalRejectedCount = myProposals.filter(
+    (proposal) => proposal.status === 'rejected',
+  ).length;
+
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-parchment text-ink dark:bg-[#090909] dark:text-zinc-100">
       <Navbar
@@ -2056,6 +2179,13 @@ export function App() {
         canDelete={canDelete && Boolean(current)}
         binCount={binCount}
         unseenBinCount={unseenBinCount}
+        myProposalPendingCount={myProposalPendingCount}
+        myProposalRejectedCount={myProposalRejectedCount}
+        onOpenMyProposals={
+          user && current
+            ? () => setMyProposalsOpen(true)
+            : undefined
+        }
         onGoHome={goHome}
         onGoLanding={goLanding}
         onSelectLineage={selectLineage}
@@ -2209,12 +2339,23 @@ export function App() {
         isAdminOrOwner={isAdminOrOwner}
         onApproveProposal={handleApproveProposal}
         onRejectProposal={handleRejectProposal}
+        onDismissProposal={handleDismissProposal}
         onSavePerson={handleSavePerson}
         onSaveEdits={handleSaveEdits}
         onDeletePerson={canDelete ? handleDeletePerson : undefined}
         onDiscardDraft={handleDiscardDraft}
         onConnectRelative={canEdit ? handleConnectRelative : undefined}
         onUnlinkRelative={canEdit ? handleUnlinkRelative : undefined}
+      />
+
+      <MyProposalsModal
+        open={myProposalsOpen}
+        onClose={() => setMyProposalsOpen(false)}
+        proposals={myProposals}
+        persons={persons}
+        busyId={proposalBusyId}
+        onViewOnCanvas={handleViewProposal}
+        onDismiss={handleDismissProposal}
       />
 
       <RecycleBinModal

@@ -11,6 +11,7 @@ import mediaRoutes from './routes/media';
 import personRoutes from './routes/persons';
 import { createDb } from './db';
 import { SESSION_COOKIE, readSession } from './lib/auth';
+import { globalApiLimiter } from './lib/rateLimit';
 import type { AppEnv } from './types';
 
 const app = new Hono<AppEnv>();
@@ -55,6 +56,8 @@ app.use('*', async (c, next) => {
 
   await next();
 });
+
+app.use('/api/*', globalApiLimiter);
 
 app.get('/api/health', (c) =>
   c.json({ ok: true, service: 'lineage', environment: c.env.ENVIRONMENT }),
