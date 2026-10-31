@@ -76,7 +76,9 @@ const GENDERS: Array<{ value: PersonDraft['gender']; label: string }> = [
 
 const emptyDraft: PersonDraft = {
   name: '',
+  nameAlt: '',
   maidenName: '',
+  maidenNameAlt: '',
   gender: 'unknown',
   birthDate: '',
   deathDate: '',
@@ -229,6 +231,14 @@ export function PersonInspectorDrawer({
         typeof payload.maidenName === 'string'
           ? payload.maidenName
           : (person.maidenName ?? '');
+      const proposedNameAlt =
+        typeof payload.nameAlt === 'string'
+          ? payload.nameAlt
+          : (person.nameAlt ?? '');
+      const proposedMaidenAlt =
+        typeof payload.maidenNameAlt === 'string'
+          ? payload.maidenNameAlt
+          : (person.maidenNameAlt ?? '');
       const proposedGender =
         typeof payload.gender === 'string' &&
         ['male', 'female', 'other', 'unknown'].includes(payload.gender)
@@ -259,7 +269,9 @@ export function PersonInspectorDrawer({
 
       setDraft({
         name: proposedName,
+        nameAlt: proposedNameAlt,
         maidenName: proposedMaiden,
+        maidenNameAlt: proposedMaidenAlt,
         gender: proposedGender,
         birthDate: proposedBirthDate,
         deathDate: proposedDeathDate,
@@ -359,7 +371,9 @@ export function PersonInspectorDrawer({
     const trimmed: PersonDraft = {
       ...draft,
       name: draft.name.trim(),
+      nameAlt: draft.nameAlt.trim(),
       maidenName: draft.maidenName.trim(),
+      maidenNameAlt: draft.maidenNameAlt.trim(),
       birthDate: draft.birthDate.trim(),
       deathDate: draft.deathDate.trim(),
       birthPlace: draft.birthPlace.trim(),
@@ -867,6 +881,44 @@ export function PersonInspectorDrawer({
                     className={cn(
                       inputClass,
                       isFieldModified('maidenName') &&
+                        'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
+                    )}
+                  />
+                </Field>
+
+                <Field
+                  label="Name (secondary)"
+                  previousValue={
+                    isFieldModified('nameAlt') ? getPreviousField('nameAlt') : undefined
+                  }
+                >
+                  <input
+                    value={draft.nameAlt}
+                    readOnly={Boolean(proposal)}
+                    onChange={(event) => setField('nameAlt', event.target.value)}
+                    className={cn(
+                      inputClass,
+                      isFieldModified('nameAlt') &&
+                        'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
+                    )}
+                  />
+                </Field>
+
+                <Field
+                  label="Maiden name (secondary)"
+                  previousValue={
+                    isFieldModified('maidenNameAlt')
+                      ? getPreviousField('maidenNameAlt')
+                      : undefined
+                  }
+                >
+                  <input
+                    value={draft.maidenNameAlt}
+                    readOnly={Boolean(proposal)}
+                    onChange={(event) => setField('maidenNameAlt', event.target.value)}
+                    className={cn(
+                      inputClass,
+                      isFieldModified('maidenNameAlt') &&
                         'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
                     )}
                   />

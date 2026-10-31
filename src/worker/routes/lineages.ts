@@ -103,12 +103,22 @@ lineagesRoute.post('/', lineageCreationLimiter, async (c) => {
     description?: unknown;
     visibility?: unknown;
     coverImageKey?: unknown;
+    primaryLanguage?: unknown;
+    secondaryLanguage?: unknown;
   }>();
 
   if (typeof body.name !== 'string' || body.name.trim().length === 0) {
     throw new HTTPException(400, { message: 'Lineage name is required' });
   }
    const name = body.name.trim().slice(0, 120);
+  const primaryLanguage =
+    typeof body.primaryLanguage === 'string' && body.primaryLanguage.trim().length > 0
+      ? body.primaryLanguage.trim().slice(0, 60)
+      : 'Primary';
+  const secondaryLanguage =
+    typeof body.secondaryLanguage === 'string' && body.secondaryLanguage.trim().length > 0
+      ? body.secondaryLanguage.trim().slice(0, 60)
+      : null;
   const id = crypto.randomUUID();
 
   await db.batch([
@@ -119,6 +129,8 @@ lineagesRoute.post('/', lineageCreationLimiter, async (c) => {
         typeof body.description === 'string'
           ? body.description.trim().slice(0, 2000)
           : null,
+      primaryLanguage,
+      secondaryLanguage,
       visibility: parseVisibility(body.visibility),
       coverImageKey:
         typeof body.coverImageKey === 'string' ? body.coverImageKey : null,
@@ -170,6 +182,8 @@ lineagesRoute.patch('/:id', async (c) => {
     description?: unknown;
     visibility?: unknown;
     coverImageKey?: unknown;
+    primaryLanguage?: unknown;
+    secondaryLanguage?: unknown;
   }>();
 
   const patch: Partial<typeof lineages.$inferInsert> = { updatedAt: new Date() };
@@ -198,6 +212,18 @@ lineagesRoute.patch('/:id', async (c) => {
   if (body.coverImageKey !== undefined) {
     patch.coverImageKey =
       typeof body.coverImageKey === 'string' ? body.coverImageKey : null;
+  }
+  if (body.primaryLanguage !== undefined) {
+    patch.primaryLanguage =
+      typeof body.primaryLanguage === 'string' && body.primaryLanguage.trim().length > 0
+        ? body.primaryLanguage.trim().slice(0, 60)
+        : 'Primary';
+  }
+  if (body.secondaryLanguage !== undefined) {
+    patch.secondaryLanguage =
+      typeof body.secondaryLanguage === 'string' && body.secondaryLanguage.trim().length > 0
+        ? body.secondaryLanguage.trim().slice(0, 60)
+        : null;
   }
 
   const lineage = await db

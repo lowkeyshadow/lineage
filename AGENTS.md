@@ -184,6 +184,14 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
   - Defaults to **OFF** (`showRelationships = false`).
   - When enabled, connecting lineage edges display elegant centered pills indicating the relationship kind (`Spouse`, `Sibling`, `Parent`, `Child`, `Guardian`).
   - When creating a new relative avatar (via `+` handles) or reviewing proposed additions, relationship labels are automatically computed and attached to connecting draft edges.
+- **Dual-Language & Multi-Script Names**:
+  - Person records support both primary names (`name`, `maidenName`) and secondary/native script names (`nameAlt`, `maidenNameAlt`).
+  - Lineages can configure custom language labels (`primaryLanguage`, `secondaryLanguage`, e.g. English + Hindi, Spanish + Mandarin).
+  - The top navbar provides a canonical 3-mode segmented language control (`Languages` icon):
+    - **Primary**: displays standard primary name (`person.name`).
+    - **Both**: displays primary name prominently with secondary native name subtitled beneath in muted text (`(person.nameAlt)`).
+    - **Secondary**: displays secondary native name (`person.nameAlt || person.name`), falling back cleanly if omitted.
+  - Adding/editing relatives via modals or the right-side inspector supports secondary names with real-time field-level visual diff auditing.
 
 ---
 

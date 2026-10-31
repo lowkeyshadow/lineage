@@ -34,6 +34,7 @@ export interface FamilyTreeCanvasProps {
   canApprove?: boolean;
   autoAlignSignal: number;
   showRelationships: boolean;
+  nameDisplayMode?: 'primary' | 'both' | 'secondary';
   onAddRelation: (
     anchorPersonId: string,
     relation: RelationKind,
@@ -41,6 +42,7 @@ export interface FamilyTreeCanvasProps {
   ) => void;
   onApproveProposal?: (proposalId: string) => Promise<void>;
   onRejectProposal?: (proposalId: string) => Promise<void>;
+  onDismissProposal?: (proposalId: string) => void | Promise<void>;
   onOpenPerson: (person: Person) => void;
   onPositionChange?: (personId: string, x: number, y: number) => void;
   onPositionsChange?: (positions: Record<string, { x: number; y: number }>) => void;
@@ -54,9 +56,11 @@ export function FamilyTreeCanvas({
   canApprove = false,
   autoAlignSignal,
   showRelationships,
+  nameDisplayMode = 'primary',
   onAddRelation,
   onApproveProposal,
   onRejectProposal,
+  onDismissProposal,
   onOpenPerson,
   onPositionChange,
   onPositionsChange,
@@ -86,6 +90,7 @@ export function FamilyTreeCanvas({
           person,
           pendingCount: pendingChangesForPerson(proposals, person.id),
           canEdit,
+          nameDisplayMode,
           isDraft: Boolean(person.isDraft),
           draftLabel: person.draftLabel,
           hasPendingUpdate: person.hasPendingUpdate,
@@ -95,10 +100,19 @@ export function FamilyTreeCanvas({
           pendingProposal: person.pendingProposal,
           onAddRelation,
           onOpenPerson,
+          onDismissProposal,
         },
         draggable: true,
       })),
-    [persons, proposals, canEdit, onAddRelation, onOpenPerson],
+    [
+      persons,
+      proposals,
+      canEdit,
+      nameDisplayMode,
+      onAddRelation,
+      onOpenPerson,
+      onDismissProposal,
+    ],
   );
 
   const buildEdges = useCallback(

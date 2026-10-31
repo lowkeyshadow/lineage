@@ -21,6 +21,8 @@ export interface Lineage {
    id: string;
   name: string;
   description: string | null;
+  primaryLanguage: string;
+  secondaryLanguage: string | null;
   coverImageKey: string | null;
   visibility: Visibility;
   createdBy: string;
@@ -34,7 +36,9 @@ export interface Person {
   id: string;
   lineageId: string;
   name: string;
+  nameAlt?: string | null;
   maidenName: string | null;
+  maidenNameAlt?: string | null;
   gender: 'male' | 'female' | 'other' | 'unknown';
   birthDate: string | null;
   deathDate: string | null;
@@ -154,7 +158,9 @@ export interface AppConfig {
 
 export interface PersonDraft {
   name: string;
+  nameAlt: string;
   maidenName: string;
+  maidenNameAlt: string;
   gender: 'male' | 'female' | 'other' | 'unknown';
   birthDate: string;
   deathDate: string;

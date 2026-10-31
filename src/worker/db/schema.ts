@@ -65,6 +65,8 @@ export const lineages = sqliteTable(
     id: id(),
     name: text('name').notNull(),
     description: text('description'),
+    primaryLanguage: text('primary_language').notNull().default('Primary'),
+    secondaryLanguage: text('secondary_language'),
     coverImageKey: text('cover_image_key'),
     visibility: text('visibility', { enum: ['public', 'unlisted', 'private'] })
       .notNull()
@@ -117,7 +119,9 @@ export const persons = sqliteTable(
       .notNull()
       .references(() => lineages.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
+    nameAlt: text('name_alt'),
     maidenName: text('maiden_name'),
+    maidenNameAlt: text('maiden_name_alt'),
     gender: text('gender', { enum: ['male', 'female', 'other', 'unknown'] })
       .notNull()
       .default('unknown'),

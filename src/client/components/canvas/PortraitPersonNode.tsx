@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
-import { Plus, UserRound } from 'lucide-react';
+import { Plus, UserRound, X } from 'lucide-react';
 import type { Person, Proposal, RelationKind } from '../../lib/types';
 import { cn, initials, lifeSpan, personImage } from '../../lib/utils';
 
@@ -8,6 +8,7 @@ export interface PersonNodeData extends Record<string, unknown> {
   person: Person;
   pendingCount: number;
   canEdit: boolean;
+  nameDisplayMode?: 'primary' | 'both' | 'secondary';
   isDraft?: boolean;
   draftLabel?: string;
   hasPendingUpdate?: boolean;
@@ -21,6 +22,7 @@ export interface PersonNodeData extends Record<string, unknown> {
     gender?: 'male' | 'female',
   ) => void;
   onOpenPerson: (person: Person) => void;
+  onDismissProposal?: (proposalId: string) => void | Promise<void>;
 }
 
 export type PersonNode = Node<PersonNodeData, 'person'>;
@@ -77,17 +79,24 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
     person,
     pendingCount,
     canEdit,
+    nameDisplayMode = 'primary',
     isDraft,
     draftLabel,
     hasPendingUpdate,
     isProposedNew,
     isProposedRejected: dataIsProposedRejected,
     hasRejectedUpdate: dataHasRejectedUpdate,
+    pendingProposal,
     onAddRelation,
     onOpenPerson,
+    onDismissProposal,
   } = data;
   const image = personImage(person);
   const isDeceased = Boolean(person.deathDate);
+  const displayName =
+    nameDisplayMode === 'secondary' && person.nameAlt
+      ? person.nameAlt
+      : person.name;
   const isProposedRejected =
     Boolean(dataIsProposedRejected) || Boolean(person.isProposedRejected);
   const hasRejectedUpdate =
@@ -274,6 +283,24 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
         </div>
       )}
 
+      {(isProposedRejected || hasRejectedUpdate) &&
+        pendingProposal &&
+        onDismissProposal && (
+          <button
+            type="button"
+            data-no-open="true"
+            title="Dismiss proposal"
+            aria-label="Dismiss proposal"
+            onClick={(event) => {
+              event.stopPropagation();
+              void onDismissProposal(pendingProposal.id);
+            }}
+            className="absolute -right-2 -top-2 z-30 flex h-6 w-6 items-center justify-center rounded-full bg-rose-600 text-white shadow-md ring-2 ring-parchment transition hover:scale-110 hover:bg-rose-700 active:scale-95 dark:ring-zinc-900"
+          >
+            <X className="h-3.5 w-3.5" strokeWidth={2.5} />
+          </button>
+        )}
+
       <button
         type="button"
         onClick={() => onOpenPerson(person)}
@@ -303,7 +330,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
           {image ? (
             <img
               src={image}
-              alt={person.name}
+              alt={displayName}
               className="h-full w-full object-cover"
               loading="lazy"
               draggable={false}
@@ -311,7 +338,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
           ) : (
             <div className="flex h-full w-full items-center justify-center">
               <span className="font-display text-4xl tracking-wide text-ink/40 dark:text-zinc-500">
-                {initials(person.name)}
+                {initials(displayName)}
               </span>
             </div>
           )}
@@ -324,8 +351,13 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
 
         <div className="px-3.5 pb-3.5 pt-3">
           <h3 className="truncate font-display text-[15px] font-semibold leading-tight text-ink dark:text-zinc-100">
-            {person.name}
+            {displayName}
           </h3>
+          {nameDisplayMode === 'both' && person.nameAlt && (
+            <p className="truncate text-[11px] text-ink/50 dark:text-zinc-400">
+              ({person.nameAlt})
+            </p>
+          )}
           {person.maidenName && (
             <p className="truncate text-[11px] italic text-ink/50 dark:text-zinc-400">
               née {person.maidenName}

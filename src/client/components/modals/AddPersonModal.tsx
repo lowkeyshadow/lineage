@@ -36,7 +36,9 @@ const RELATIONS: Array<{ value: RelationKind; label: string }> = [
 
 const emptyDraft: PersonDraft = {
   name: '',
+  nameAlt: '',
   maidenName: '',
+  maidenNameAlt: '',
   gender: 'unknown',
   birthDate: '',
   deathDate: '',
@@ -160,7 +162,9 @@ export function AddPersonModal({
         draft: {
           ...draft,
           name: draft.name.trim(),
+          nameAlt: draft.nameAlt.trim(),
           maidenName: draft.maidenName.trim(),
+          maidenNameAlt: draft.maidenNameAlt.trim(),
           birthDate: draft.birthDate.trim(),
           deathDate: draft.deathDate.trim(),
           birthPlace: draft.birthPlace.trim(),
@@ -288,6 +292,21 @@ export function AddPersonModal({
                 <input
                   value={draft.maidenName}
                   onChange={(event) => setField('maidenName', event.target.value)}
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Secondary name" className="sm:col-span-2">
+                <input
+                  value={draft.nameAlt}
+                  onChange={(event) => setField('nameAlt', event.target.value)}
+                  placeholder="Name in the lineage's secondary language"
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Secondary maiden name">
+                <input
+                  value={draft.maidenNameAlt}
+                  onChange={(event) => setField('maidenNameAlt', event.target.value)}
                   className={inputClass}
                 />
               </Field>

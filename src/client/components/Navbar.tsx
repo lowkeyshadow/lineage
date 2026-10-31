@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ClipboardList,
   Home,
+  Languages,
   LayoutGrid,
   LogOut,
   Moon,
@@ -46,6 +47,8 @@ interface NavbarProps {
   onAutoAlign: () => void;
   showRelationships: boolean;
   onToggleRelationships: () => void;
+  nameDisplayMode: 'primary' | 'both' | 'secondary';
+  onNameDisplayChange: (mode: 'primary' | 'both' | 'secondary') => void;
   onShare: () => void;
   onOpenAdmins: () => void;
   onSignIn: () => void;
@@ -78,6 +81,8 @@ export function Navbar({
   onAutoAlign,
   showRelationships,
   onToggleRelationships,
+  nameDisplayMode,
+  onNameDisplayChange,
   onShare,
   onOpenAdmins,
   onSignIn,
@@ -309,7 +314,40 @@ export function Navbar({
               <span className="hidden lg:inline">Relationships</span>
             </button>
 
-            {user && onOpenMyProposals && (
+            <div
+              className="inline-flex h-8 items-center gap-0.5 rounded-lg border border-ink/10 bg-white/70 p-0.5 dark:border-zinc-800 dark:bg-zinc-900/70"
+              title="Canvas name language"
+            >
+              <Languages className="mx-1 h-3.5 w-3.5 text-ink/50 dark:text-zinc-400" />
+              {(
+                [
+                  { value: 'primary', label: current.primaryLanguage || 'Primary' },
+                  { value: 'both', label: 'Both' },
+                  { value: 'secondary', label: current.secondaryLanguage || 'Secondary' },
+                ] as const
+              ).map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => onNameDisplayChange(option.value)}
+                  aria-pressed={nameDisplayMode === option.value}
+                  className={cn(
+                    'h-7 max-w-[84px] truncate rounded-md px-2 text-[11px] font-medium transition',
+                    nameDisplayMode === option.value
+                      ? 'bg-sepia/15 text-sepia dark:bg-sepia/25 dark:text-sepia-200'
+                      : 'text-ink/60 hover:bg-ink/5 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+
+            {(user ||
+              (current &&
+                (myProposalPendingCount > 0 ||
+                  myProposalRejectedCount > 0))) &&
+              onOpenMyProposals && (
               <button
                 type="button"
                 onClick={onOpenMyProposals}

@@ -70,6 +70,8 @@ export const api = {
     name: string;
     description?: string;
     visibility?: Visibility;
+    primaryLanguage?: string;
+    secondaryLanguage?: string | null;
   }) =>
     request<{ lineage: Lineage }>('/api/lineages', {
       method: 'POST',
@@ -83,6 +85,8 @@ export const api = {
       description: string | null;
       visibility: Visibility;
       coverImageKey: string | null;
+      primaryLanguage: string;
+      secondaryLanguage: string | null;
     }>,
   ) =>
     request<{ lineage: Lineage }>(`/api/lineages/${lineageId}`, {
@@ -198,6 +202,12 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ reason }),
     }),
+
+  getGuestProposalsStatus: (lineageId: string, proposalIds: string[]) =>
+    request<{ proposals: Proposal[] }>(
+      `/api/lineages/${lineageId}/guest-proposals/status`,
+      { method: 'POST', body: JSON.stringify({ proposalIds }) },
+    ),
 
   getMyProposals: (lineageId: string) =>
     request<{ proposals: Proposal[] }>(

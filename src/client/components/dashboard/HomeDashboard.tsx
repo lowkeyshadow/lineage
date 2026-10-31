@@ -336,6 +336,8 @@ export function HomeDashboard({
                         id: entry.id,
                         name: entry.name,
                         description: entry.description,
+                        primaryLanguage: 'Primary',
+                        secondaryLanguage: null,
                         coverImageKey: null,
                         visibility: 'unlisted',
                         createdBy: '',

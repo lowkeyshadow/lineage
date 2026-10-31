@@ -39,7 +39,9 @@ const GENDERS = ['male', 'female', 'other', 'unknown'] as const;
 
 const PERSON_COLUMNS = {
   name: 'name',
+  nameAlt: 'name_alt',
   maidenName: 'maiden_name',
+  maidenNameAlt: 'maiden_name_alt',
   gender: 'gender',
   birthDate: 'birth_date',
   deathDate: 'death_date',
@@ -198,7 +200,9 @@ async function buildApplyStatements(
           id,
           lineageId,
           requiredString(payload.name, 'Person name', 160),
+          optionalString(payload.nameAlt, 'Secondary name', 160),
           optionalString(payload.maidenName, 'Maiden name', 160),
+          optionalString(payload.maidenNameAlt, 'Secondary maiden name', 160),
           normalizeGender(payload.gender),
           optionalString(payload.birthDate, 'Birth date', 40),
           optionalString(payload.deathDate, 'Death date', 40),
@@ -213,10 +217,11 @@ async function buildApplyStatements(
         statements.push(
           c.env.DB.prepare(
             `INSERT INTO persons
-              (id, lineage_id, name, maiden_name, gender, birth_date, death_date,
+              (id, lineage_id, name, name_alt, maiden_name, maiden_name_alt,
+               gender, birth_date, death_date,
                birth_place, death_place, bio, photo_key, position_x, position_y,
                created_by, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, unixepoch(), unixepoch())`,
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, unixepoch(), unixepoch())`,
           ).bind(...values),
         );
 
@@ -588,6 +593,91 @@ proposalsRoute.get('/lineages/:lineageId/proposals', async (c) => {
       payload: safePayload(ch.payload),
     })),
   }));
+
+  return c.json({ proposals: enriched });
+});
+
+proposalsRoute.post('/lineages/:lineageId/guest-proposals/status', async (c) => {
+  const { db } = c.var;
+  const access = await getLineageAccess(db, c.req.param('lineageId'), null);
+  if (!access || !canViewLineage(access)) {
+    throw new HTTPException(404, { message: 'Lineage not found' });
+  }
+
+  let body: { proposalIds?: unknown } = {};
+  try {
+    body = await c.req.json();
+  } catch {
+    body = {};
+  }
+
+  const proposalIds = Array.isArray(body.proposalIds)
+    ? body.proposalIds
+        .filter((id): id is string => typeof id === 'string' && id.length > 0)
+        .slice(0, 50)
+    : [];
+
+  if (proposalIds.length === 0) {
+    return c.json({ proposals: [] });
+  }
+
+  const rows = await db
+    .select({
+      proposal: proposals,
+      reviewerName: users.name,
+      reviewerEmail: users.email,
+      reviewerAvatarUrl: users.avatarUrl,
+    })
+    .from(proposals)
+    .leftJoin(users, eq(proposals.reviewedBy, users.id))
+    .where(
+      and(
+        eq(proposals.lineageId, access.lineage.id),
+        inArray(proposals.id, proposalIds),
+      ),
+    )
+    .orderBy(desc(proposals.createdAt));
+
+  const allChanges = await db
+    .select()
+    .from(proposalChanges)
+    .where(inArray(proposalChanges.proposalId, proposalIds))
+    .orderBy(asc(proposalChanges.createdAt));
+
+  const changesByProposalId = new Map<string, typeof allChanges>();
+  for (const change of allChanges) {
+    const list = changesByProposalId.get(change.proposalId) ?? [];
+    list.push(change);
+    changesByProposalId.set(change.proposalId, list);
+  }
+
+  const safePayload = (raw: unknown): Record<string, unknown> => {
+    if (!raw) return {};
+    if (typeof raw === 'string') {
+      try {
+        const parsed = JSON.parse(raw);
+        return typeof parsed === 'object' && parsed !== null ? parsed : {};
+      } catch {
+        return {};
+      }
+    }
+    return typeof raw === 'object' && raw !== null
+      ? (raw as Record<string, unknown>)
+      : {};
+  };
+
+  const enriched = rows.map(
+    ({ proposal, reviewerName, reviewerEmail, reviewerAvatarUrl }) => ({
+      ...proposal,
+      reviewerName: reviewerName ?? null,
+      reviewerEmail: reviewerEmail ?? null,
+      reviewerAvatarUrl: reviewerAvatarUrl ?? null,
+      changes: (changesByProposalId.get(proposal.id) ?? []).map((ch) => ({
+        ...ch,
+        payload: safePayload(ch.payload),
+      })),
+    }),
+  );
 
   return c.json({ proposals: enriched });
 });

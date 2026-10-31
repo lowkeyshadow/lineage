@@ -55,7 +55,9 @@ export function EditPersonModal({
     if (!open || !person) return;
     setDraft({
       name: person.name,
+      nameAlt: person.nameAlt ?? '',
       maidenName: person.maidenName ?? '',
+      maidenNameAlt: person.maidenNameAlt ?? '',
       gender: person.gender,
       birthDate: person.birthDate ?? '',
       deathDate: person.deathDate ?? '',
@@ -146,7 +148,9 @@ export function EditPersonModal({
         {
           ...draft,
           name: draft.name.trim(),
+          nameAlt: draft.nameAlt.trim(),
           maidenName: draft.maidenName.trim(),
+          maidenNameAlt: draft.maidenNameAlt.trim(),
           birthDate: draft.birthDate.trim(),
           deathDate: draft.deathDate.trim(),
           birthPlace: draft.birthPlace.trim(),
@@ -272,6 +276,26 @@ export function EditPersonModal({
                 <input
                   value={draft.maidenName}
                   onChange={(event) => setField('maidenName', event.target.value)}
+                  className={inputClass}
+                />
+              </label>
+              <label className="block space-y-1 sm:col-span-2">
+                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
+                  Secondary name
+                </span>
+                <input
+                  value={draft.nameAlt}
+                  onChange={(event) => setField('nameAlt', event.target.value)}
+                  className={inputClass}
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
+                  Secondary maiden name
+                </span>
+                <input
+                  value={draft.maidenNameAlt}
+                  onChange={(event) => setField('maidenNameAlt', event.target.value)}
                   className={inputClass}
                 />
               </label>

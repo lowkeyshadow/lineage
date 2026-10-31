@@ -155,7 +155,9 @@ function demoPersonFromPayload(payload: Record<string, unknown>): Person {
     id: crypto.randomUUID(),
     lineageId: 'demo-lineage',
     name: typeof payload.name === 'string' ? payload.name : 'New person',
+    nameAlt: text(payload.nameAlt),
     maidenName: text(payload.maidenName),
+    maidenNameAlt: text(payload.maidenNameAlt),
     gender,
     birthDate: text(payload.birthDate),
     deathDate: text(payload.deathDate),
@@ -266,15 +268,18 @@ function setTreeInCache(
   }
 }
 
-function getMyProposalsKey(lineageId: string, userId: string): string {
-  return `lineage_my_proposals_${lineageId}_${userId}`;
+function getMyProposalsKey(
+  lineageId: string,
+  userId: string | null,
+): string {
+  return `lineage_my_proposals_${lineageId}_${userId ?? 'guest'}`;
 }
 
 function loadStoredProposals(
   lineageId: string | null,
   userId: string | null,
 ): Proposal[] {
-  if (typeof window === 'undefined' || !lineageId || !userId) return [];
+  if (typeof window === 'undefined' || !lineageId) return [];
   try {
     const raw = localStorage.getItem(getMyProposalsKey(lineageId, userId));
     if (!raw) return [];
@@ -290,7 +295,7 @@ function persistStoredProposals(
   userId: string | null,
   list: Proposal[],
 ) {
-  if (typeof window === 'undefined' || !lineageId || !userId) return;
+  if (typeof window === 'undefined' || !lineageId) return;
   try {
     if (list.length === 0) {
       localStorage.removeItem(getMyProposalsKey(lineageId, userId));
@@ -370,6 +375,9 @@ export function App() {
   const [loadingTree, setLoadingTree] = useState(false);
   const [autoAlignSignal, setAutoAlignSignal] = useState(0);
   const [showRelationships, setShowRelationships] = useState(false);
+  const [nameDisplayMode, setNameDisplayMode] = useState<
+    'primary' | 'both' | 'secondary'
+  >('primary');
   const [notice, setNotice] = useState<Notice>(null);
   const [binOpen, setBinOpen] = useState(false);
   const [binItems, setBinItems] = useState<BinnedPerson[]>([]);
@@ -456,19 +464,20 @@ export function App() {
   }, [notice]);
 
   useEffect(() => {
-    if (user && current) {
-      const stored = loadStoredProposals(current.id, user.id);
-      setMyProposals((prev) => {
-        const map = new Map<string, Proposal>();
-        for (const p of stored) map.set(p.id, p);
-        for (const p of prev) map.set(p.id, p);
-        const merged = Array.from(map.values());
-        persistStoredProposals(current.id, user.id, merged);
-        return merged;
-      });
-    } else if (!user) {
-      setMyProposals([]);
+    if (!current) {
+      if (!user) setMyProposals([]);
+      return;
     }
+    const ownerId = user?.id ?? null;
+    const stored = loadStoredProposals(current.id, ownerId);
+    setMyProposals((prev) => {
+      const map = new Map<string, Proposal>();
+      for (const p of stored) map.set(p.id, p);
+      for (const p of prev) map.set(p.id, p);
+      const merged = Array.from(map.values());
+      persistStoredProposals(current.id, ownerId, merged);
+      return merged;
+    });
   }, [current?.id, user?.id]);
 
   const pruneFulfilledProposals = useCallback(
@@ -565,7 +574,28 @@ export function App() {
         console.debug('Failed to load my proposals', error);
       }
     } else {
-      setMyProposals([]);
+      const stored = loadStoredProposals(lineageId, null);
+      if (stored.length === 0) {
+        setMyProposals([]);
+      } else {
+        setMyProposals(stored);
+        try {
+          const status = await api.getGuestProposalsStatus(
+            lineageId,
+            stored.map((proposal) => proposal.id),
+          );
+          const statusById = new Map(
+            status.proposals.map((proposal) => [proposal.id, proposal]),
+          );
+          const next = stored.map(
+            (proposal) => statusById.get(proposal.id) ?? proposal,
+          );
+          setMyProposals(next);
+          persistStoredProposals(lineageId, null, next);
+        } catch (error) {
+          console.debug('Failed to refresh guest proposals', error);
+        }
+      }
     }
   }, [binOpen, pruneFulfilledProposals, user]);
 
@@ -937,6 +967,8 @@ export function App() {
     name: string;
     description: string;
     visibility: Visibility;
+    primaryLanguage: string;
+    secondaryLanguage: string;
   }) => {
     const result = await api.createLineage(input);
     const created = { ...result.lineage, role: 'owner' as const };
@@ -958,6 +990,8 @@ export function App() {
     name: string;
     description: string;
     visibility: Visibility;
+    primaryLanguage: string;
+    secondaryLanguage: string;
   }) => {
     if (!current) return;
     const result = await api.updateLineage(current.id, input);
@@ -1058,7 +1092,9 @@ export function App() {
       id: `draft-${crypto.randomUUID()}`,
       lineageId: current.id,
       name: '',
+      nameAlt: null,
       maidenName: null,
+      maidenNameAlt: null,
       gender: draftGender,
       birthDate: null,
       deathDate: null,
@@ -1122,7 +1158,9 @@ export function App() {
         id: crypto.randomUUID(),
         lineageId: current.id,
         name: draft.name,
+        nameAlt: draft.nameAlt || null,
         maidenName: draft.maidenName || null,
+        maidenNameAlt: draft.maidenNameAlt || null,
         gender: draft.gender,
         birthDate: draft.birthDate || null,
         deathDate: draft.deathDate || null,
@@ -1249,8 +1287,8 @@ export function App() {
         ...prev.filter((p) => p.id !== createdProposal.id),
         createdProposal,
       ];
-      if (user && current) {
-        persistStoredProposals(current.id, user.id, next);
+      if (current) {
+        persistStoredProposals(current.id, user?.id ?? null, next);
       }
       return next;
     });
@@ -1277,7 +1315,9 @@ export function App() {
             ? {
                 ...existing,
                 name: draft.name,
+                nameAlt: draft.nameAlt || null,
                 maidenName: draft.maidenName || null,
+                maidenNameAlt: draft.maidenNameAlt || null,
                 gender: draft.gender,
                 birthDate: draft.birthDate || null,
                 deathDate: draft.deathDate || null,
@@ -1303,7 +1343,9 @@ export function App() {
 
     const editFields = [
       'name',
+      'nameAlt',
       'maidenName',
+      'maidenNameAlt',
       'gender',
       'birthDate',
       'deathDate',
@@ -1375,8 +1417,8 @@ export function App() {
         ...prev.filter((p) => p.id !== createdProposal.id),
         createdProposal,
       ];
-      if (user && current) {
-        persistStoredProposals(current.id, user.id, next);
+      if (current) {
+        persistStoredProposals(current.id, user?.id ?? null, next);
       }
       return next;
     });
@@ -1679,8 +1721,8 @@ export function App() {
             ...prev.filter((p) => p.id !== result.proposal.id),
             result.proposal,
           ];
-          if (user && current) {
-            persistStoredProposals(current.id, user.id, next);
+          if (current) {
+            persistStoredProposals(current.id, user?.id ?? null, next);
           }
           return next;
         });
@@ -1813,7 +1855,7 @@ export function App() {
     await api.approveProposal(proposalId, note);
     setMyProposals((currentProposals) => {
       const next = currentProposals.filter((item) => item.id !== proposalId);
-      if (user && current) persistStoredProposals(current.id, user.id, next);
+      if (current) persistStoredProposals(current.id, user?.id ?? null, next);
       return next;
     });
     if (current) await loadTreeData(current.id);
@@ -1845,7 +1887,7 @@ export function App() {
             }
           : item,
       );
-      if (user && current) persistStoredProposals(current.id, user.id, next);
+      if (current) persistStoredProposals(current.id, user?.id ?? null, next);
       return next;
     });
     notify('Proposal rejected.', 'success');
@@ -1860,7 +1902,7 @@ export function App() {
       }
       setMyProposals((currentProposals) => {
         const next = currentProposals.filter((item) => item.id !== proposalId);
-        if (user && current) persistStoredProposals(current.id, user.id, next);
+        if (current) persistStoredProposals(current.id, user?.id ?? null, next);
         return next;
       });
       if (inspector?.proposal?.id === proposalId) {
@@ -2033,6 +2075,8 @@ export function App() {
             ? payload.name
             : 'New Person',
         maidenName: textOrNull(payload.maidenName),
+        nameAlt: textOrNull(payload.nameAlt),
+        maidenNameAlt: textOrNull(payload.maidenNameAlt),
         gender: genderOf(payload.gender),
         birthDate: textOrNull(payload.birthDate),
         deathDate: textOrNull(payload.deathDate),
@@ -2182,9 +2226,7 @@ export function App() {
         myProposalPendingCount={myProposalPendingCount}
         myProposalRejectedCount={myProposalRejectedCount}
         onOpenMyProposals={
-          user && current
-            ? () => setMyProposalsOpen(true)
-            : undefined
+          current ? () => setMyProposalsOpen(true) : undefined
         }
         onGoHome={goHome}
         onGoLanding={goLanding}
@@ -2205,6 +2247,8 @@ export function App() {
         onAutoAlign={() => setAutoAlignSignal((value) => value + 1)}
         showRelationships={showRelationships}
         onToggleRelationships={() => setShowRelationships((value) => !value)}
+        nameDisplayMode={nameDisplayMode}
+        onNameDisplayChange={setNameDisplayMode}
         onShare={() => setShareOpen(true)}
         onOpenAdmins={() => setAdminsOpen(true)}
         onSignIn={handleSignIn}
@@ -2249,10 +2293,12 @@ export function App() {
               canApprove={canApprove}
               autoAlignSignal={autoAlignSignal}
               showRelationships={showRelationships}
+              nameDisplayMode={nameDisplayMode}
               onAddRelation={handleAddRelation}
               onApproveProposal={canApprove ? handleApproveProposal : undefined}
               onRejectProposal={canApprove ? handleRejectProposal : undefined}
               onOpenPerson={handleOpenPerson}
+              onDismissProposal={handleDismissProposal}
               onPositionChange={(personId, x, y) =>
                 setPersons((currentPersons) =>
                   currentPersons.map((person) =>

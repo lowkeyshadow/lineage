@@ -24,7 +24,9 @@ const GENDERS = ['male', 'female', 'other', 'unknown'] as const;
 const RELATIONSHIP_TYPES = ['parent', 'spouse', 'sibling', 'guardian'] as const;
 const PERSON_COLUMNS = {
   name: 'name',
+  nameAlt: 'name_alt',
   maidenName: 'maiden_name',
+  maidenNameAlt: 'maiden_name_alt',
   gender: 'gender',
   birthDate: 'birth_date',
   deathDate: 'death_date',
@@ -90,7 +92,9 @@ type PersonInput = Record<string, unknown>;
 function normalizePerson(payload: PersonInput) {
   return {
     name: requiredString(payload.name, 'Name', 160),
+    nameAlt: optionalString(payload.nameAlt, 'Secondary name', 160),
     maidenName: optionalString(payload.maidenName, 'Maiden name', 160),
+    maidenNameAlt: optionalString(payload.maidenNameAlt, 'Secondary maiden name', 160),
     gender: normalizeGender(payload.gender) as
       | 'male'
       | 'female'
@@ -236,7 +240,9 @@ personsRoute.patch('/:lineageId/persons/:personId', treeMutationLimiter, async (
   const changes: Partial<typeof persons.$inferInsert> = {};
   const p = body.person;
   if ('name' in p) changes.name = requiredString(p.name, 'Name', 160);
+  if ('nameAlt' in p) changes.nameAlt = optionalString(p.nameAlt, 'Secondary name', 160);
   if ('maidenName' in p) changes.maidenName = optionalString(p.maidenName, 'Maiden name', 160);
+  if ('maidenNameAlt' in p) changes.maidenNameAlt = optionalString(p.maidenNameAlt, 'Secondary maiden name', 160);
   if ('gender' in p) changes.gender = normalizeGender(p.gender) as typeof persons.$inferInsert.gender;
   if ('birthDate' in p) changes.birthDate = optionalString(p.birthDate, 'Birth date', 40);
   if ('deathDate' in p) changes.deathDate = optionalString(p.deathDate, 'Death date', 40);

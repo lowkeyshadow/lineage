@@ -61,6 +61,8 @@ export function createDemoData(): DemoData {
     name: 'The Bennett Family',
     description:
       'A three-generation demo tree. Drag people around, use the + handles to add relatives, run Auto-align, and approve a proposal.',
+    primaryLanguage: 'English',
+    secondaryLanguage: 'Hindi',
     coverImageKey: portrait('women', 65),
     visibility: 'public',
     createdBy: 'demo-user',
