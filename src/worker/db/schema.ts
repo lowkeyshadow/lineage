@@ -71,9 +71,13 @@ export const lineages = sqliteTable(
     visibility: text('visibility', { enum: ['public', 'unlisted', 'private'] })
       .notNull()
       .default('private'),
-    createdBy: text('created_by')
+     createdBy: text('created_by')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    storageUsedBytes: integer('storage_used_bytes').notNull().default(0),
+    storageLimitBytes: integer('storage_limit_bytes')
+      .notNull()
+      .default(104857600),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

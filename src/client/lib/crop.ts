@@ -18,10 +18,11 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 export async function cropImage(
   src: string,
   area?: Area | null,
-  outputWidth = 600,
-  outputHeight = 800,
+  outputWidth = 1200,
+  outputHeight = 1600,
 ): Promise<CroppedImage> {
   const image = await loadImage(src);
+
   const canvas = document.createElement('canvas');
   canvas.width = outputWidth;
   canvas.height = outputHeight;
@@ -65,15 +66,15 @@ export async function cropImage(
     outputHeight,
   );
 
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+  const dataUrl = canvas.toDataURL('image/webp', 0.85);
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (result) => {
         if (result) resolve(result);
         else reject(new Error('Unable to crop image'));
       },
-      'image/jpeg',
-      0.88,
+      'image/webp',
+      0.85,
     );
   });
 

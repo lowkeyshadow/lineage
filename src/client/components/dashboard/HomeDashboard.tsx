@@ -332,19 +332,21 @@ export function HomeDashboard({
                     key={entry.id}
                     entry={entry}
                     onOpen={() =>
-                      onOpenLineage({
-                        id: entry.id,
-                        name: entry.name,
-                        description: entry.description,
-                        primaryLanguage: 'Primary',
-                        secondaryLanguage: null,
-                        coverImageKey: null,
-                        visibility: 'unlisted',
-                        createdBy: '',
-                        createdAt: '',
-                        updatedAt: entry.updatedAt,
-                        role: 'shared',
-                      })
+                       onOpenLineage({
+                         id: entry.id,
+                         name: entry.name,
+                         description: entry.description,
+                         primaryLanguage: 'Primary',
+                         secondaryLanguage: null,
+                         coverImageKey: null,
+                         visibility: 'unlisted',
+                         createdBy: '',
+                         createdAt: '',
+                         updatedAt: entry.updatedAt,
+                         storageUsedBytes: 0,
+                         storageLimitBytes: 104857600,
+                         role: 'shared',
+                       })
                     }
                     onRemove={() => onRemoveFromHistory(entry.id)}
                   />

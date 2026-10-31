@@ -69,6 +69,8 @@ export function createDemoData(): DemoData {
     createdAt: now,
     updatedAt: now,
     role: 'owner',
+    storageUsedBytes: 15485760,
+    storageLimitBytes: 104857600,
     permissions: { canApprove: true, canEdit: true, canDelete: true },
   };
 

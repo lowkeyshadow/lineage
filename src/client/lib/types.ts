@@ -24,13 +24,15 @@ export interface Lineage {
   primaryLanguage: string;
   secondaryLanguage: string | null;
   coverImageKey: string | null;
-  visibility: Visibility;
-  createdBy: string;
-  createdAt: string;
-  updatedAt: string;
-  role?: LineageRole;
-  permissions?: AdminPermissions;
-}
+   visibility: Visibility;
+   createdBy: string;
+   createdAt: string;
+   updatedAt: string;
+   storageUsedBytes: number;
+   storageLimitBytes: number;
+   role?: LineageRole;
+   permissions?: AdminPermissions;
+ }
 
 export interface Person {
   id: string;

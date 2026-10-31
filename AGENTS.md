@@ -163,10 +163,15 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 ## 6. Photo & Media Invariants
 
 - **Aspect Ratio**: Standard 3:4 portrait ratio for all ancestor cards.
-- **Crop Pipeline**: Client-side interactive cropping modal with zoom, pan, and real-time preview before uploading.
+- **Crop Pipeline**: Client-side interactive cropping modal with zoom, pan, and real-time preview before uploading. Output is automatically rendered to a 1200×1600 canvas and compressed to WebP at 85% quality (`image/webp`, 0.85), producing high-fidelity ~150–250 KB portraits.
 - **Storage Strategy**:
   - Primary: Cloudflare R2 bucket (`lineage-media`) via pre-signed URL or worker upload proxy.
   - Fallback: High-resolution data URI stored directly in D1 up to 1,000,000 characters.
+- **Storage Quota & Accounting**:
+  - Every lineage starts with a default free storage cap of **100 MB** (`104,857,600` bytes), capable of holding ~500 optimized ancestor portraits.
+  - `POST /api/media` verifies that `storageUsedBytes + file.size <= storageLimitBytes` and rejects over-limit uploads with HTTP 413.
+  - Upon successful upload, `storageUsedBytes` is atomically incremented on the lineage record.
+  - Lineage settings surface a real-time progress meter showing consumed bytes and percentage capacity.
 
 ---
 

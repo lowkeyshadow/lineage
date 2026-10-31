@@ -278,13 +278,22 @@ export const api = {
       method: 'DELETE',
     }),
 
-  uploadMedia: async (file: Blob, filename: string, lineageId?: string) => {
-    const form = new FormData();
-    form.set('file', file, filename);
-    if (lineageId) form.set('lineageId', lineageId);
-    return request<{ key: string; url: string }>('/api/media', {
-      method: 'POST',
-      body: form,
-    });
-  },
+   uploadMedia: async (file: Blob, filename: string, lineageId?: string) => {
+     const form = new FormData();
+     form.set('file', file, filename);
+     if (lineageId) form.set('lineageId', lineageId);
+     return request<{
+       key: string;
+       url: string;
+       size: number;
+       storageUsedBytes: number | null;
+       storageLimitBytes: number | null;
+     }>(
+       '/api/media',
+       {
+         method: 'POST',
+         body: form,
+       },
+     );
+   },
 };

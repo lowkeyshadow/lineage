@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
+import { eq, sql } from 'drizzle-orm';
+import { lineages } from '../db/schema';
 import { getLineageAccess, requireLineageAdmin } from '../lib/access';
 import { requireUser } from '../lib/auth';
 import { mediaUploadLimiter } from '../lib/rateLimit';
@@ -53,6 +55,7 @@ media.post('/', mediaUploadLimiter, async (c) => {
 
   const lineageIdValue = form.get('lineageId');
   const lineageId = typeof lineageIdValue === 'string' ? lineageIdValue : null;
+  let lineageStorage: { storageUsedBytes: number; storageLimitBytes: number } | null = null;
   if (lineageId) {
     const access = await getLineageAccess(c.var.db, lineageId, user?.id ?? null);
     if (!access) {
@@ -61,6 +64,14 @@ media.post('/', mediaUploadLimiter, async (c) => {
     if (access.lineage.visibility === 'private' && !access.role) {
       throw new HTTPException(403, { message: 'This lineage is private' });
     }
+    const { storageUsedBytes, storageLimitBytes } = access.lineage;
+    if (storageUsedBytes + file.size > storageLimitBytes) {
+      throw new HTTPException(
+        413,
+        { message: 'Lineage storage limit of 100MB reached. Upgrade to Pro for more space.' },
+      );
+    }
+    lineageStorage = { storageUsedBytes, storageLimitBytes };
   }
 
   const scope = lineageId ? `lineages/${lineageId}` : user ? `users/${user.id}` : 'proposals';
@@ -75,12 +86,31 @@ media.post('/', mediaUploadLimiter, async (c) => {
       binary += String.fromCharCode(bytes[i]);
     }
     const dataUrl = `data:${file.type};base64,${btoa(binary)}`;
+    if (lineageId) {
+      const updated = await c.var.db
+        .update(lineages)
+        .set({
+          storageUsedBytes: sql`${lineages.storageUsedBytes} + ${file.size}`,
+          updatedAt: new Date(),
+        })
+        .where(eq(lineages.id, lineageId))
+        .returning({
+          storageUsedBytes: lineages.storageUsedBytes,
+          storageLimitBytes: lineages.storageLimitBytes,
+        })
+        .get();
+      lineageStorage = updated
+        ? { storageUsedBytes: updated.storageUsedBytes, storageLimitBytes: updated.storageLimitBytes }
+        : lineageStorage;
+    }
     return c.json(
       {
         key: dataUrl,
         url: dataUrl,
         contentType: file.type,
         size: file.size,
+        storageUsedBytes: lineageStorage?.storageUsedBytes ?? null,
+        storageLimitBytes: lineageStorage?.storageLimitBytes ?? null,
       },
       201,
     );
@@ -97,12 +127,32 @@ media.post('/', mediaUploadLimiter, async (c) => {
     },
   });
 
+  if (lineageId) {
+    const updated = await c.var.db
+      .update(lineages)
+      .set({
+        storageUsedBytes: sql`${lineages.storageUsedBytes} + ${file.size}`,
+        updatedAt: new Date(),
+      })
+      .where(eq(lineages.id, lineageId))
+      .returning({
+        storageUsedBytes: lineages.storageUsedBytes,
+        storageLimitBytes: lineages.storageLimitBytes,
+      })
+      .get();
+    lineageStorage = updated
+      ? { storageUsedBytes: updated.storageUsedBytes, storageLimitBytes: updated.storageLimitBytes }
+      : lineageStorage;
+  }
+
   return c.json(
     {
       key,
       url: `/api/media/${key}`,
       contentType: file.type,
       size: file.size,
+      storageUsedBytes: lineageStorage?.storageUsedBytes ?? null,
+      storageLimitBytes: lineageStorage?.storageLimitBytes ?? null,
     },
     201,
   );

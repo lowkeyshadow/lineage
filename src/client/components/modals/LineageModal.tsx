@@ -1,9 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { Lineage, Visibility } from '../../lib/types';
 import { Modal, ModalButton } from '../ui/Modal';
 import { GoogleButton } from '../ui/GoogleButton';
 import { inputClass } from './AddPersonModal';
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ['MB', 'GB'];
+  let value = bytes / (1024 * 1024);
+  let unitIndex = 0;
+  if (value >= 1024) {
+    value /= 1024;
+    unitIndex = 1;
+  }
+  return `${value.toFixed(value >= 100 ? 0 : value >= 10 ? 1 : 1)} ${units[unitIndex]}`;
+}
 
 interface LineageModalProps {
   open: boolean;
@@ -204,8 +216,16 @@ export function LineageModal({
                 className={inputClass}
               />
             </label>
-          </div>
-          {error && (
+           </div>
+
+           {isEditing && lineageToEdit && (
+             <StorageMeter
+               usedBytes={lineageToEdit.storageUsedBytes}
+               limitBytes={lineageToEdit.storageLimitBytes}
+             />
+           )}
+
+           {error && (
             <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
               {error}
             </p>
@@ -213,5 +233,40 @@ export function LineageModal({
         </div>
       )}
     </Modal>
+  );
+}
+
+function StorageMeter({ usedBytes, limitBytes }: { usedBytes: number; limitBytes: number }) {
+  const usedMB = useMemo(() => formatBytes(usedBytes), [usedBytes]);
+  const limitMB = useMemo(() => formatBytes(limitBytes), [limitBytes]);
+  const percent = useMemo(
+    () => (limitBytes > 0 ? Math.min((usedBytes / limitBytes) * 100, 100) : 0),
+    [usedBytes, limitBytes],
+  );
+
+  let fillClass = 'bg-sepia';
+  if (percent >= 95) fillClass = 'bg-rose-500';
+  else if (percent >= 80) fillClass = 'bg-amber-500';
+
+  const percentLabel = percent < 1 ? 0 : Math.round(percent);
+
+  return (
+    <div className="space-y-2">
+      <p className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
+        Storage used
+      </p>
+      <p className="text-xs text-ink/70 dark:text-zinc-300">
+        {usedMB} of {limitMB} used ({percentLabel}%)
+      </p>
+      <div className="h-2 w-full overflow-hidden rounded-full bg-ink/10">
+        <div
+          className={`h-full transition-all ${fillClass}`}
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+      <p className="text-[10px] text-ink/45 dark:text-zinc-500">
+        Portraits are automatically optimized so 100 MB holds ~500 family photos.
+      </p>
+    </div>
   );
 }
