@@ -4,12 +4,11 @@ import { api, ApiError } from '../../lib/api';
 import type { PlanLimits, PlanTier, User } from '../../lib/types';
 import { Modal } from '../ui/Modal';
 
-const TIER_ORDER: PlanTier[] = ['free', 'pro', 'patron'];
+const TIER_ORDER: PlanTier[] = ['free', 'pro'];
 
 const PLAN_ICONS: Record<PlanTier, string> = {
   free: '🌱',
   pro: '🌿',
-  patron: '🌳',
 };
 
 function formatStorage(bytes: number): string {
@@ -90,7 +89,6 @@ export function PlanComparisonModal({
   const displayedPlans: Record<PlanTier, PlanLimits> = plans ?? {
     free: buildFallbackPlan('free'),
     pro: buildFallbackPlan('pro'),
-    patron: buildFallbackPlan('patron'),
   };
 
   return (
