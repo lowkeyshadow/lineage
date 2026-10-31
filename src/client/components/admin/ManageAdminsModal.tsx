@@ -38,7 +38,7 @@ export function ManageAdminsModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<'admin' | 'owner' | 'member'>('admin');
+  const [role, setRole] = useState<'admin' | 'member'>('admin');
   const [invitePermissions, setInvitePermissions] = useState({
     canApprove: true,
     canEdit: true,
@@ -78,11 +78,11 @@ export function ManageAdminsModal({
     setInviting(true);
     setError(null);
     try {
-       const result = await api.inviteAdmin(lineage.id, {
-         email: email.trim().toLowerCase(),
-         role,
-         ...(role !== 'owner' ? invitePermissions : {}),
-       });
+      const result = await api.inviteAdmin(lineage.id, {
+        email: email.trim().toLowerCase(),
+        role,
+        ...(role === 'admin' ? invitePermissions : {}),
+      });
       setAdmins((current) => [...current, result.admin]);
       setEmail('');
     } catch (caught) {
@@ -96,7 +96,7 @@ export function ManageAdminsModal({
     admin: Admin,
     key: 'canApprove' | 'canEdit' | 'canDelete',
   ) => {
-    if (!lineage || !isOwner || admin.role === 'owner') return;
+    if (!lineage || !isOwner || admin.userId === lineage.createdBy) return;
     const nextValue = !admin[key];
     setSaving(admin.userId);
     setError(null);
@@ -118,18 +118,46 @@ export function ManageAdminsModal({
     }
   };
 
+  const changeRole = async (
+    admin: Admin,
+    nextRole: 'admin' | 'member',
+  ) => {
+    if (!lineage || !isOwner) return;
+    const isCreator = admin.userId === lineage.createdBy;
+    if (isCreator || admin.role === nextRole) return;
+
+    setSaving(admin.userId);
+    setError(null);
+    try {
+      const result = await api.updateAdmin(lineage.id, admin.userId, {
+        role: nextRole,
+      });
+      setAdmins((current) =>
+        current.map((item) =>
+          item.userId === admin.userId ? { ...item, ...result.admin } : item,
+        ),
+      );
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : 'Unable to update role',
+      );
+    } finally {
+      setSaving(null);
+    }
+  };
+
   const revoke = async (admin: Admin) => {
     if (!lineage) return;
     const isCreator = admin.userId === lineage.createdBy;
     if (!isOwner || isCreator) return;
-    if (!window.confirm(`Remove ${admin.name} as a lineage admin?`)) return;
+    if (!window.confirm(`Remove ${admin.name} from this lineage?`)) return;
     setSaving(admin.userId);
     setError(null);
     try {
       await api.removeAdmin(lineage.id, admin.userId);
       setAdmins((current) => current.filter((item) => item.userId !== admin.userId));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to remove admin');
+      setError(caught instanceof Error ? caught.message : 'Unable to remove member');
     } finally {
       setSaving(null);
     }
@@ -188,13 +216,12 @@ export function ManageAdminsModal({
                   <select
                     value={role}
                     onChange={(event) =>
-                      setRole(event.target.value as 'admin' | 'owner' | 'member')
+                      setRole(event.target.value as 'admin' | 'member')
                     }
                     className="rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm outline-none focus:border-sepia dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
                   >
-                    <option value="admin">Admin (Review & Edit)</option>
+                    <option value="admin">Admin (Custom permissions)</option>
                     <option value="member">Member (View & Propose)</option>
-                    {isOwner && <option value="owner">Co-owner (Manage roles & tree)</option>}
                   </select>
                 </div>
                 {role === 'member' ? (
@@ -209,37 +236,6 @@ export function ManageAdminsModal({
                     >
                       {inviting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       Add member
-                    </ModalButton>
-                  </div>
-                ) : role === 'owner' ? (
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <p className="text-[11px] text-ink/60 dark:text-zinc-400">
-                      Co-owners can manage members &amp; roles, edit the tree, and review proposals.
-                    </p>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
-                        <ShieldCheck className="h-3 w-3" />
-                        Approve
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
-                        <ShieldCheck className="h-3 w-3" />
-                        Edit
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-medium text-amber-700 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-300">
-                        <Crown className="h-3 w-3" />
-                        Manage roles
-                      </span>
-                      <span className="inline-flex items-center rounded-full border border-ink/10 bg-ink/[0.02] px-2 py-1 text-[10px] font-medium text-ink/35 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-500">
-                        No delete
-                      </span>
-                    </div>
-                    <ModalButton
-                      onClick={invite}
-                      disabled={inviting}
-                      className="!px-3 !py-1.5 !text-xs"
-                    >
-                      {inviting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                      Add co-owner
                     </ModalButton>
                   </div>
                 ) : (
@@ -305,9 +301,8 @@ export function ManageAdminsModal({
             admins.map((admin) => {
               const isBusy = saving === admin.userId;
               const isCreator = admin.userId === lineage?.createdBy;
-              const isCoOwner = admin.role === 'owner' && !isCreator;
-              const canRevoke =
-                isOwner && !isCreator && (isCoOwner ? currentUserId === lineage?.createdBy : true);
+              const canModify = isOwner && !isCreator;
+              const canRevoke = canModify;
 
               return (
                 <div
@@ -328,7 +323,7 @@ export function ManageAdminsModal({
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-1.5 truncate text-sm font-medium text-ink dark:text-zinc-100">
                       {admin.name}
-                      {(admin.role === 'owner' || isCreator) && (
+                      {isCreator && (
                         <Crown className="h-3.5 w-3.5 shrink-0 text-amber-600" />
                       )}
                       {admin.userId === currentUserId && (
@@ -338,18 +333,39 @@ export function ManageAdminsModal({
                       )}
                     </p>
                     <p className="truncate text-[10px] text-ink/45 dark:text-zinc-500">
-                      {admin.email} ·{' '}
-                      {isCreator
-                        ? 'Creator'
-                        : isCoOwner
-                          ? 'Co-owner'
-                          : admin.role === 'admin'
-                            ? 'Admin'
-                            : 'Member'}
+                      {admin.email}
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isCreator ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
+                        <Crown className="h-3 w-3" />
+                        Owner (Creator)
+                      </span>
+                    ) : canModify ? (
+                      <select
+                        value={admin.role === 'member' ? 'member' : 'admin'}
+                        disabled={isBusy}
+                        onChange={(e) =>
+                          changeRole(
+                            admin,
+                            e.target.value as 'admin' | 'member',
+                          )
+                        }
+                        title="Change role"
+                        aria-label="Change role"
+                        className="rounded-lg border border-ink/15 bg-white px-2 py-1 text-[11px] font-medium text-ink outline-none transition focus:border-sepia focus:ring-1 focus:ring-sepia/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                      >
+                        <option value="admin">Admin</option>
+                        <option value="member">Member</option>
+                      </select>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-ink/10 bg-ink/[0.04] px-2 py-1 text-[10px] font-medium text-ink/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                        {admin.role === 'member' ? 'Member' : 'Admin'}
+                      </span>
+                    )}
+
                     {isCreator ? (
                       <>
                         <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
@@ -364,30 +380,12 @@ export function ManageAdminsModal({
                           <ShieldCheck className="h-3 w-3" />
                           Delete
                         </span>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-medium text-amber-700 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-300">
-                          <Crown className="h-3 w-3" />
-                          Manage roles
-                        </span>
                       </>
-                    ) : isCoOwner ? (
-                      <>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
-                          <ShieldCheck className="h-3 w-3" />
-                          Approve
-                        </span>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
-                          <ShieldCheck className="h-3 w-3" />
-                          Edit
-                        </span>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-medium text-amber-700 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-300">
-                          <Crown className="h-3 w-3" />
-                          Manage roles
-                        </span>
-                        <span className="inline-flex items-center rounded-full border border-ink/10 bg-ink/[0.02] px-2 py-1 text-[10px] font-medium text-ink/35 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-500">
-                          No delete
-                        </span>
-                      </>
-                    ) : admin.role === 'admin' ? (
+                    ) : admin.role === 'member' ? (
+                      <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[10px] font-medium text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300">
+                        View &amp; Propose
+                      </span>
+                    ) : (
                       PERMISSIONS.map((permission) => {
                         const active = admin[permission.key];
                         const disabled = !isOwner || isBusy;
@@ -395,39 +393,41 @@ export function ManageAdminsModal({
                           <button
                             key={permission.key}
                             type="button"
-                            title={`${permission.label}: ${permission.hint}`}
+                            title={
+                              active
+                                ? `Click to revoke ${permission.label} permission`
+                                : `Click to grant ${permission.label} permission`
+                            }
                             disabled={disabled}
                             onClick={() => togglePermission(admin, permission.key)}
                             className={cn(
                               'inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-medium transition',
                               active
                                 ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300'
-                                : 'border-ink/10 bg-ink/[0.02] text-ink/35 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-500',
+                                : 'border-ink/10 bg-ink/[0.02] text-ink/35 line-through opacity-70 hover:opacity-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-500',
                               disabled
                                 ? 'cursor-default opacity-80'
                                 : 'hover:border-emerald-300 dark:hover:border-emerald-700',
                             )}
                           >
-                            <ShieldCheck className="h-3 w-3" />
+                            <ShieldCheck className={cn('h-3 w-3', !active && 'opacity-40')} />
                             {permission.label}
                           </button>
                         );
                       })
-                    ) : (
-                      <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[10px] font-medium text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300">
-                        Member · View & Propose
-                      </span>
                     )}
+
                     {isBusy && (
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-ink/40 dark:text-zinc-500" />
                     )}
+
                     {canRevoke && (
                       <button
                         type="button"
                         onClick={() => revoke(admin)}
                         disabled={isBusy}
                         className="rounded-full p-1.5 text-ink/35 transition hover:bg-red-50 hover:text-red-600 dark:text-zinc-500 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-                        title="Revoke"
+                        title="Remove from lineage"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

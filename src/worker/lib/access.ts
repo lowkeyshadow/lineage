@@ -60,18 +60,16 @@ export async function getLineageAccess(
       .get();
 
     if (membership) {
-      role = membership.role as LineageRole;
+      role = isCreator ? 'owner' : (membership.role === 'owner' ? 'admin' : (membership.role as LineageRole));
       permissions = isCreator
         ? { canApprove: true, canEdit: true, canDelete: true }
-        : role === 'owner'
-          ? { canApprove: true, canEdit: true, canDelete: false }
-          : role === 'member'
-            ? NO_PERMISSIONS
-            : {
-                canApprove: membership.canApprove,
-                canEdit: membership.canEdit,
-                canDelete: membership.canDelete,
-              };
+        : role === 'member'
+          ? NO_PERMISSIONS
+          : {
+              canApprove: membership.canApprove,
+              canEdit: membership.canEdit,
+              canDelete: membership.canDelete,
+            };
     } else if (isCreator) {
       role = 'owner';
       permissions = { canApprove: true, canEdit: true, canDelete: true };

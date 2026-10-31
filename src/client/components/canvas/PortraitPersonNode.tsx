@@ -187,7 +187,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
         );
       })}
 
-      {!isProposedNew && canEdit && (
+      {!isProposedNew && (
         <>
           {(['top', 'bottom', 'left', 'right'] as Side[]).map((side) => (
             <button

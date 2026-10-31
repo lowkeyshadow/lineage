@@ -1840,7 +1840,7 @@ export function App() {
   ).length;
   const canApprove =
     demoMode || (isAdminOrOwner && permissions.canApprove);
-  const canEdit = demoMode || permissions.canEdit || isAdminOrOwner;
+  const canEdit = demoMode || (isAdminOrOwner && permissions.canEdit);
   const canDelete = Boolean(
     demoMode || (isAdminOrOwner && permissions.canDelete),
   );

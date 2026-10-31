@@ -22,12 +22,14 @@
     "db:migrate:remote": "wrangler d1 migrations apply lineage-db --remote"
   },
   "dependencies": {
+    "@tensorflow/tfjs": "^4.22.0",
     "@xyflow/react": "^12.8.2",
     "clsx": "^2.1.1",
     "dagre": "^0.8.5",
     "drizzle-orm": "^0.44.2",
     "hono": "^4.8.9",
     "lucide-react": "^0.468.0",
+    "nsfwjs": "^4.4.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-easy-crop": "^5.4.1",

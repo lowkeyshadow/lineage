@@ -226,7 +226,7 @@ export const api = {
     lineageId: string,
     input: {
       email: string;
-      role?: 'owner' | 'admin' | 'member';
+      role?: 'admin' | 'member';
       canApprove?: boolean;
       canEdit?: boolean;
       canDelete?: boolean;
@@ -240,7 +240,7 @@ export const api = {
   updateAdmin: (
     lineageId: string,
     userId: string,
-    input: Partial<Pick<Admin, 'canApprove' | 'canEdit' | 'canDelete'>>,
+    input: Partial<Pick<Admin, 'role' | 'canApprove' | 'canEdit' | 'canDelete'>>,
   ) =>
     request<{ admin: Admin }>(
       `/api/lineages/${lineageId}/admins/${userId}`,

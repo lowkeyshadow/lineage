@@ -8,6 +8,7 @@ import { Modal, ModalButton } from '../ui/Modal';
 import { TurnstileWidget } from '../ui/TurnstileWidget';
 import { PhotoCropModal } from './PhotoCropModal';
 import { inputClass } from './AddPersonModal';
+import { checkImageNsfw, warmupNsfwModel } from '../../lib/nsfwCheck';
 
 interface EditPersonModalProps {
   open: boolean;
@@ -37,12 +38,18 @@ export function EditPersonModal({
   const [draft, setDraft] = useState<PersonDraft | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cropSrc, setCropSrc] = useState<string | null>(null);
   const [cropOpen, setCropOpen] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Warm up the NSFW model as soon as this modal opens.
+  useEffect(() => {
+    if (open) warmupNsfwModel();
+  }, [open]);
 
   useEffect(() => {
     if (!open || !person) return;
@@ -63,6 +70,7 @@ export function EditPersonModal({
     setError(null);
     setSubmitting(false);
     setUploading(false);
+    setScanning(false);
     setCropOpen(false);
     setCropSrc(null);
     setTurnstileToken(null);
@@ -78,9 +86,23 @@ export function EditPersonModal({
       return;
     }
     const reader = new FileReader();
-    reader.onload = () => {
-      setCropSrc(String(reader.result));
-      setCropOpen(true);
+    reader.onload = async () => {
+      const dataUrl = String(reader.result);
+      setScanning(true);
+      setError(null);
+      try {
+        const result = await checkImageNsfw(dataUrl);
+        if (result.isNsfw) {
+          setError(
+            `This photo appears to contain explicit content and cannot be uploaded. Please choose a different portrait.`,
+          );
+          return;
+        }
+        setCropSrc(dataUrl);
+        setCropOpen(true);
+      } finally {
+        setScanning(false);
+      }
     };
     reader.readAsDataURL(file);
   };
@@ -171,10 +193,11 @@ export function EditPersonModal({
               disabled={
                 submitting ||
                 uploading ||
+                scanning ||
                 (Boolean(turnstileSiteKey) && !turnstileToken)
               }
             >
-              {(submitting || uploading) && (
+              {(submitting || uploading || scanning) && (
                 <Loader2 className="h-4 w-4 animate-spin" />
               )}
               Submit proposal
@@ -196,11 +219,14 @@ export function EditPersonModal({
                   {initials(person.name)}
                 </div>
               )}
-              {uploading && (
-                <div className="absolute inset-0 flex items-center justify-center bg-ink/40 text-parchment">
+              {uploading || scanning ? (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-ink/40 text-parchment">
                   <Loader2 className="h-5 w-5 animate-spin" />
+                  {scanning && (
+                    <span className="text-[10px] font-medium opacity-90">Checking…</span>
+                  )}
                 </div>
-              )}
+              ) : null}
             </div>
             <input
               ref={fileRef}
@@ -212,7 +238,8 @@ export function EditPersonModal({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="w-full rounded-full border border-ink/15 bg-white px-3 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+              disabled={scanning || uploading}
+              className="w-full rounded-full border border-ink/15 bg-white px-3 py-2 text-xs font-medium text-ink transition hover:bg-white/70 disabled:pointer-events-none disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               {photoPreview ? 'Change photo' : 'Add photo'}
             </button>

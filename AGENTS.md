@@ -47,25 +47,40 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 ### Role Hierarchy
 1. **`owner` (Original Creator)**:
    - The user who created the lineage (`createdBy === userId`).
+   - The sole owner of the lineage.
    - Has full direct edit permissions, member invitations, role management, lineage renaming, visibility changing, soft-delete, and lineage deletion.
    - Has exclusive authority to permanently purge the Recycle Bin (`DELETE /api/lineages/:id/bin`).
+   - Has exclusive authority to edit the permissions of every admin however they like.
    - Immutable: cannot be removed or demoted.
-2. **`co-owner` (`owner` role, non-creator)**:
-   - Appointed lineage partner with authority to manage members and roles (inviting members/admins, updating admin permissions, and revoking members/admins).
-   - Has direct edit (`canEdit: true`) and proposal review/approval authority (`canApprove: true`).
-   - **Strictly No Delete Permission (`canDelete: false`)**: Co-owners cannot delete relatives, cannot access the Recycle Bin, cannot restore deleted records, and cannot delete the lineage. Deletion authority remains reserved for the Creator (or admins explicitly granted `canDelete`).
-   - Cannot modify or remove the original creator or other co-owners.
-3. **`admin` (Appointed Administrator)**:
-   - Has configurable granular permissions (`canApprove`, `canEdit`, `canDelete`).
-   - Can review proposals and directly edit the tree if permitted.
-   - Cannot modify member roles or admin permissions.
-4. **`member` (Registered User)**:
+2. **`admin` (Appointed Administrator with Customizable Permissions)**:
+   - Collaborator with granular permissions that can be edited independently by the owner:
+     - `canApprove`: Review proposals on canvas & avatar inspector.
+     - `canEdit`: Directly edit tree relatives, add relatives via canvas handles (`+`).
+     - `canDelete`: Soft-delete relatives and access the Recycle Bin.
+   - Any combination of permissions can be granted or revoked by the owner at any time.
+   - Cannot modify member roles or other collaborators' permissions.
+3. **`member` (Registered User)**:
    - Invited to private or shared lineages.
    - Can view the tree and propose additions/modifications.
    - **STRICT PROPOSAL ISOLATION**: Members can NEVER view other people's pending proposals or access the review drawer.
-5. **`guest` (Anonymous Visitor)**:
-   - Can view public lineages and propose additions/corrections.
-   - Completely barred from proposals list or administrative panels.
+   - Elevated permissions are permanently disabled (`canApprove: false, canEdit: false, canDelete: false`).
+4. **`guest` (Non-signed-in Visitor)**:
+   - Anonymous visitor without an authenticated account (`user === null`).
+   - **Lineage Access**: Can view public and unlisted lineages (`/l/:id`). Strictly barred from private lineages (returns HTTP 403 Forbidden).
+   - **Proposing Additions & Edits**: Can propose new relatives and suggest edits to existing relatives on the canvas. Submissions require Cloudflare Turnstile human verification.
+   - **Ephemeral In-Session Feedback**: Submitted proposals render on their canvas with pulsing outlines (`animate-pulse`) for the duration of their session (cleared upon page reload).
+   - **Local Device History**: Visited lineages are tracked locally in browser `localStorage` (`lineage_guest_history`) and surfaced on `/home` with one-click removal.
+   - **Strict Concealment & Isolation**: Completely barred from viewing other contributors' pending proposals, approving/rejecting proposals, soft deletes, the Recycle Bin, and member management.
+
+### Role & Permission Management (Role Revocation & Demotion)
+- **Dynamic Role Management (`PATCH /api/lineages/:id/admins/:userId`)**:
+  - The lineage owner (Creator) can modify collaborator roles (`role: 'admin' | 'member'`) and granular permissions (`canApprove`, `canEdit`, `canDelete`) directly.
+  - **Editing Admin Permissions**: The owner can customize every admin's permissions to any combination (`canApprove`, `canEdit`, `canDelete`) with immediate real-time effect.
+  - **Taking Away Roles & Demotions**:
+    - **Demoting Admins to Members**: The owner can demote any `admin` to a `member`, immediately stripping all elevated privileges (`canApprove = false, canEdit = false, canDelete = false`).
+    - **Promoting Members to Admins**: The owner can promote any `member` to an `admin` and customize their permissions.
+    - **Granular Permission Stripping**: The owner can selectively strip specific permissions (`canApprove`, `canEdit`, `canDelete`) from an admin without demoting them.
+    - **Complete Access Revocation (`DELETE /api/lineages/:id/admins/:userId`)**: The owner can completely remove any collaborator from the lineage. The lineage creator is immutable and cannot be demoted or removed.
 
 ### The Proposal Isolation Invariant
 - **Canvas-Native Single Action**: To eliminate redundant UI triggers and clutter, the top navbar Proposals button is eliminated. All pending proposals are surfaced directly on the canvas nodes where they belong (green for edits, blue for additions).
@@ -77,7 +92,7 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 - **Recycle Bin in Profile Bar**: The Recycle Bin is housed directly in the user profile menu with a real-time notification badge indicator strictly for new/unseen binned items (`unseenBinCount > 0`) rendered on the profile pill trigger, which automatically clears once the recycle bin is opened and remains cleared across reloads. Independent/disconnected avatar creation in the navbar has been removed in favor of canonical anchor-based relative creation directly on the canvas.
 - **Backend Gating**: All Bin endpoints (`GET /api/lineages/:id/bin`, `POST /api/lineages/:id/bin/:id/restore`) strictly require `requireLineagePermission(access, 'canDelete')` and return **HTTP 403 Forbidden** to unauthorized users.
 - **Deleter Attribution**: When a relative is soft-deleted, the database records `deletedAt` and `deletedBy` (user ID). The Recycle Bin surfaces the deleter's full name, email, and timestamp.
-- **Creator-Exclusive Permanent Purge**: Emptying the bin (`DELETE /api/lineages/:id/bin`) or permanently purging an individual record (`DELETE /api/lineages/:id/bin/:personId`) is strictly gated to the **original lineage creator** (`access.lineage.createdBy === actor.id`). Co-owners and administrators cannot permanently wipe deleted records.
+- **Creator-Exclusive Permanent Purge**: Emptying the bin (`DELETE /api/lineages/:id/bin`) or permanently purging an individual record (`DELETE /api/lineages/:id/bin/:personId`) is strictly gated to the **original lineage creator** (`access.lineage.createdBy === actor.id`). Administrators cannot permanently wipe deleted records.
 
 ---
 

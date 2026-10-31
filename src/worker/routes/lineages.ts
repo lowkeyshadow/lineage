@@ -403,42 +403,41 @@ lineagesRoute.get('/:id/admins', async (c) => {
     await getLineageAccess(c.var.db, c.req.param('id'), c.var.user?.id ?? null),
   );
 
-   const admins = (await c.var.db
-     .select({
-       id: lineageAdmins.id,
-       userId: users.id,
-       email: users.email,
-       name: users.name,
-       avatarUrl: users.avatarUrl,
-       role: lineageAdmins.role,
-       canApprove: lineageAdmins.canApprove,
-       canEdit: lineageAdmins.canEdit,
-       canDelete: lineageAdmins.canDelete,
-       createdAt: lineageAdmins.createdAt,
-     })
-     .from(lineageAdmins)
-     .innerJoin(users, eq(lineageAdmins.userId, users.id))
-     .where(eq(lineageAdmins.lineageId, access.lineage.id))
-     .orderBy(lineageAdmins.createdAt))
-     .map((a) => ({
-       ...a,
-       canDelete:
-         a.userId === access.lineage.createdBy
-           ? true
-           : a.role === 'owner'
-             ? false
-             : a.role === 'member'
-               ? false
-               : a.canDelete,
-     }));
+  const admins = (await c.var.db
+    .select({
+      id: lineageAdmins.id,
+      userId: users.id,
+      email: users.email,
+      name: users.name,
+      avatarUrl: users.avatarUrl,
+      role: lineageAdmins.role,
+      canApprove: lineageAdmins.canApprove,
+      canEdit: lineageAdmins.canEdit,
+      canDelete: lineageAdmins.canDelete,
+      createdAt: lineageAdmins.createdAt,
+    })
+    .from(lineageAdmins)
+    .innerJoin(users, eq(lineageAdmins.userId, users.id))
+    .where(eq(lineageAdmins.lineageId, access.lineage.id))
+    .orderBy(lineageAdmins.createdAt))
+    .map((a) => {
+      const isCreator = a.userId === access.lineage.createdBy;
+      const role = isCreator ? 'owner' : (a.role === 'owner' ? 'admin' : a.role);
+      return {
+        ...a,
+        role,
+        canApprove: isCreator ? true : role === 'member' ? false : a.canApprove,
+        canEdit: isCreator ? true : role === 'member' ? false : a.canEdit,
+        canDelete: isCreator ? true : role === 'member' ? false : a.canDelete,
+      };
+    });
 
-   return c.json({ admins });
+  return c.json({ admins });
 });
 
 lineagesRoute.post('/:id/admins', async (c) => {
-  const access = requireLineagePermission(
+  const access = requireLineageOwner(
     await getLineageAccess(c.var.db, c.req.param('id'), c.var.user?.id ?? null),
-    'canEdit',
   );
   const actor = requireUser(c);
   const { db } = c.var;
@@ -453,10 +452,8 @@ lineagesRoute.post('/:id/admins', async (c) => {
   if (typeof body.email !== 'string' || !body.email.includes('@')) {
     throw new HTTPException(400, { message: 'A valid email is required' });
   }
-  const role = body.role === 'owner' ? 'owner' : body.role === 'member' ? 'member' : 'admin';
-  if (role === 'owner' && access.role !== 'owner') {
-    throw new HTTPException(403, { message: 'Only the owner can add another owner' });
-  }
+
+  const role = body.role === 'member' ? 'member' : 'admin';
 
   const email = body.email.trim().toLowerCase();
   const invitee = await db.select().from(users).where(eq(users.email, email)).get();
@@ -487,10 +484,9 @@ lineagesRoute.post('/:id/admins', async (c) => {
       lineageId: access.lineage.id,
       userId: invitee.id,
       role,
-      canApprove: role === 'member' ? false : true,
-      canEdit: role === 'member' ? false : true,
-      canDelete:
-        role === 'owner' || role === 'member' ? false : body.canDelete === true,
+      canApprove: role === 'member' ? false : body.canApprove !== false,
+      canEdit: role === 'member' ? false : body.canEdit !== false,
+      canDelete: role === 'member' ? false : body.canDelete === true,
       invitedBy: actor.id,
     })
     .returning()
@@ -513,18 +509,23 @@ lineagesRoute.patch('/:id/admins/:userId', async (c) => {
   const access = requireLineageOwner(
     await getLineageAccess(c.var.db, c.req.param('id'), c.var.user?.id ?? null),
   );
-  const actor = requireUser(c);
   const targetUserId = c.req.param('userId');
   const { db } = c.var;
 
   if (targetUserId === access.lineage.createdBy) {
     throw new HTTPException(409, {
-      message: 'The lineage owner always has full permissions',
+      message: 'The lineage creator is always the owner with full permissions',
     });
   }
 
   const targetMembership = await db
-    .select({ role: lineageAdmins.role, canDelete: lineageAdmins.canDelete })
+    .select({
+      id: lineageAdmins.id,
+      role: lineageAdmins.role,
+      canApprove: lineageAdmins.canApprove,
+      canEdit: lineageAdmins.canEdit,
+      canDelete: lineageAdmins.canDelete,
+    })
     .from(lineageAdmins)
     .where(
       and(
@@ -535,35 +536,52 @@ lineagesRoute.patch('/:id/admins/:userId', async (c) => {
     .get();
 
   if (!targetMembership) {
-    throw new HTTPException(404, { message: 'Admin not found' });
-  }
-
-  if (
-    targetMembership.role === 'owner' &&
-    access.lineage.createdBy !== actor.id
-  ) {
-    throw new HTTPException(403, {
-      message: 'Only the creator can modify a co-owner',
-    });
+    throw new HTTPException(404, { message: 'Collaborator not found' });
   }
 
   const body = await c.req.json<{
+    role?: unknown;
     canApprove?: unknown;
     canEdit?: unknown;
     canDelete?: unknown;
   }>();
 
   const patch: Partial<typeof lineageAdmins.$inferInsert> = {};
-  if (typeof body.canApprove === 'boolean') patch.canApprove = body.canApprove;
-  if (typeof body.canEdit === 'boolean') patch.canEdit = body.canEdit;
-  if (typeof body.canDelete === 'boolean') patch.canDelete = body.canDelete;
 
-  if (Object.keys(patch).length === 0) {
-    throw new HTTPException(400, { message: 'No permissions to update' });
+  if (typeof body.role === 'string') {
+    if (!['admin', 'member'].includes(body.role)) {
+      throw new HTTPException(400, { message: 'Invalid role. Assigned role must be admin or member' });
+    }
+    patch.role = body.role as 'admin' | 'member';
+
+    if (body.role === 'member') {
+      patch.canApprove = false;
+      patch.canEdit = false;
+      patch.canDelete = false;
+    }
   }
 
-  if (targetMembership.role === 'owner' && patch.canDelete === true) {
-    patch.canDelete = false;
+  const effectiveRole = patch.role ?? (targetMembership.role === 'owner' ? 'admin' : targetMembership.role);
+
+  if (effectiveRole === 'admin') {
+    if (typeof body.canApprove === 'boolean') patch.canApprove = body.canApprove;
+    else if (patch.role === 'admin' && targetMembership.role === 'member') {
+      patch.canApprove = true;
+    }
+
+    if (typeof body.canEdit === 'boolean') patch.canEdit = body.canEdit;
+    else if (patch.role === 'admin' && targetMembership.role === 'member') {
+      patch.canEdit = true;
+    }
+
+    if (typeof body.canDelete === 'boolean') patch.canDelete = body.canDelete;
+    else if (patch.role === 'admin' && targetMembership.role === 'member') {
+      patch.canDelete = false;
+    }
+  }
+
+  if (Object.keys(patch).length === 0) {
+    throw new HTTPException(400, { message: 'No permissions or role to update' });
   }
 
   const updated = await db
@@ -579,7 +597,7 @@ lineagesRoute.patch('/:id/admins/:userId', async (c) => {
     .get();
 
   if (!updated) {
-    throw new HTTPException(404, { message: 'Admin not found' });
+    throw new HTTPException(404, { message: 'Collaborator not found' });
   }
 
   const adminUser = await db
@@ -588,42 +606,26 @@ lineagesRoute.patch('/:id/admins/:userId', async (c) => {
     .where(eq(users.id, targetUserId))
     .get();
 
-  return c.json({ admin: { ...updated, ...adminUser } });
+  return c.json({
+    admin: {
+      ...updated,
+      ...adminUser,
+      role: updated.role === 'owner' ? 'admin' : updated.role,
+      canApprove: updated.role === 'member' ? false : updated.canApprove,
+      canEdit: updated.role === 'member' ? false : updated.canEdit,
+      canDelete: updated.role === 'member' ? false : updated.canDelete,
+    },
+  });
 });
 
 lineagesRoute.delete('/:id/admins/:userId', async (c) => {
   const access = requireLineageOwner(
     await getLineageAccess(c.var.db, c.req.param('id'), c.var.user?.id ?? null),
   );
-  const actor = requireUser(c);
   const targetUserId = c.req.param('userId');
 
   if (targetUserId === access.lineage.createdBy) {
     throw new HTTPException(409, { message: 'The lineage owner cannot be removed' });
-  }
-
-  const targetMembership = await c.var.db
-    .select({ role: lineageAdmins.role })
-    .from(lineageAdmins)
-    .where(
-      and(
-        eq(lineageAdmins.lineageId, access.lineage.id),
-        eq(lineageAdmins.userId, targetUserId),
-      ),
-    )
-    .get();
-
-  if (!targetMembership) {
-    throw new HTTPException(404, { message: 'Admin not found' });
-  }
-
-  if (
-    targetMembership.role === 'owner' &&
-    access.lineage.createdBy !== actor.id
-  ) {
-    throw new HTTPException(403, {
-      message: 'Only the creator can remove a co-owner',
-    });
   }
 
   const removed = await c.var.db
@@ -638,7 +640,7 @@ lineagesRoute.delete('/:id/admins/:userId', async (c) => {
     .get();
 
   if (!removed) {
-    throw new HTTPException(404, { message: 'Admin not found' });
+    throw new HTTPException(404, { message: 'Collaborator not found' });
   }
 
   return c.json({ ok: true });
