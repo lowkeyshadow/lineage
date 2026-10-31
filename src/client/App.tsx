@@ -508,8 +508,8 @@ export function App() {
           }
           return true;
         });
-        if (currentUser && currentLineageId) {
-          persistStoredProposals(currentLineageId, currentUser.id, next);
+        if (currentLineageId) {
+          persistStoredProposals(currentLineageId, currentUser?.id ?? null, next);
         }
         return next;
       });
@@ -694,6 +694,29 @@ export function App() {
                 );
               })
               .catch(() => {});
+          } else {
+            const stored = loadStoredProposals(treeResult.lineage.id, null);
+            if (stored.length > 0) {
+              api
+                .getGuestProposalsStatus(
+                  treeResult.lineage.id,
+                  stored.map((proposal) => proposal.id),
+                )
+                .then((status) => {
+                  if (cancelled) return;
+                  const statusById = new Map(
+                    status.proposals.map((proposal) => [proposal.id, proposal]),
+                  );
+                  const next = stored.map(
+                    (proposal) => statusById.get(proposal.id) ?? proposal,
+                  );
+                  setMyProposals(next);
+                  persistStoredProposals(treeResult.lineage.id, null, next);
+                })
+                .catch(() => {});
+            } else {
+              setMyProposals([]);
+            }
           }
         } else if (param) {
           const initial = listResult.lineages.find(

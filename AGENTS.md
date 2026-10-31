@@ -112,11 +112,12 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
   - **Pending State**:
     - **Proposed Relative**: Sky blue card with "Proposed relative" badge connected to its anchor relative (`animate-pulse hover:animate-none`).
     - **Proposed Edit**: Emerald green glowing ring on the person's card with "Proposed edit" badge (`animate-pulse hover:animate-none`).
-  - **Rejected State (Red/Rose Border & Dismissal)**:
+  - **Rejected State (Red/Rose Border & Direct Cross Button Dismissal)**:
     - If an admin rejects a proposal, it renders on the contributor's canvas with a **rose/red border & glowing ring** (`border-rose-500 ring-2 ring-rose-400/50 shadow-rose-500/30 bg-rose-50/40 dark:bg-rose-950/30`) and a *"Proposal rejected"* (or *"Edit rejected"*) badge without pulsing.
-    - Clicking the card opens the inspector displaying:
+    - **Direct Cross (X) Dismiss Button on Avatar**: Rejected avatars render a high-visibility circular cross button (`X`) in the top-right corner (`-right-2 -top-2 bg-rose-600 hover:bg-rose-700 text-white ring-2 ring-parchment`). Clicking this `X` button immediately dismisses and purges the rejected proposal from canvas, state, and browser storage without opening the drawer.
+    - Clicking the avatar body opens the inspector displaying:
       - Rose rejection alert with reviewer name, timestamp, and optional reviewer note/message (`proposal.reviewNote ?? proposal.rejectReason`).
-      - A **"Dismiss proposal"** action that immediately removes the rejected proposal from canvas, local cache, and server database (`DELETE /api/lineages/:id/my-proposals/:id`).
+      - A **"Dismiss proposal"** action that also removes the rejected proposal from canvas, local cache, and server database (`DELETE /api/lineages/:id/my-proposals/:id`).
 - **In-Drawer Contributor View & Reviewer Feedback**:
   - For pending proposals: displays *"Pending review by admin"* alongside a *"Close"* button.
   - For approved proposals: when opened, displays an emerald callout with reviewer note/message if provided by the reviewer.
@@ -125,13 +126,13 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
   - When reviewing pending proposals, the right-side inspector provides an optional *"Message to submitter (optional)"* text field.
   - The reviewer's note is attached atomically upon clicking **Approve** or **Reject** and persisted in `proposals.review_note` and `proposals.reject_reason`.
 - **"My Proposals" Modal & History Interface**:
-  - Authenticated contributors access a dedicated **"My proposals"** button in the top navbar and user profile dropdown.
+  - Contributors (both authenticated and guests with submitted proposals) access a dedicated **"My proposals"** button in the top navbar and user profile dropdown.
   - Features real-time status badge indicators (rose badge if rejected proposals exist, amber if pending).
   - Provides filter tabs (*All*, *Pending*, *Approved*, *Rejected*), submission timestamps, reviewer messages, "View on canvas" navigation, and "Dismiss" for rejected proposals.
-  - Backed by `GET /api/lineages/:id/my-proposals` which joins reviewer metadata and change payloads.
+  - Backed by `GET /api/lineages/:id/my-proposals` for signed-in users and `POST /api/lineages/:id/guest-proposals/status` for anonymous guests.
 - **Session & Refresh Persistence Rules**:
   - **Logged-In Contributor**: Their submitted proposals are synchronized with `GET /api/lineages/:id/my-proposals` and backed by `localStorage` under `lineage_my_proposals_${lineageId}_${userId}`. Across page reloads, pending and rejected proposals remain visible until approved or dismissed.
-  - **Anonymous Guest**: Proposals exist strictly in memory for the duration of the page session. If the guest refreshes the page, the proposals are automatically cleared.
+  - **Anonymous Guest**: Proposals are persisted in `localStorage` under `lineage_my_proposals_${lineageId}_guest`. On reload, proposal statuses and reviewer feedback notes are refreshed from the server via `POST /api/lineages/:id/guest-proposals/status`. Proposals remain visible until approved (pruned) or dismissed via the cross button on the avatar node or inspector.
 - **Auto-Pruning on Approval**: When official tree data loads from the server and includes an approved person or update, matching locally tracked proposals are automatically pruned from client storage.
 
 ### Person Revision History & Commit Log
