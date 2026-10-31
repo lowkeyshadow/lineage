@@ -20,41 +20,41 @@ export interface PlanLimits {
 export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
   free: {
     tier: 'free',
-    name: 'Free Standard',
+    name: 'Free',
     badge: 'Free Forever',
-    tagline: 'Ideal for getting started and sharing family roots.',
+    tagline: 'Ideal for getting started and sharing your family roots.',
     priceMonthly: 0,
     priceYearly: 0,
     maxLineages: 3,
-    storageLimitBytes: 104_857_600, // 100 MB (~500 photos)
+    storageLimitBytes: 104_857_600, // 100 MB (~500 portraits)
     maxPersonsPerLineage: 500,
     maxCollaboratorsPerLineage: 5,
-    maxPendingProposals: 20,
+    maxPendingProposals: 50, // generous backlog
     gedcomExport: false,
     highResExport: false,
     prioritySupport: false,
   },
   pro: {
     tier: 'pro',
-    name: 'Pro Heritage',
-    badge: 'Most Popular',
-    tagline: 'Deep research, multi-branch genealogy, and extended archival media.',
+    name: 'Pro',
+    badge: 'Best Value',
+    tagline: '5 GB archival media storage, expanded trees, and high-resolution exports.',
     priceMonthly: 8,
     priceYearly: 79,
-    maxLineages: 15,
-    storageLimitBytes: 2_147_483_648, // 2 GB (~10,000 photos)
-    maxPersonsPerLineage: 5_000,
-    maxCollaboratorsPerLineage: 25,
-    maxPendingProposals: 100,
+    maxLineages: 25,
+    storageLimitBytes: 5_368_709_120, // 5 GB (~25,000 portraits)
+    maxPersonsPerLineage: 10_000,
+    maxCollaboratorsPerLineage: 50,
+    maxPendingProposals: 300,
     gedcomExport: true,
     highResExport: true,
     prioritySupport: true,
   },
   patron: {
     tier: 'patron',
-    name: 'Patron Archival',
-    badge: 'Comprehensive',
-    tagline: 'Unlimited genealogical breadth, full archival resolution, and lifetime preservation.',
+    name: 'Patron',
+    badge: 'Archival',
+    tagline: '10 GB archival storage, expanded trees, and high-resolution exports.',
     priceMonthly: 19,
     priceYearly: 189,
     maxLineages: 100,
@@ -69,8 +69,8 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
 };
 
 export function getPlanLimits(tier?: string | null): PlanLimits {
-  if (tier === 'pro') return PLAN_LIMITS.pro;
   if (tier === 'patron') return PLAN_LIMITS.patron;
+  if (tier === 'pro') return PLAN_LIMITS.pro;
   return PLAN_LIMITS.free;
 }
 
@@ -79,7 +79,7 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 }
 
 /**

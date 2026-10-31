@@ -263,21 +263,21 @@ When any client breaches a threshold:
 
 ## 10. Pricing Tiers, Plan Comparison & Hard Quotas (Zero-Loophole Invariant)
 
-To guarantee sustainable edge compute, prevent resource depletion, and provide transparent genealogical scaling, Lineage enforces server-side hard quotas across three canonical plans:
+To guarantee sustainable edge compute, prevent resource depletion, and provide transparent genealogical scaling, Lineage enforces server-side hard quotas across two canonical plans:
 
 ### Canonical Plan Matrix
 
-| Feature / Limit | **Free (Standard)** | **Pro (Heritage)** | **Patron (Archival)** |
-| :--- | :--- | :--- | :--- |
-| **Pricing** | **$0** (Free Forever) | **$8 / mo** ($79 / yr) | **$19 / mo** ($189 / yr) |
-| **Owned Lineages Cap** | **3 lineages** | **15 lineages** | **100 lineages** |
-| **Storage Cap per Lineage** | **100 MB** (~500 portraits) | **2 GB** (~10,000 portraits) | **10 GB** (Full archival resolution) |
-| **Max Relatives per Lineage** | **500 relatives** | **5,000 relatives** | **50,000 relatives** |
-| **Max Collaborators per Lineage** | **5 collaborators** | **25 collaborators** | **250 collaborators** |
-| **Max Pending Proposals Cap** | **20 proposals** | **100 proposals** | **500 proposals** |
-| **Export Formats** | Standard PNG & SVG | High-Res 4K Vector PDF + GEDCOM | High-Res 8K Print-Ready + Raw JSON / GEDCOM Backup |
-| **Dual-Language & Multi-Script** | Included | Included | Included |
-| **Audit Log & Revisions** | 30 days history | Full history & revision rollback | Lifetime immutable revision log |
+| Feature / Limit | **Free (Standard)** | **Pro** |
+| :--- | :--- | :--- |
+| **Pricing** | **$0** (Free Forever) | **$5 / year** |
+| **Owned Lineages Cap** | **3 lineages** | **25 lineages** |
+| **Storage Cap per Lineage** | **100 MB** (~500 portraits) | **5 GB** (~25,000 portraits) |
+| **Max Relatives per Lineage** | **500 relatives** | **10,000 relatives** |
+| **Max Collaborators per Lineage** | **5 collaborators** | **50 collaborators** |
+| **Max Pending Proposals Cap** | **50 proposals** | **300 proposals** |
+| **Export Formats** | Standard PNG & SVG | High-Res 4K Vector PDF + GEDCOM |
+| **Dual-Language & Multi-Script** | Included | Included |
+| **Audit Log & Revisions** | 30 days history | Lifetime immutable revision log |
 
 ### Hard Quota & Anti-Loophole Invariants
 

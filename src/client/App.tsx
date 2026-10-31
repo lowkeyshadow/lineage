@@ -40,6 +40,7 @@ import type {
   Person,
   PersonDraft,
   Proposal,
+  ProposalChange,
   RelationKind,
   Relationship,
   RelationshipType,
@@ -726,11 +727,19 @@ export function App() {
               .getMyProposals(treeResult.lineage.id)
               .then((r) => {
                 if (cancelled) return;
-                setMyProposals(r.proposals);
+                const guestStored = loadStoredProposals(
+                  treeResult.lineage.id,
+                  null,
+                );
+                const map = new Map<string, Proposal>();
+                for (const p of guestStored) map.set(p.id, p);
+                for (const p of r.proposals) map.set(p.id, p);
+                const merged = Array.from(map.values());
+                setMyProposals(merged);
                 persistStoredProposals(
                   treeResult.lineage.id,
                   meResult.user!.id,
-                  r.proposals,
+                  merged,
                 );
               })
               .catch(() => {});
@@ -1982,6 +1991,108 @@ export function App() {
     }
   };
 
+  const handleResendProposal = async (
+    targetProposal: Proposal,
+    draft: PersonDraft,
+    turnstileToken?: string,
+  ) => {
+    if (!current) return;
+    const change = targetProposal.changes?.[0];
+    const isCreate = change?.action === 'create';
+    const relation = change?.payload?.relation;
+
+    let changes: Array<{
+      entity: 'person' | 'relationship';
+      action: 'create' | 'update' | 'delete';
+      entityId?: string | null;
+      payload?: Record<string, unknown> | null;
+    }> = [];
+
+    if (isCreate) {
+      changes = [
+        {
+          entity: 'person',
+          action: 'create',
+          payload: {
+            ...draft,
+            ...(relation ? { relation } : {}),
+          },
+        },
+      ];
+    } else {
+      changes = [
+        {
+          entity: 'person',
+          action: 'update',
+          entityId: change?.entityId ?? null,
+          payload: { ...draft },
+        },
+      ];
+    }
+
+    if (demoMode) {
+      const updated: Proposal = {
+        ...targetProposal,
+        status: 'pending',
+        rejectReason: null,
+        reviewNote: null,
+        reviewedBy: null,
+        reviewedAt: null,
+        updatedAt: new Date().toISOString(),
+        changes: changes.map((ch, idx) => ({
+          id: `demo-ch-${idx}`,
+          proposalId: targetProposal.id,
+          entity: ch.entity,
+          action: ch.action,
+          entityId: ch.entityId ?? null,
+          payload: ch.payload ?? {},
+          createdAt: new Date().toISOString(),
+        })),
+      };
+      setMyProposals((prev) => {
+        const next = prev.map((p) =>
+          p.id === targetProposal.id ? updated : p,
+        );
+        if (current) persistStoredProposals(current.id, user?.id ?? null, next);
+        return next;
+      });
+      setInspector(null);
+      notify('Proposal resubmitted for review.', 'success');
+      return;
+    }
+
+    const result = await api.resubmitProposal(current.id, targetProposal.id, {
+      changes,
+      turnstileToken,
+    });
+
+    const updatedChanges: ProposalChange[] = changes.map((ch, idx) => ({
+      id: ch.entityId ?? `change-${idx}`,
+      proposalId: targetProposal.id,
+      entity: ch.entity,
+      action: ch.action,
+      entityId: ch.entityId ?? null,
+      payload: ch.payload ?? null,
+      createdAt: new Date().toISOString(),
+    }));
+
+    const updatedProposal: Proposal = {
+      ...result.proposal,
+      changes: result.proposal.changes ?? updatedChanges,
+    };
+
+    setMyProposals((prev) => {
+      const next = prev.map((p) =>
+        p.id === targetProposal.id ? updatedProposal : p,
+      );
+      if (current) persistStoredProposals(current.id, user?.id ?? null, next);
+      return next;
+    });
+
+    setInspector(null);
+    notify('Proposal resubmitted for review.', 'success');
+  };
+
   const handleVisibilityChange = async (visibility: Visibility) => {
     if (!current) return;
     if (demoMode) {
@@ -2471,6 +2582,7 @@ export function App() {
         onApproveProposal={handleApproveProposal}
         onRejectProposal={handleRejectProposal}
         onDismissProposal={handleDismissProposal}
+        onResendProposal={handleResendProposal}
         onSavePerson={handleSavePerson}
         onSaveEdits={handleSaveEdits}
         onDeletePerson={canDelete ? handleDeletePerson : undefined}

@@ -20,8 +20,8 @@ billing.post('/user/plan', async (c) => {
   const body = await c.req.json<{ plan?: unknown }>();
   const plan = body.plan;
 
-  if (plan !== 'free' && plan !== 'pro' && plan !== 'patron') {
-    throw new HTTPException(400, { message: 'Invalid plan tier' });
+  if (plan !== 'free' && plan !== 'pro') {
+    throw new HTTPException(400, { message: 'Invalid plan tier (available: free, pro)' });
   }
 
   const planLimits = getPlanLimits(plan);
