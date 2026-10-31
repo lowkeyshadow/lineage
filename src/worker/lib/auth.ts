@@ -96,6 +96,8 @@ export async function readSession(
       name: users.name,
       avatarUrl: users.avatarUrl,
       role: users.role,
+      plan: users.plan,
+      planExpiresAt: users.planExpiresAt,
     })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
@@ -112,6 +114,8 @@ export async function readSession(
       name: row.name,
       avatarUrl: row.avatarUrl,
       role: row.role,
+      plan: row.plan,
+      planExpiresAt: row.planExpiresAt,
     },
   };
 }

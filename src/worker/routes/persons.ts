@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { and, desc, eq, isNotNull, isNull, or } from 'drizzle-orm';
+import { and, count, desc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import {
+  lineages,
   persons,
   proposalChanges,
   proposals,
@@ -15,6 +16,7 @@ import {
   requireLineagePermission,
 } from '../lib/access';
 import { requireUser } from '../lib/auth';
+import { getPlanLimits, estimatePhotoBytes } from '../lib/plans';
 import { treeMutationLimiter } from '../lib/rateLimit';
 import type { AppEnv } from '../types';
 
@@ -188,6 +190,37 @@ personsRoute.post('/:lineageId/persons', treeMutationLimiter, async (c) => {
     createdBy: actor.id,
   };
 
+  const personCountResult = await db
+    .select({ total: count() })
+    .from(persons)
+    .where(and(eq(persons.lineageId, lineageId), isNull(persons.deletedAt)));
+  const activeCount = Number(personCountResult[0]?.total ?? 0);
+  if (activeCount >= access.lineage.maxPersons) {
+    throw new HTTPException(403, {
+      message: `Relative limit reached (${access.lineage.maxPersons} for this lineage). Upgrade to Pro to add more relatives.`,
+    });
+  }
+
+  if (input.photoKey) {
+    const photoBytes = estimatePhotoBytes(input.photoKey);
+    if (
+      access.lineage.storageUsedBytes + photoBytes >
+      access.lineage.storageLimitBytes
+    ) {
+      throw new HTTPException(413, {
+        message:
+          'Lineage storage quota exceeded. Upgrade to Pro for more space.',
+      });
+    }
+    await db
+      .update(lineages)
+      .set({
+        storageUsedBytes: sql`${lineages.storageUsedBytes} + ${photoBytes}`,
+        updatedAt: new Date(),
+      })
+      .where(eq(lineages.id, lineageId));
+  }
+
   if (relation) {
     await db.batch([
       db.insert(persons).values(personValues),
@@ -224,7 +257,7 @@ personsRoute.patch('/:lineageId/persons/:personId', treeMutationLimiter, async (
   const personId = c.req.param('personId');
 
   const existing = await db
-    .select({ id: persons.id })
+    .select({ id: persons.id, photoKey: persons.photoKey })
     .from(persons)
     .where(and(eq(persons.id, personId), eq(persons.lineageId, access.lineage.id)))
     .get();
@@ -257,6 +290,35 @@ personsRoute.patch('/:lineageId/persons/:personId', treeMutationLimiter, async (
     throw new HTTPException(400, { message: 'No fields to update' });
   }
   changes.updatedAt = new Date();
+
+  if ('photoKey' in changes) {
+    const newBytes = estimatePhotoBytes(changes.photoKey ?? undefined);
+    const oldBytes = estimatePhotoBytes(existing.photoKey ?? undefined);
+    const delta = newBytes - oldBytes;
+    if (delta > 0) {
+      if (access.lineage.storageUsedBytes + delta > access.lineage.storageLimitBytes) {
+        throw new HTTPException(413, {
+          message:
+            'Lineage storage quota exceeded. Upgrade to Pro for more space.',
+        });
+      }
+      await db
+        .update(lineages)
+        .set({
+          storageUsedBytes: sql`${lineages.storageUsedBytes} + ${delta}`,
+          updatedAt: new Date(),
+        })
+        .where(eq(lineages.id, access.lineage.id));
+    } else if (delta < 0) {
+      await db
+        .update(lineages)
+        .set({
+          storageUsedBytes: sql`MAX(0, ${lineages.storageUsedBytes} + ${delta})`,
+          updatedAt: new Date(),
+        })
+        .where(eq(lineages.id, access.lineage.id));
+    }
+  }
 
   const person = await db
     .update(persons)
@@ -460,11 +522,33 @@ personsRoute.delete('/:lineageId/bin/:personId', async (c) => {
         isNotNull(persons.deletedAt),
       ),
     )
-    .returning({ id: persons.id })
+    .returning({ id: persons.id, photoKey: persons.photoKey })
     .get();
 
   if (!purged) {
     throw new HTTPException(404, { message: 'Person not found in the bin' });
+  }
+
+  const reclaimed = estimatePhotoBytes(purged.photoKey ?? undefined);
+  if (reclaimed > 0) {
+    if (
+      c.env.MEDIA_BUCKET &&
+      purged.photoKey &&
+      !purged.photoKey.startsWith('data:image/')
+    ) {
+      try {
+        await c.env.MEDIA_BUCKET.delete(purged.photoKey);
+      } catch (error) {
+        console.error('Failed to delete media from R2', error);
+      }
+    }
+    await c.var.db
+      .update(lineages)
+      .set({
+        storageUsedBytes: sql`MAX(0, ${lineages.storageUsedBytes} - ${reclaimed})`,
+        updatedAt: new Date(),
+      })
+      .where(eq(lineages.id, access.lineage.id));
   }
 
   return c.json({ ok: true, permanentlyDeleted: true });
@@ -486,14 +570,41 @@ personsRoute.delete('/:lineageId/bin', async (c) => {
     });
   }
 
-  await c.var.db
+  const purged = await c.var.db
     .delete(persons)
     .where(
       and(
         eq(persons.lineageId, access.lineage.id),
         isNotNull(persons.deletedAt),
       ),
-    );
+    )
+    .returning({ photoKey: persons.photoKey })
+    .all();
+
+  if (purged.length > 0 && c.env.MEDIA_BUCKET) {
+    let reclaimed = 0;
+    for (const p of purged) {
+      const bytes = estimatePhotoBytes(p.photoKey ?? undefined);
+      if (bytes > 0) reclaimed += bytes;
+      if (p.photoKey && !p.photoKey.startsWith('data:image/')) {
+        try {
+          await c.env.MEDIA_BUCKET.delete(p.photoKey);
+        } catch (error) {
+          console.error('Failed to delete media from R2', error);
+        }
+      }
+    }
+
+    if (reclaimed > 0) {
+      await c.var.db
+        .update(lineages)
+        .set({
+          storageUsedBytes: sql`MAX(0, ${lineages.storageUsedBytes} - ${reclaimed})`,
+          updatedAt: new Date(),
+        })
+        .where(eq(lineages.id, access.lineage.id));
+    }
+  }
 
   return c.json({ ok: true });
 });

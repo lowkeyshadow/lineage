@@ -18,6 +18,8 @@ import { ShareModal } from './components/modals/ShareModal';
 import { MyProposalsModal } from './components/proposals/MyProposalsModal';
 import { ManageAdminsModal } from './components/admin/ManageAdminsModal';
 import { HomeDashboard } from './components/dashboard/HomeDashboard';
+import { PricingPage } from './components/pricing/PricingPage';
+import { PlanComparisonModal } from './components/pricing/PlanComparisonModal';
 import { GoogleIcon } from './components/ui/GoogleButton';
 import { api, ApiError } from './lib/api';
 import { createDemoData } from './lib/demo';
@@ -217,12 +219,13 @@ function parseInitialLineageId(): string | null {
   return searchParam ? decodeURIComponent(searchParam) : null;
 }
 
-type AppRoute = 'landing' | 'home' | 'tree';
+type AppRoute = 'landing' | 'home' | 'tree' | 'pricing';
 
 function parseInitialRoute(): { route: AppRoute; lineageId: string | null } {
   if (typeof window === 'undefined') return { route: 'landing', lineageId: null };
   const lineageId = parseInitialLineageId();
   if (lineageId) return { route: 'tree', lineageId };
+  if (window.location.pathname === '/pricing') return { route: 'pricing', lineageId: null };
   if (window.location.pathname === '/home') return { route: 'home', lineageId: null };
   return { route: 'landing', lineageId: null };
 }
@@ -401,6 +404,22 @@ export function App() {
   const [adminsOpen, setAdminsOpen] = useState(false);
   const [lineageModalOpen, setLineageModalOpen] = useState(false);
   const [lineageToEdit, setLineageToEdit] = useState<Lineage | null>(null);
+  const [planComparisonOpen, setPlanComparisonOpen] = useState(false);
+
+  const handlePlanChange = useCallback(async () => {
+    try {
+      const me = await api.getMe();
+      if (me.user) setUser(me.user);
+      const list = await api.listLineages();
+      setLineages(list.lineages);
+      if (current) {
+        const updatedCurrent = list.lineages.find((l) => l.id === current.id);
+        if (updatedCurrent) setCurrent(updatedCurrent);
+      }
+    } catch {
+      // ignore
+    }
+  }, [current]);
 
   const notify = useCallback(
     (text: string, kind: 'error' | 'success' | 'info' = 'success') => {
@@ -439,8 +458,15 @@ export function App() {
     }
   }, []);
 
+  const goPricing = useCallback(() => {
+    setRoute('pricing');
+    if (typeof window !== 'undefined' && window.location.pathname !== '/pricing') {
+      window.history.pushState(null, '', '/pricing');
+    }
+  }, []);
+
   const handleBrandClick = useCallback(() => {
-    if (route === 'home') {
+    if (route === 'home' || route === 'pricing') {
       goLanding();
     } else if (user || guestHistory.length > 0) {
       goHome();
@@ -451,7 +477,13 @@ export function App() {
 
   const setBrowserUrl = (lineageId: string | null) => {
     if (typeof window === 'undefined') return;
-    const target = lineageId ? `/l/${lineageId}` : route === 'home' ? '/home' : '/';
+    const target = lineageId
+      ? `/l/${lineageId}`
+      : route === 'pricing'
+        ? '/pricing'
+        : route === 'home'
+          ? '/home'
+          : '/';
     if (window.location.pathname !== target || window.location.search) {
       window.history.replaceState({}, '', target);
     }
@@ -470,8 +502,10 @@ export function App() {
     }
     const ownerId = user?.id ?? null;
     const stored = loadStoredProposals(current.id, ownerId);
+    const guestStored = user ? loadStoredProposals(current.id, null) : [];
     setMyProposals((prev) => {
       const map = new Map<string, Proposal>();
+      for (const p of guestStored) map.set(p.id, p);
       for (const p of stored) map.set(p.id, p);
       for (const p of prev) map.set(p.id, p);
       const merged = Array.from(map.values());
@@ -489,6 +523,7 @@ export function App() {
       setMyProposals((prev) => {
         if (prev.length === 0) return prev;
         const next = prev.filter((prop) => {
+          if (prop.status !== 'approved') return true;
           const createChange = prop.changes?.find(
             (c) => c.action === 'create' && c.entity === 'person',
           );
@@ -568,8 +603,13 @@ export function App() {
     if (user) {
       try {
         const mine = await api.getMyProposals(lineageId);
-        setMyProposals(mine.proposals);
-        persistStoredProposals(lineageId, user.id, mine.proposals);
+        const guestStored = loadStoredProposals(lineageId, null);
+        const map = new Map<string, Proposal>();
+        for (const p of guestStored) map.set(p.id, p);
+        for (const p of mine.proposals) map.set(p.id, p);
+        const merged = Array.from(map.values());
+        setMyProposals(merged);
+        persistStoredProposals(lineageId, user.id, merged);
       } catch (error) {
         console.debug('Failed to load my proposals', error);
       }
@@ -728,6 +768,8 @@ export function App() {
             setRoute('tree');
             setBrowserUrl(initial.id);
           }
+        } else if (initialRouteInfo.current.route === 'pricing') {
+          setRoute('pricing');
         } else if (initialRouteInfo.current.route === 'home') {
           setRoute('home');
         } else {
@@ -900,6 +942,9 @@ export function App() {
       if (targetId) {
         setRoute('tree');
         selectLineage(targetId);
+      } else if (window.location.pathname === '/pricing') {
+        setCurrent(null);
+        setRoute('pricing');
       } else if (window.location.pathname === '/home') {
         setCurrent(null);
         setRoute('home');
@@ -2253,6 +2298,7 @@ export function App() {
         }
         onGoHome={goHome}
         onGoLanding={goLanding}
+        onGoPricing={goPricing}
         onSelectLineage={selectLineage}
         onCreateLineage={() => {
           setLineageToEdit(null);
@@ -2347,6 +2393,22 @@ export function App() {
               }
             />
           )
+        ) : route === 'pricing' ? (
+          <PricingPage
+            currentPlan={user?.plan ?? 'free'}
+            user={user}
+            onPlanChange={handlePlanChange}
+            onGoBack={() => {
+              if (current) {
+                setRoute('tree');
+              } else if (user || guestHistory.length > 0) {
+                goHome();
+              } else {
+                goLanding();
+              }
+            }}
+            onSignIn={handleSignIn}
+          />
         ) : route === 'home' ? (
           <HomeDashboard
             user={user}
@@ -2470,6 +2532,16 @@ export function App() {
         onUpdate={handleUpdateLineage}
         lineageToEdit={lineageToEdit}
         signedIn={Boolean(user)}
+        onSignIn={handleSignIn}
+        onUpgradePlan={() => setPlanComparisonOpen(true)}
+      />
+
+      <PlanComparisonModal
+        open={planComparisonOpen}
+        onClose={() => setPlanComparisonOpen(false)}
+        currentPlan={user?.plan ?? 'free'}
+        user={user}
+        onPlanChange={handlePlanChange}
         onSignIn={handleSignIn}
       />
     </div>

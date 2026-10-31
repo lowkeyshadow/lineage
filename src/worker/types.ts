@@ -20,6 +20,8 @@ export interface AuthUser {
   name: string;
   avatarUrl: string | null;
   role: 'user' | 'admin';
+  plan: 'free' | 'pro' | 'patron';
+  planExpiresAt: Date | null;
 }
 
 export interface SessionContext {

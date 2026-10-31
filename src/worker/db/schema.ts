@@ -32,6 +32,8 @@ export const users = sqliteTable(
     name: text('name').notNull(),
     avatarUrl: text('avatar_url'),
     role: text('role', { enum: ['user', 'admin'] }).notNull().default('user'),
+    plan: text('plan', { enum: ['free', 'pro', 'patron'] }).notNull().default('free'),
+    planExpiresAt: integer('plan_expires_at', { mode: 'timestamp' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -78,6 +80,9 @@ export const lineages = sqliteTable(
     storageLimitBytes: integer('storage_limit_bytes')
       .notNull()
       .default(104857600),
+    tier: text('tier', { enum: ['free', 'pro', 'patron'] }).notNull().default('free'),
+    maxPersons: integer('max_persons').notNull().default(500),
+    maxCollaborators: integer('max_collaborators').notNull().default(5),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

@@ -12,6 +12,7 @@ import {
   Plus,
   Share2,
   ShieldCheck,
+  Sparkles,
   Sun,
   Trash2,
   Trees,
@@ -26,7 +27,7 @@ interface NavbarProps {
   user: User | null;
   lineages: Lineage[];
   current: Lineage | null;
-  route?: 'landing' | 'home' | 'tree';
+  route?: 'landing' | 'home' | 'tree' | 'pricing';
   guestHistoryCount?: number;
   onBrandClick?: () => void;
   showAdmins: boolean;
@@ -40,6 +41,7 @@ interface NavbarProps {
   onOpenMyProposals?: () => void;
   onGoHome: () => void;
   onGoLanding?: () => void;
+  onGoPricing?: () => void;
   onSelectLineage: (lineageId: string) => void;
   onCreateLineage: () => void;
   onEditLineage?: () => void;
@@ -74,6 +76,7 @@ export function Navbar({
   onOpenMyProposals,
   onGoHome,
   onGoLanding,
+  onGoPricing,
   onSelectLineage,
   onCreateLineage,
   onEditLineage,
@@ -417,6 +420,23 @@ export function Navbar({
           </button>
         )}
 
+        {onGoPricing && (
+          <button
+            type="button"
+            onClick={onGoPricing}
+            title="View plans & pricing"
+            className={cn(
+              'inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition',
+              route === 'pricing'
+                ? 'border-sepia/40 bg-sepia/10 font-semibold text-sepia dark:border-sepia/50 dark:bg-sepia/20'
+                : 'border-ink/10 bg-white/70 text-ink/75 hover:border-ink/20 hover:bg-white hover:text-ink dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
+            )}
+          >
+            <Sparkles className="h-3.5 w-3.5 text-sepia" />
+            <span className="hidden sm:inline">Pricing</span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={toggleTheme}
@@ -450,6 +470,11 @@ export function Navbar({
               <span className="hidden max-w-[100px] truncate text-xs font-medium text-ink dark:text-zinc-100 lg:inline">
                 {user.name}
               </span>
+              {user.plan && user.plan !== 'free' && (
+                <span className="rounded-full bg-sepia/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-sepia dark:text-sepia-300">
+                  {user.plan}
+                </span>
+              )}
               <ChevronDown className="h-3 w-3 text-ink/40 dark:text-zinc-500" />
               {canDelete && unseenBinCount > 0 && (
                 <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold leading-none text-white">
@@ -547,6 +572,24 @@ export function Navbar({
                     className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 sm:hidden"
                   >
                     <ShieldCheck className="h-3.5 w-3.5" /> Manage members & roles
+                  </button>
+                )}
+                {onGoPricing && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onGoPricing();
+                    }}
+                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Sparkles className="h-3.5 w-3.5 text-sepia" />
+                      <span>Plans & pricing</span>
+                    </span>
+                    <span className="rounded-full bg-sepia/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-sepia dark:text-sepia-300">
+                      {user.plan ?? 'free'}
+                    </span>
                   </button>
                 )}
                 <button

@@ -7,6 +7,8 @@ import type {
   Person,
   PersonDraft,
   PersonHistoryEntry,
+  PlanLimits,
+  PlanTier,
   Proposal,
   Relationship,
   RelationshipType,
@@ -240,6 +242,28 @@ export const api = {
       body: JSON.stringify(input),
     }),
 
+  resubmitProposal: (
+    lineageId: string,
+    proposalId: string,
+    input: {
+      changes: Array<{
+        entity: 'person' | 'relationship';
+        action: 'create' | 'update' | 'delete';
+        entityId?: string | null;
+        payload?: Record<string, unknown> | null;
+      }>;
+      note?: string;
+      turnstileToken?: string;
+    },
+  ) =>
+    request<{ proposal: Proposal }>(
+      `/api/lineages/${lineageId}/proposals/${proposalId}/resubmit`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      },
+    ),
+
   listAdmins: (lineageId: string) =>
     request<{ admins: Admin[] }>(`/api/lineages/${lineageId}/admins`),
 
@@ -278,22 +302,31 @@ export const api = {
       method: 'DELETE',
     }),
 
-   uploadMedia: async (file: Blob, filename: string, lineageId?: string) => {
-     const form = new FormData();
-     form.set('file', file, filename);
-     if (lineageId) form.set('lineageId', lineageId);
-     return request<{
-       key: string;
-       url: string;
-       size: number;
-       storageUsedBytes: number | null;
-       storageLimitBytes: number | null;
-     }>(
-       '/api/media',
-       {
-         method: 'POST',
-         body: form,
-       },
-     );
-   },
+  uploadMedia: async (file: Blob, filename: string, lineageId?: string) => {
+    const form = new FormData();
+    form.set('file', file, filename);
+    if (lineageId) form.set('lineageId', lineageId);
+    return request<{
+      key: string;
+      url: string;
+      size: number;
+      storageUsedBytes: number | null;
+      storageLimitBytes: number | null;
+    }>(
+      '/api/media',
+      {
+        method: 'POST',
+        body: form,
+      },
+    );
+  },
+
+  getPlans: () =>
+    request<{ plans: Record<PlanTier, PlanLimits> }>('/api/plans'),
+
+  updatePlan: (plan: PlanTier) =>
+    request<{ ok: boolean; plan: PlanTier; user: User }>('/api/user/plan', {
+      method: 'POST',
+      body: JSON.stringify({ plan }),
+    }),
 };

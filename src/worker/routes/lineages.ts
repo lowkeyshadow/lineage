@@ -10,6 +10,7 @@ import {
   requireLineagePermission,
   requireLineageView,
 } from '../lib/access';
+import { getPlanLimits } from '../lib/plans';
 import { requireUser } from '../lib/auth';
 import { lineageCreationLimiter } from '../lib/rateLimit';
 import type { AppEnv } from '../types';
@@ -98,6 +99,18 @@ lineagesRoute.post('/', lineageCreationLimiter, async (c) => {
   const user = requireUser(c);
   const { db } = c.var;
 
+  const planLimits = getPlanLimits(user.plan ?? 'free');
+  const ownedCountResult = await db
+    .select({ total: count() })
+    .from(lineages)
+    .where(eq(lineages.createdBy, user.id));
+  const ownedCount = Number(ownedCountResult[0]?.total ?? 0);
+  if (ownedCount >= planLimits.maxLineages) {
+    throw new HTTPException(403, {
+      message: `Lineage creation limit reached (${planLimits.maxLineages} for your plan). Upgrade to Pro for more lineages.`,
+    });
+  }
+
   const body = await c.req.json<{
     name?: unknown;
     description?: unknown;
@@ -135,6 +148,11 @@ lineagesRoute.post('/', lineageCreationLimiter, async (c) => {
       coverImageKey:
         typeof body.coverImageKey === 'string' ? body.coverImageKey : null,
       createdBy: user.id,
+      tier: user.plan ?? 'free',
+      storageUsedBytes: 0,
+      storageLimitBytes: planLimits.storageLimitBytes,
+      maxPersons: planLimits.maxPersonsPerLineage,
+      maxCollaborators: planLimits.maxCollaboratorsPerLineage,
     }),
     db.insert(lineageAdmins).values({
       lineageId: id,
@@ -503,6 +521,22 @@ lineagesRoute.post('/:id/admins', async (c) => {
 
   if (existing) {
     throw new HTTPException(409, { message: 'That person already has a role on this lineage' });
+  }
+
+  const collaboratorCountResult = await db
+    .select({ total: count() })
+    .from(lineageAdmins)
+    .where(
+      and(
+        eq(lineageAdmins.lineageId, access.lineage.id),
+        ne(lineageAdmins.role, 'owner'),
+      ),
+    );
+  const collaboratorCount = Number(collaboratorCountResult[0]?.total ?? 0);
+  if (collaboratorCount >= access.lineage.maxCollaborators) {
+    throw new HTTPException(403, {
+      message: `Collaborator limit reached (${access.lineage.maxCollaborators} for this lineage). Upgrade to Pro to invite more collaborators.`,
+    });
   }
 
   const admin = await db

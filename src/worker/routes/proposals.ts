@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import {
+  lineages,
   persons,
   proposalChanges,
   proposals,
@@ -15,6 +16,7 @@ import {
   requireLineagePermission,
 } from '../lib/access';
 import { requireUser } from '../lib/auth';
+import { getPlanLimits } from '../lib/plans';
 import { verifyTurnstile } from '../lib/turnstile';
 import { proposalSubmissionLimiter } from '../lib/rateLimit';
 import type { Db } from '../db';
@@ -429,6 +431,20 @@ proposalsRoute.post('/lineages/:lineageId/proposals', proposalSubmissionLimiter,
   }
   const lineageId = access.lineage.id;
 
+  const planLimits = getPlanLimits(access.lineage.tier ?? 'free');
+  const pendingCountResult = await db
+    .select({ total: count() })
+    .from(proposals)
+    .where(
+      and(eq(proposals.lineageId, lineageId), eq(proposals.status, 'pending')),
+    );
+  const pendingCount = Number(pendingCountResult[0]?.total ?? 0);
+  if (pendingCount >= planLimits.maxPendingProposals) {
+    throw new HTTPException(429, {
+      message: `Pending proposals limit reached (${planLimits.maxPendingProposals}). Please wait for an administrator to review pending proposals.`,
+    });
+  }
+
   const body = await c.req.json<{
     turnstileToken?: unknown;
     submitterName?: unknown;
@@ -438,6 +454,24 @@ proposalsRoute.post('/lineages/:lineageId/proposals', proposalSubmissionLimiter,
   }>();
 
   const changes = normalizeChanges(body.changes);
+
+  const hasCreatePerson = changes.some(
+    (change) => change.entity === 'person' && change.action === 'create',
+  );
+  if (hasCreatePerson) {
+    const personCountResult = await db
+      .select({ total: count() })
+      .from(persons)
+      .where(
+        and(eq(persons.lineageId, lineageId), isNull(persons.deletedAt)),
+      );
+    const personCount = Number(personCountResult[0]?.total ?? 0);
+    if (personCount >= access.lineage.maxPersons) {
+      throw new HTTPException(403, {
+        message: `Relative limit reached (${access.lineage.maxPersons} for this lineage). Upgrade to Pro to add more relatives.`,
+      });
+    }
+  }
 
   const turnstileToken =
     (typeof body.turnstileToken === 'string' ? body.turnstileToken : undefined) ??
@@ -691,6 +725,16 @@ proposalsRoute.get('/lineages/:lineageId/my-proposals', async (c) => {
     throw new HTTPException(404, { message: 'Lineage not found' });
   }
 
+  const userFilters = [eq(proposals.userId, actor.id)];
+  if (actor.email) {
+    userFilters.push(
+      and(
+        isNotNull(proposals.submitterEmail),
+        eq(proposals.submitterEmail, actor.email),
+      )!,
+    );
+  }
+
   const rows = await db
     .select({
       proposal: proposals,
@@ -701,9 +745,24 @@ proposalsRoute.get('/lineages/:lineageId/my-proposals', async (c) => {
     .from(proposals)
     .leftJoin(users, eq(proposals.reviewedBy, users.id))
     .where(
-      and(eq(proposals.lineageId, access.lineage.id), eq(proposals.userId, actor.id)),
+      and(
+        eq(proposals.lineageId, access.lineage.id),
+        userFilters.length > 1 ? or(...userFilters) : userFilters[0],
+      ),
     )
     .orderBy(desc(proposals.createdAt));
+
+  const unclaimedIds = rows
+    .filter(
+      (r) => !r.proposal.userId && r.proposal.submitterEmail === actor.email,
+    )
+    .map((r) => r.proposal.id);
+  if (unclaimedIds.length > 0) {
+    await db
+      .update(proposals)
+      .set({ userId: actor.id })
+      .where(inArray(proposals.id, unclaimedIds));
+  }
 
   const proposalIds = rows.map((row) => row.proposal.id);
   const allChanges =
@@ -771,6 +830,133 @@ proposalsRoute.delete('/lineages/:lineageId/my-proposals/:id', async (c) => {
 
   return c.json({ ok: true });
 });
+
+proposalsRoute.post(
+  '/lineages/:lineageId/proposals/:id/resubmit',
+  proposalSubmissionLimiter,
+  async (c) => {
+    const { db, user } = c.var;
+    const lineageId = c.req.param('lineageId');
+    const proposalId = c.req.param('id');
+
+    const access = await getLineageAccess(db, lineageId, user?.id ?? null);
+    if (!access) {
+      throw new HTTPException(404, { message: 'Lineage not found' });
+    }
+    if (!access.role && access.lineage.visibility === 'private') {
+      throw new HTTPException(403, { message: 'This lineage is private' });
+    }
+
+    const existing = await db
+      .select()
+      .from(proposals)
+      .where(
+        and(
+          eq(proposals.id, proposalId),
+          eq(proposals.lineageId, access.lineage.id),
+        ),
+      )
+      .get();
+
+    if (!existing) {
+      throw new HTTPException(404, { message: 'Proposal not found' });
+    }
+
+    if (existing.status !== 'rejected') {
+      throw new HTTPException(400, {
+        message: 'Only rejected proposals can be resubmitted',
+      });
+    }
+
+    if (user && existing.userId && existing.userId !== user.id) {
+      throw new HTTPException(403, {
+        message: 'You can only resubmit your own proposals',
+      });
+    }
+
+    const body = await c.req.json<{
+      changes?: unknown;
+      note?: unknown;
+      turnstileToken?: unknown;
+    }>();
+
+    const turnstileToken =
+      (typeof body.turnstileToken === 'string'
+        ? body.turnstileToken
+        : undefined) ?? c.req.header('cf-turnstile-response');
+
+    if (!user && c.env.TURNSTILE_SECRET_KEY) {
+      const verified = await verifyTurnstile(
+        c.env,
+        turnstileToken,
+        c.req.header('cf-connecting-ip'),
+      );
+      if (!verified) {
+        throw new HTTPException(403, {
+          message: 'Human verification failed. Please try again.',
+        });
+      }
+    }
+
+    const changes = normalizeChanges(body.changes);
+    const note =
+      (typeof body.note === 'string' && body.note.trim().length > 0
+        ? body.note.trim()
+        : null) ?? existing.note;
+
+    const statements: D1PreparedStatement[] = [
+      c.env.DB.prepare(
+        `UPDATE proposals
+         SET status = 'pending',
+             review_note = NULL,
+             reject_reason = NULL,
+             reviewed_by = NULL,
+             reviewed_at = NULL,
+             note = ?,
+             updated_at = unixepoch()
+         WHERE id = ? AND lineage_id = ?`,
+      ).bind(note, proposalId, access.lineage.id),
+      c.env.DB.prepare(
+        `DELETE FROM proposal_changes WHERE proposal_id = ?`,
+      ).bind(proposalId),
+    ];
+
+    for (const change of changes) {
+      statements.push(
+        c.env.DB.prepare(
+          `INSERT INTO proposal_changes
+            (id, proposal_id, entity, action, entity_id, payload, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, unixepoch())`,
+        ).bind(
+          crypto.randomUUID(),
+          proposalId,
+          change.entity,
+          change.action,
+          change.entityId ?? null,
+          change.payload ? JSON.stringify(change.payload) : null,
+        ),
+      );
+    }
+
+    await c.env.DB.batch(statements);
+
+    const updated = await db
+      .select()
+      .from(proposals)
+      .where(eq(proposals.id, proposalId))
+      .get();
+
+    return c.json({
+      proposal: {
+        ...updated,
+        changes: changes.map((ch) => ({
+          ...ch,
+          payload: ch.payload ?? {},
+        })),
+      },
+    });
+  },
+);
 
 proposalsRoute.get('/proposals/:id', async (c) => {
   const { db } = c.var;

@@ -175,9 +175,7 @@ auth.get('/google/callback', async (c) => {
 
 auth.get('/me', (c) => {
   return c.json({ user: c.var.user });
-});
-
-auth.post('/logout', async (c) => {
+});auth.post('/logout', async (c) => {
   await destroySession(c, c.var.db);
   return c.json({ ok: true });
 });
@@ -221,6 +219,8 @@ auth.post('/dev-login', async (c) => {
       name: user.name,
       avatarUrl: user.avatarUrl,
       role: user.role,
+      plan: user.plan,
+      planExpiresAt: user.planExpiresAt,
     },
   });
 });

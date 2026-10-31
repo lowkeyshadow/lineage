@@ -2,6 +2,24 @@ export type Visibility = 'public' | 'unlisted' | 'private';
 export type LineageRole = 'owner' | 'admin' | 'member' | 'shared' | null;
 export type RelationKind = 'parent' | 'child' | 'spouse' | 'sibling';
 export type RelationshipType = 'parent' | 'spouse' | 'sibling' | 'guardian';
+export type PlanTier = 'free' | 'pro' | 'patron';
+
+export interface PlanLimits {
+  tier: PlanTier;
+  name: string;
+  badge: string;
+  tagline: string;
+  priceMonthly: number;
+  priceYearly: number;
+  maxLineages: number;
+  storageLimitBytes: number;
+  maxPersonsPerLineage: number;
+  maxCollaboratorsPerLineage: number;
+  maxPendingProposals: number;
+  gedcomExport: boolean;
+  highResExport: boolean;
+  prioritySupport: boolean;
+}
 
 export interface User {
   id: string;
@@ -9,6 +27,8 @@ export interface User {
   name: string;
   avatarUrl: string | null;
   role: 'user' | 'admin';
+  plan?: PlanTier;
+  planExpiresAt?: string | null;
 }
 
 export interface AdminPermissions {
@@ -30,6 +50,9 @@ export interface Lineage {
    updatedAt: string;
    storageUsedBytes: number;
    storageLimitBytes: number;
+   tier?: PlanTier;
+   maxPersons?: number;
+   maxCollaborators?: number;
    role?: LineageRole;
    permissions?: AdminPermissions;
  }

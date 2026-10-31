@@ -46,6 +46,11 @@ interface PersonInspectorDrawerProps {
   onApproveProposal?: (proposalId: string, note?: string) => Promise<void>;
   onRejectProposal?: (proposalId: string, reason?: string) => Promise<void>;
   onDismissProposal?: (proposalId: string) => Promise<void> | void;
+  onResendProposal?: (
+    proposal: Proposal,
+    draft: PersonDraft,
+    turnstileToken?: string,
+  ) => Promise<void>;
   onSavePerson: (
     draft: PersonDraft,
     anchorPersonId: string | null,
@@ -138,6 +143,7 @@ export function PersonInspectorDrawer({
   onApproveProposal,
   onRejectProposal,
   onDismissProposal,
+  onResendProposal,
   onSavePerson,
   onSaveEdits,
   onDeletePerson,
@@ -146,6 +152,7 @@ export function PersonInspectorDrawer({
   onUnlinkRelative,
 }: PersonInspectorDrawerProps) {
   const [draft, setDraft] = useState<PersonDraft>(emptyDraft);
+  const [originalDraft, setOriginalDraft] = useState<PersonDraft | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -267,7 +274,7 @@ export function PersonInspectorDrawer({
           ? payload.photoKey.trim()
           : person.photoKey;
 
-      setDraft({
+      const initial: PersonDraft = {
         name: proposedName,
         nameAlt: proposedNameAlt,
         maidenName: proposedMaiden,
@@ -281,13 +288,16 @@ export function PersonInspectorDrawer({
         photoKey: proposedPhotoKey,
         positionX: person.positionX,
         positionY: person.positionY,
-      });
+      };
+      setDraft(initial);
+      setOriginalDraft(initial);
       setPhotoPreview(getPhotoUrl(proposedPhotoKey));
     } else {
       setDraft({
         ...emptyDraft,
         gender: person?.gender ?? 'unknown',
       });
+      setOriginalDraft(null);
       setPhotoPreview(null);
     }
     setError(null);
@@ -470,6 +480,47 @@ export function PersonInspectorDrawer({
     }
   };
 
+  const handleResend = async () => {
+    if (!proposal || !onResendProposal || submitting || uploading) return;
+    if (!draft.name.trim()) {
+      setError('A name is required.');
+      return;
+    }
+    if (turnstileSiteKey && !user && !turnstileToken) {
+      setError('Please complete the human verification challenge.');
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      await onResendProposal(
+        proposal,
+        {
+          ...draft,
+          name: draft.name.trim(),
+          nameAlt: draft.nameAlt.trim(),
+          maidenName: draft.maidenName.trim(),
+          maidenNameAlt: draft.maidenNameAlt.trim(),
+          birthDate: draft.birthDate.trim(),
+          deathDate: draft.deathDate.trim(),
+          birthPlace: draft.birthPlace.trim(),
+          deathPlace: draft.deathPlace.trim(),
+          bio: draft.bio.trim(),
+        },
+        turnstileToken ?? undefined,
+      );
+      onClose();
+    } catch (caught) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : 'Unable to resubmit proposal',
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleDelete = async () => {
     if (!person || !onDeletePerson) return;
     if (!window.confirm(`Remove ${person.name} from this lineage?`)) return;
@@ -575,6 +626,29 @@ export function PersonInspectorDrawer({
   };
 
   const isPhotoModified = isFieldModified('photoKey');
+
+  const isRejected = proposal?.status === 'rejected';
+  const canResubmitProposal = Boolean(
+    isRejected && !isAdminOrOwner && onResendProposal,
+  );
+  const isFieldReadOnly = Boolean(proposal && !canResubmitProposal);
+
+  const hasChanged = useMemo(() => {
+    if (!originalDraft) return false;
+    return (
+      (draft.name ?? '').trim() !== (originalDraft.name ?? '').trim() ||
+      (draft.nameAlt ?? '').trim() !== (originalDraft.nameAlt ?? '').trim() ||
+      (draft.maidenName ?? '').trim() !== (originalDraft.maidenName ?? '').trim() ||
+      (draft.maidenNameAlt ?? '').trim() !== (originalDraft.maidenNameAlt ?? '').trim() ||
+      draft.gender !== originalDraft.gender ||
+      (draft.birthDate ?? '').trim() !== (originalDraft.birthDate ?? '').trim() ||
+      (draft.deathDate ?? '').trim() !== (originalDraft.deathDate ?? '').trim() ||
+      (draft.birthPlace ?? '').trim() !== (originalDraft.birthPlace ?? '').trim() ||
+      (draft.deathPlace ?? '').trim() !== (originalDraft.deathPlace ?? '').trim() ||
+      (draft.bio ?? '').trim() !== (originalDraft.bio ?? '').trim() ||
+      (draft.photoKey ?? null) !== (originalDraft.photoKey ?? null)
+    );
+  }, [draft, originalDraft]);
 
   return (
     <>
@@ -802,7 +876,7 @@ export function PersonInspectorDrawer({
                   )}
                 </div>
 
-                {!proposal && (
+                {(!proposal || canResubmitProposal) && (
                   <>
                     <input
                       ref={fileRef}
@@ -856,10 +930,10 @@ export function PersonInspectorDrawer({
                 >
                   <input
                     value={draft.name}
-                    readOnly={Boolean(proposal)}
+                    readOnly={isFieldReadOnly}
                     onChange={(event) => setField('name', event.target.value)}
                     placeholder="e.g. Margaret Clarke"
-                    autoFocus={!proposal}
+                    autoFocus={!proposal || canResubmitProposal}
                     className={cn(
                       inputClass,
                       isFieldModified('name') &&
@@ -876,7 +950,7 @@ export function PersonInspectorDrawer({
                 >
                   <input
                     value={draft.maidenName}
-                    readOnly={Boolean(proposal)}
+                    readOnly={isFieldReadOnly}
                     onChange={(event) => setField('maidenName', event.target.value)}
                     className={cn(
                       inputClass,
@@ -894,7 +968,7 @@ export function PersonInspectorDrawer({
                 >
                   <input
                     value={draft.nameAlt}
-                    readOnly={Boolean(proposal)}
+                    readOnly={isFieldReadOnly}
                     onChange={(event) => setField('nameAlt', event.target.value)}
                     className={cn(
                       inputClass,
@@ -914,7 +988,7 @@ export function PersonInspectorDrawer({
                 >
                   <input
                     value={draft.maidenNameAlt}
-                    readOnly={Boolean(proposal)}
+                    readOnly={isFieldReadOnly}
                     onChange={(event) => setField('maidenNameAlt', event.target.value)}
                     className={cn(
                       inputClass,
@@ -935,7 +1009,7 @@ export function PersonInspectorDrawer({
                       <button
                         key={option.value}
                         type="button"
-                        disabled={Boolean(proposal)}
+                        disabled={isFieldReadOnly}
                         onClick={() => setField('gender', option.value)}
                         className={cn(
                           'rounded-full border px-3 py-1.5 text-xs font-medium transition',
@@ -962,7 +1036,7 @@ export function PersonInspectorDrawer({
                   >
                     <input
                       value={draft.birthDate}
-                      readOnly={Boolean(proposal)}
+                      readOnly={isFieldReadOnly}
                       onChange={(event) => setField('birthDate', event.target.value)}
                       placeholder="1958"
                       className={cn(
@@ -980,7 +1054,7 @@ export function PersonInspectorDrawer({
                   >
                     <input
                       value={draft.deathDate}
-                      readOnly={Boolean(proposal)}
+                      readOnly={isFieldReadOnly}
                       onChange={(event) => setField('deathDate', event.target.value)}
                       placeholder="Optional"
                       className={cn(
@@ -1000,7 +1074,7 @@ export function PersonInspectorDrawer({
                 >
                   <input
                     value={draft.birthPlace}
-                    readOnly={Boolean(proposal)}
+                    readOnly={isFieldReadOnly}
                     onChange={(event) => setField('birthPlace', event.target.value)}
                     className={cn(
                       inputClass,
@@ -1018,7 +1092,7 @@ export function PersonInspectorDrawer({
                 >
                   <input
                     value={draft.deathPlace}
-                    readOnly={Boolean(proposal)}
+                    readOnly={isFieldReadOnly}
                     onChange={(event) => setField('deathPlace', event.target.value)}
                     className={cn(
                       inputClass,
@@ -1034,7 +1108,7 @@ export function PersonInspectorDrawer({
                 >
                   <textarea
                     value={draft.bio}
-                    readOnly={Boolean(proposal)}
+                    readOnly={isFieldReadOnly}
                     onChange={(event) => setField('bio', event.target.value)}
                     rows={4}
                     placeholder="A short life story, occupation, or note…"
@@ -1175,7 +1249,7 @@ export function PersonInspectorDrawer({
                   </div>
                 )}
 
-                {!proposal && (
+                {(!proposal || (canResubmitProposal && !user)) && (
                   <TurnstileWidget siteKey={turnstileSiteKey} onToken={handleToken} />
                 )}
 
@@ -1225,7 +1299,7 @@ export function PersonInspectorDrawer({
                   <button
                     type="button"
                     onClick={onClose}
-                    disabled={dismissing}
+                    disabled={dismissing || submitting}
                     className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                   >
                     Close
@@ -1234,13 +1308,39 @@ export function PersonInspectorDrawer({
                     <button
                       type="button"
                       onClick={dismissRejectedProposal}
-                      disabled={dismissing}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:opacity-60"
+                      disabled={dismissing || submitting}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 px-3 py-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50 disabled:opacity-60 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/40"
                     >
                       {dismissing && (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       )}
                       Dismiss proposal
+                    </button>
+                  )}
+                  {canResubmitProposal && (
+                    <button
+                      type="button"
+                      onClick={handleResend}
+                      disabled={
+                        !hasChanged ||
+                        !draft.name.trim() ||
+                        submitting ||
+                        uploading ||
+                        (Boolean(turnstileSiteKey) && !user && !turnstileToken)
+                      }
+                      title={
+                        !hasChanged
+                          ? 'Make changes to enable resending'
+                          : undefined
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {submitting ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5" />
+                      )}
+                      Resend proposal
                     </button>
                   )}
                 </div>

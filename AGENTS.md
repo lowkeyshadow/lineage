@@ -118,6 +118,7 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
     - Clicking the avatar body opens the inspector displaying:
       - Rose rejection alert with reviewer name, timestamp, and optional reviewer note/message (`proposal.reviewNote ?? proposal.rejectReason`).
       - A **"Dismiss proposal"** action that also removes the rejected proposal from canvas, local cache, and server database (`DELETE /api/lineages/:id/my-proposals/:id`).
+      - An **"Edit & Resend proposal"** action: When the contributor modifies any detail (such as uploading an ancestor photo requested in the reviewer feedback, updating names, dates, or bio), an interactive **"Resend proposal"** button becomes active. If no changes have been made, the button remains strictly disabled and non-clickable. Resubmitting calls `POST /api/lineages/:id/proposals/:id/resubmit`, resetting the proposal status to pending in D1 and turning the canvas card back to a pulsing pending state.
 - **In-Drawer Contributor View & Reviewer Feedback**:
   - For pending proposals: displays *"Pending review by admin"* alongside a *"Close"* button.
   - For approved proposals: when opened, displays an emerald callout with reviewer note/message if provided by the reviewer.
@@ -257,5 +258,47 @@ When any client breaches a threshold:
   }
   ```
 - **Health Exemption**: `/api/health` is strictly bypassed from rate limiting to preserve edge monitoring.
+
+---
+
+## 10. Pricing Tiers, Plan Comparison & Hard Quotas (Zero-Loophole Invariant)
+
+To guarantee sustainable edge compute, prevent resource depletion, and provide transparent genealogical scaling, Lineage enforces server-side hard quotas across three canonical plans:
+
+### Canonical Plan Matrix
+
+| Feature / Limit | **Free (Standard)** | **Pro (Heritage)** | **Patron (Archival)** |
+| :--- | :--- | :--- | :--- |
+| **Pricing** | **$0** (Free Forever) | **$8 / mo** ($79 / yr) | **$19 / mo** ($189 / yr) |
+| **Owned Lineages Cap** | **3 lineages** | **15 lineages** | **100 lineages** |
+| **Storage Cap per Lineage** | **100 MB** (~500 portraits) | **2 GB** (~10,000 portraits) | **10 GB** (Full archival resolution) |
+| **Max Relatives per Lineage** | **500 relatives** | **5,000 relatives** | **50,000 relatives** |
+| **Max Collaborators per Lineage** | **5 collaborators** | **25 collaborators** | **250 collaborators** |
+| **Max Pending Proposals Cap** | **20 proposals** | **100 proposals** | **500 proposals** |
+| **Export Formats** | Standard PNG & SVG | High-Res 4K Vector PDF + GEDCOM | High-Res 8K Print-Ready + Raw JSON / GEDCOM Backup |
+| **Dual-Language & Multi-Script** | Included | Included | Included |
+| **Audit Log & Revisions** | 30 days history | Full history & revision rollback | Lifetime immutable revision log |
+
+### Hard Quota & Anti-Loophole Invariants
+
+1. **Mandatory Lineage Media Scoping**:
+   - `POST /api/media` strictly requires a valid `lineageId`.
+   - Before accepting any upload, the backend verifies `storageUsedBytes + file.size <= storageLimitBytes`.
+   - If exceeded, returns **HTTP 413 Payload Too Large** (`"Lineage storage quota exceeded. Upgrade to Pro for more space."`).
+   - Upon upload, `storageUsedBytes` is atomically incremented on the lineage record.
+2. **Inline Base64 Byte Accounting**:
+   - Submitting `photoKey` directly via `POST /api/lineages/:id/persons`, `PATCH /api/lineages/:id/persons/:id`, or proposals calculates actual payload bytes (`Math.round(base64.length * 0.75)`).
+   - Verifies against `storageLimitBytes` and reconciles byte deltas (`newBytes - oldBytes`) on `storageUsedBytes`.
+3. **Storage Reclaim on Recycle Bin Purge**:
+   - When relatives are permanently purged from the Recycle Bin (`DELETE /api/lineages/:id/bin/:personId` or `DELETE /api/lineages/:id/bin`), their associated R2 media is deleted from `MEDIA_BUCKET` and reclaimed bytes are atomically deducted from `storageUsedBytes` clamped to `MAX(0, storage_used_bytes - reclaimed)`.
+4. **Lineage & Entity Hard Caps**:
+   - `POST /api/lineages` verifies owned lineages against user's plan cap. Returns **HTTP 403** if reached.
+   - `POST /api/lineages/:id/persons` verifies active relative count against `lineage.maxPersons`. Returns **HTTP 403** if reached.
+   - `POST /api/lineages/:id/admins` verifies collaborator count against `lineage.maxCollaborators`. Returns **HTTP 403** if reached.
+   - `POST /api/lineages/:id/proposals` verifies pending proposal queue against `maxPendingProposals`. Returns **HTTP 429** if pending proposal backlog is saturated.
+5. **Canonical Routing & Plan Comparison**:
+   - `/pricing`: Dedicated route with monthly/annual interval toggle, 3 plan cards, full feature matrix, and FAQ.
+   - Plan comparison is accessible on-demand from the navbar, lineage settings storage meter, and quota notices.
+
 
 

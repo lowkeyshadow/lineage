@@ -9,6 +9,7 @@ import lineageRoutes from './routes/lineages';
 import proposalRoutes from './routes/proposals';
 import mediaRoutes from './routes/media';
 import personRoutes from './routes/persons';
+import billingRoutes from './routes/billing';
 import { createDb } from './db';
 import { SESSION_COOKIE, readSession } from './lib/auth';
 import { globalApiLimiter } from './lib/rateLimit';
@@ -75,6 +76,7 @@ app.route('/api/lineages', lineageRoutes);
 app.route('/api/lineages', personRoutes);
 app.route('/api/media', mediaRoutes);
 app.route('/api', proposalRoutes);
+app.route('/api', billingRoutes);
 
 app.notFound(async (c) => {
   const url = new URL(c.req.url);

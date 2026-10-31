@@ -68,7 +68,7 @@ media.post('/', mediaUploadLimiter, async (c) => {
     if (storageUsedBytes + file.size > storageLimitBytes) {
       throw new HTTPException(
         413,
-        { message: 'Lineage storage limit of 100MB reached. Upgrade to Pro for more space.' },
+        { message: 'Lineage storage quota exceeded. Upgrade to Pro for more space.' },
       );
     }
     lineageStorage = { storageUsedBytes, storageLimitBytes };

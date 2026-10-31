@@ -37,6 +37,7 @@ interface LineageModalProps {
   lineageToEdit?: Lineage | null;
   signedIn: boolean;
   onSignIn?: () => void;
+  onUpgradePlan?: () => void;
 }
 
 export function LineageModal({
@@ -47,6 +48,7 @@ export function LineageModal({
   lineageToEdit,
   signedIn,
   onSignIn,
+  onUpgradePlan,
 }: LineageModalProps) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -222,6 +224,7 @@ export function LineageModal({
              <StorageMeter
                usedBytes={lineageToEdit.storageUsedBytes}
                limitBytes={lineageToEdit.storageLimitBytes}
+               onUpgradePlan={onUpgradePlan}
              />
            )}
 
@@ -236,7 +239,15 @@ export function LineageModal({
   );
 }
 
-function StorageMeter({ usedBytes, limitBytes }: { usedBytes: number; limitBytes: number }) {
+function StorageMeter({
+  usedBytes,
+  limitBytes,
+  onUpgradePlan,
+}: {
+  usedBytes: number;
+  limitBytes: number;
+  onUpgradePlan?: () => void;
+}) {
   const usedMB = useMemo(() => formatBytes(usedBytes), [usedBytes]);
   const limitMB = useMemo(() => formatBytes(limitBytes), [limitBytes]);
   const percent = useMemo(
@@ -255,9 +266,20 @@ function StorageMeter({ usedBytes, limitBytes }: { usedBytes: number; limitBytes
       <p className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
         Storage used
       </p>
-      <p className="text-xs text-ink/70 dark:text-zinc-300">
-        {usedMB} of {limitMB} used ({percentLabel}%)
-      </p>
+      <div className="flex items-center justify-between text-xs text-ink/70 dark:text-zinc-300">
+        <span>
+          {usedMB} of {limitMB} used ({percentLabel}%)
+        </span>
+        {onUpgradePlan && (
+          <button
+            type="button"
+            onClick={onUpgradePlan}
+            className="font-medium text-sepia hover:underline dark:text-sepia-200"
+          >
+            Upgrade plan →
+          </button>
+        )}
+      </div>
       <div className="h-2 w-full overflow-hidden rounded-full bg-ink/10">
         <div
           className={`h-full transition-all ${fillClass}`}
