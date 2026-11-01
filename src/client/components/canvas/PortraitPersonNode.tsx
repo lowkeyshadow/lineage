@@ -3,6 +3,7 @@ import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { Plus, UserRound, X } from 'lucide-react';
 import type { Person, Proposal, RelationKind } from '../../lib/types';
 import { cn, initials, lifeSpan, personImage } from '../../lib/utils';
+import { useLocale } from '../../hooks/useLocale';
 
 export interface PersonNodeData extends Record<string, unknown> {
   person: Person;
@@ -75,6 +76,7 @@ function handleStyle(): CSSProperties {
 
 export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
   const [openMenu, setOpenMenu] = useState<Side | null>(null);
+  const { isHindi, t } = useLocale();
   const {
     person,
     pendingCount,
@@ -93,14 +95,37 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
   } = data;
   const image = personImage(person);
   const isDeceased = Boolean(person.deathDate);
+  const isAltActive = isHindi || nameDisplayMode === 'secondary';
   const displayName =
-    nameDisplayMode === 'secondary' && person.nameAlt
+    isAltActive && person.nameAlt
       ? person.nameAlt
       : person.name;
+  const subtitleName = isAltActive
+    ? (person.nameAlt && person.name !== person.nameAlt ? person.name : null)
+    : (nameDisplayMode === 'both' ? (person.nameAlt ?? null) : null);
   const isProposedRejected =
     Boolean(dataIsProposedRejected) || Boolean(person.isProposedRejected);
   const hasRejectedUpdate =
     Boolean(dataHasRejectedUpdate) || Boolean(person.hasRejectedUpdate);
+
+  const getRelationOptions = (side: Side): RelationOption[] => {
+    switch (side) {
+      case 'top':
+        return [
+          { label: t('relations.father'), relation: 'parent', gender: 'male' },
+          { label: t('relations.mother'), relation: 'parent', gender: 'female' },
+        ];
+      case 'bottom':
+        return [
+          { label: t('relations.son'), relation: 'child', gender: 'male' },
+          { label: t('relations.daughter'), relation: 'child', gender: 'female' },
+        ];
+      case 'left':
+        return [{ label: t('relations.spousePartner'), relation: 'spouse' }];
+      case 'right':
+        return [{ label: t('relations.sibling'), relation: 'sibling' }];
+    }
+  };
 
   const choose = (side: Side, option: RelationOption) => {
     setOpenMenu(null);
@@ -255,7 +280,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
               )}
               onClick={(event) => event.stopPropagation()}
             >
-              {OPTIONS[openMenu].map((option) => (
+              {getRelationOptions(openMenu).map((option) => (
                 <button
                   key={option.label}
                   type="button"
@@ -290,8 +315,8 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
           <button
             type="button"
             data-no-open="true"
-            title="Dismiss proposal"
-            aria-label="Dismiss proposal"
+            title={t('common.dismiss')}
+            aria-label={t('common.dismiss')}
             onClick={(event) => {
               event.stopPropagation();
               void onDismissProposal(pendingProposal.id);
@@ -345,7 +370,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
           )}
           {isDeceased && (
             <span className="absolute left-2 top-2 rounded-full bg-ink/70 px-2 py-0.5 text-[9px] font-medium uppercase tracking-[0.16em] text-parchment">
-              In memory
+              {t('canvas.inMemory')}
             </span>
           )}
         </div>
@@ -354,9 +379,9 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
           <h3 className="truncate font-display text-[15px] font-semibold leading-tight text-ink dark:text-zinc-100">
             {displayName}
           </h3>
-          {nameDisplayMode === 'both' && person.nameAlt && (
+          {subtitleName && (
             <p className="truncate text-[11px] text-ink/50 dark:text-zinc-400">
-              ({person.nameAlt})
+              ({subtitleName})
             </p>
           )}
           {person.maidenName && (
@@ -369,22 +394,22 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
           </p>
           {isProposedRejected && (
             <p className="mt-1.5 inline-flex rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-medium text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
-              Proposal rejected
+              {t('canvas.proposalRejected')}
             </p>
           )}
           {!isProposedRejected && hasRejectedUpdate && (
             <p className="mt-1.5 inline-flex rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-medium text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
-              Edit rejected
+              {t('canvas.editRejected')}
             </p>
           )}
           {!isProposedRejected && !hasRejectedUpdate && hasPendingUpdate && (
             <p className="mt-1.5 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-              Proposed edit
+              {t('canvas.proposedEdit')}
             </p>
           )}
           {!isProposedRejected && !hasRejectedUpdate && isProposedNew && (
             <p className="mt-1.5 inline-flex rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-sky-950/50 dark:text-sky-300">
-              Proposed relative
+              {t('canvas.proposedRelative')}
             </p>
           )}
         </div>

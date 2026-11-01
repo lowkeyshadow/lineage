@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import type { Lineage, User, Visibility } from '../../lib/types';
 import type { GuestHistoryEntry } from '../../lib/guestHistory';
+import { useLocale } from '../../hooks/useLocale';
 
 interface HomeDashboardProps {
   user: User | null;
@@ -191,6 +192,8 @@ export function HomeDashboard({
   onRemoveFromHistory,
   onSignIn,
 }: HomeDashboardProps) {
+  const { t } = useLocale();
+
   if (user) {
     const myLineages = lineages.filter(
       (lineage) =>
@@ -206,7 +209,7 @@ export function HomeDashboard({
           <div className="mx-auto max-w-5xl px-4 py-10">
             <div className="mb-8 flex items-center justify-between">
               <h1 className="font-display text-2xl font-semibold text-ink dark:text-zinc-100">
-                Your lineages
+                {t('dashboard.myLineages')}
               </h1>
               <button
                 type="button"
@@ -215,17 +218,17 @@ export function HomeDashboard({
                 className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-sm font-medium text-parchment shadow-lg shadow-ink/10 transition hover:bg-ink/90 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
               >
                 <Plus className="h-4 w-4" />
-                Start a lineage
+                {t('dashboard.startLineage')}
               </button>
             </div>
 
             <section className="mb-10">
               <h2 className="mb-4 font-display text-lg font-semibold text-ink dark:text-zinc-100">
-                My lineages
+                {t('dashboard.myLineages')}
               </h2>
               {myLineages.length === 0 ? (
                 <p className="text-sm text-ink/50 dark:text-zinc-400">
-                  You don&apos;t own or administer any lineages yet.
+                  {t('dashboard.noLineages')}
                 </p>
               ) : (
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -244,11 +247,11 @@ export function HomeDashboard({
 
             <section>
               <h2 className="mb-4 font-display text-lg font-semibold text-ink dark:text-zinc-100">
-                Shared with me
+                {t('dashboard.sharedWithMe')}
               </h2>
               {sharedLineages.length === 0 ? (
                 <p className="text-sm text-ink/50 dark:text-zinc-400">
-                  No lineages have been shared with you.
+                  {t('dashboard.noShared')}
                 </p>
               ) : (
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -276,7 +279,7 @@ export function HomeDashboard({
         <div className="mx-auto max-w-5xl px-4 py-10">
           <div className="mb-8 flex items-center justify-between">
             <h1 className="font-display text-2xl font-semibold text-ink dark:text-zinc-100">
-              Home
+              {t('navbar.dashboard')}
             </h1>
             <button
               type="button"
@@ -285,7 +288,7 @@ export function HomeDashboard({
               className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-sm font-medium text-parchment shadow-lg shadow-ink/10 transition hover:bg-ink/90 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
             >
               <Plus className="h-4 w-4" />
-              Start a lineage
+              {t('dashboard.startLineage')}
             </button>
           </div>
 
@@ -294,12 +297,10 @@ export function HomeDashboard({
               <LogIn className="mt-0.5 h-5 w-5 shrink-0 text-sepia" />
               <div>
                 <h2 className="font-display text-lg font-semibold text-ink dark:text-zinc-100">
-                  Sync your lineages across devices
+                  {t('dashboard.syncAcrossDevices')}
                 </h2>
                 <p className="mt-1 text-sm text-ink/60 dark:text-zinc-400">
-                  Sign in with Google to save your lineages and viewing history
-                  to your account. Recently viewed trees on this device will be
-                  available on any device after signing in.
+                  {t('dashboard.syncDescription')}
                 </p>
                 <button
                   type="button"
@@ -308,7 +309,7 @@ export function HomeDashboard({
                   className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-sm font-medium text-parchment transition hover:bg-ink/90 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
                 >
                   <LogIn className="h-4 w-4" />
-                  Sign in with Google
+                  {t('common.signInWithGoogle')}
                 </button>
               </div>
             </div>
@@ -316,7 +317,7 @@ export function HomeDashboard({
 
           <section>
             <h2 className="mb-4 font-display text-lg font-semibold text-ink dark:text-zinc-100">
-              Recently viewed on this device
+              {t('dashboard.recentlyViewed')}
             </h2>
             {guestHistory.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-ink/10 bg-white/60 py-10 text-center dark:border-zinc-800 dark:bg-zinc-900/60">

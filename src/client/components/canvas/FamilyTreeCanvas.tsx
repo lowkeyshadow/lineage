@@ -20,6 +20,7 @@ import type {
   Relationship,
 } from '../../lib/types';
 import { useTheme } from '../../hooks/useTheme';
+import { useLocale } from '../../hooks/useLocale';
 import { layoutFamilyTree } from '../../lib/layout';
 import { pendingChangesForPerson } from '../../lib/utils';
 import { PortraitPersonNode, type PersonNode } from './PortraitPersonNode';
@@ -71,6 +72,7 @@ export function FamilyTreeCanvas({
   const [nodes, setNodes, onNodesChange] = useNodesState<PersonNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<FamilyEdgeType>([]);
   const { theme } = useTheme();
+  const { t } = useLocale();
   const isDark = theme === 'dark';
   const [minimapOpen, setMinimapOpen] = useState(true);
   const nodesRef = useRef<PersonNode[]>([]);
@@ -165,12 +167,12 @@ export function FamilyTreeCanvas({
             label: showRelationships
               ? (relationship.label ??
                 (relationship.type === 'spouse'
-                  ? 'Spouse'
+                  ? t('relations.spouse')
                   : relationship.type === 'sibling'
-                    ? 'Sibling'
+                    ? t('relations.sibling')
                     : relationship.type === 'guardian'
-                      ? 'Guardian'
-                      : 'Parent'))
+                      ? t('relations.guardian')
+                      : t('relations.parent')))
               : null,
             isProposed: relationship.isProposed,
             proposalId: relationship.proposalId,
@@ -182,7 +184,7 @@ export function FamilyTreeCanvas({
           focusable: false,
         };
       }),
-    [relationships, showRelationships, canApprove, onApproveProposal, onRejectProposal],
+    [relationships, showRelationships, canApprove, onApproveProposal, onRejectProposal, t],
   );
 
   useEffect(() => {

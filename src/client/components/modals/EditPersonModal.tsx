@@ -9,6 +9,8 @@ import { TurnstileWidget } from '../ui/TurnstileWidget';
 import { PhotoCropModal } from './PhotoCropModal';
 import { inputClass } from './AddPersonModal';
 import { checkImageNsfw, warmupNsfwModel } from '../../lib/nsfwCheck';
+import { useLocale } from '../../hooks/useLocale';
+import { getScriptNotice } from '../../lib/scriptCheck';
 
 interface EditPersonModalProps {
   open: boolean;
@@ -45,6 +47,10 @@ export function EditPersonModal({
   const [cropOpen, setCropOpen] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const { t, isHindi } = useLocale();
+
+  const primaryNotice = getScriptNotice('primary', draft?.name, isHindi);
+  const secondaryNotice = getScriptNotice('secondary', draft?.nameAlt, isHindi);
 
   // Warm up the NSFW model as soon as this modal opens.
   useEffect(() => {
@@ -261,17 +267,23 @@ export function EditPersonModal({
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block space-y-1 sm:col-span-2">
                 <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
-                  Full name
+                  {t('drawer.fullName')}
                 </span>
                 <input
                   value={draft.name}
                   onChange={(event) => setField('name', event.target.value)}
                   className={inputClass}
                 />
+                {primaryNotice.hasWarning && (
+                  <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400">
+                    <span>ℹ</span>
+                    <span>{primaryNotice.message}</span>
+                  </p>
+                )}
               </label>
               <label className="block space-y-1">
                 <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
-                  Maiden / former name
+                  {t('drawer.maidenName')}
                 </span>
                 <input
                   value={draft.maidenName}
@@ -281,17 +293,23 @@ export function EditPersonModal({
               </label>
               <label className="block space-y-1 sm:col-span-2">
                 <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
-                  Secondary name
+                  {t('drawer.nativeName')}
                 </span>
                 <input
                   value={draft.nameAlt}
                   onChange={(event) => setField('nameAlt', event.target.value)}
                   className={inputClass}
                 />
+                {secondaryNotice.hasWarning && (
+                  <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400">
+                    <span>ℹ</span>
+                    <span>{secondaryNotice.message}</span>
+                  </p>
+                )}
               </label>
               <label className="block space-y-1">
                 <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
-                  Secondary maiden name
+                  {t('drawer.nativeMaidenName')}
                 </span>
                 <input
                   value={draft.maidenNameAlt}
@@ -301,7 +319,7 @@ export function EditPersonModal({
               </label>
               <label className="block space-y-1">
                 <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
-                  Gender
+                  {t('drawer.gender')}
                 </span>
                 <select
                   value={draft.gender}
@@ -310,10 +328,10 @@ export function EditPersonModal({
                   }
                   className={inputClass}
                 >
-                  <option value="unknown">Unknown</option>
-                  <option value="female">Female</option>
-                  <option value="male">Male</option>
-                  <option value="other">Other</option>
+                  <option value="unknown">{t('drawer.unknown')}</option>
+                  <option value="female">{t('drawer.female')}</option>
+                  <option value="male">{t('drawer.male')}</option>
+                  <option value="other">{t('drawer.other')}</option>
                 </select>
               </label>
               <label className="block space-y-1">

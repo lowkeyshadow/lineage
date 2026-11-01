@@ -2801,21 +2801,21 @@ function Landing({
   onSignIn: () => void;
   onDevSignIn: () => void;
 }) {
+  const { t } = useLocale();
+
   return (
     <div className="relative flex h-full items-center justify-center overflow-y-auto px-6 py-10">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(139,111,71,0.12),transparent_45%),radial-gradient(circle_at_80%_70%,rgba(196,179,149,0.35),transparent_50%)] dark:bg-[radial-gradient(circle_at_20%_20%,rgba(139,111,71,0.18),transparent_45%),radial-gradient(circle_at_80%_70%,rgba(63,63,70,0.35),transparent_50%)]" />
       <div className="relative z-10 grid w-full max-w-4xl gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
         <div>
           <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.28em] text-sepia">
-            <GitBranch className="h-3.5 w-3.5" /> Collaborative genealogy
+            <GitBranch className="h-3.5 w-3.5" /> {t('landing.badge')}
           </p>
           <h1 className="mt-4 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-ink dark:text-zinc-100 sm:text-5xl">
-            Every family has a story worth preserving.
+            {t('landing.heroTitle')}
           </h1>
           <p className="mt-4 max-w-lg text-sm leading-6 text-ink/60 dark:text-zinc-400">
-            Build a living family tree together. Add relatives from any side of
-            the canvas, propose corrections with sources, and let trusted admins
-            keep the record honest.
+            {t('landing.heroSubtitle')}
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <button
@@ -2824,7 +2824,7 @@ function Landing({
               data-ml-goal="start_lineage_click"
               className="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-parchment shadow-lg shadow-ink/10 transition hover:bg-ink/90 dark:bg-zinc-100 dark:text-zinc-900 dark:shadow-black/40 dark:hover:bg-zinc-200"
             >
-              <Plus className="h-4 w-4" /> Start a lineage
+              <Plus className="h-4 w-4" /> {t('landing.startLineage')}
             </button>
             {onGoDashboard && (
               <button
@@ -2834,10 +2834,10 @@ function Landing({
               >
                 <LayoutGrid className="h-4 w-4" />
                 {signedIn
-                  ? 'Go to Dashboard'
+                  ? t('landing.goToDashboard')
                   : guestHistoryCount > 0
-                    ? `Recently viewed (${guestHistoryCount})`
-                    : 'Go to Dashboard'}
+                    ? `${t('dashboard.recentlyViewed')} (${guestHistoryCount})`
+                    : t('landing.goToDashboard')}
               </button>
             )}
             {!signedIn && (
@@ -2848,19 +2848,19 @@ function Landing({
                 className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-white/80 px-5 py-2.5 text-sm font-medium text-ink transition hover:bg-white dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-100 dark:hover:bg-zinc-800"
               >
                 <GoogleIcon className="h-[18px] w-[18px]" />
-                Sign in with Google
+                {t('common.signInWithGoogle')}
               </button>
             )}
           </div>
           {!signedIn && (
             <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-ink/45 dark:text-zinc-500">
-              <span>Want to save your own tree?</span>
+              <span>{t('landing.wantToSave')}</span>
               <button
                 type="button"
                 onClick={onSignIn}
                 className="font-medium text-sepia underline-offset-2 hover:underline"
               >
-                Sign in with Google
+                {t('common.signInWithGoogle')}
               </button>
               {onGoPricing && (
                 <>

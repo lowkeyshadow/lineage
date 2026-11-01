@@ -26,6 +26,8 @@ import type {
 import { cn, getPhotoUrl, initials, lifeSpan } from '../../lib/utils';
 import { PhotoCropModal } from '../modals/PhotoCropModal';
 import { TurnstileWidget } from '../ui/TurnstileWidget';
+import { useLocale } from '../../hooks/useLocale';
+import { getScriptNotice } from '../../lib/scriptCheck';
 
 interface PersonInspectorDrawerProps {
   open: boolean;
@@ -177,6 +179,10 @@ export function PersonInspectorDrawer({
   const [linkIdBusy, setLinkIdBusy] = useState<string | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const { t, isHindi } = useLocale();
+
+  const primaryNotice = getScriptNotice('primary', draft.name, isHindi);
+  const secondaryNotice = getScriptNotice('secondary', draft.nameAlt, isHindi);
 
   const connectedRelationships = useMemo(() => {
     if (!person || isDraft) return [];
@@ -940,6 +946,12 @@ export function PersonInspectorDrawer({
                         'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
                     )}
                   />
+                  {!isFieldReadOnly && primaryNotice.hasWarning && (
+                    <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400">
+                      <span>ℹ</span>
+                      <span>{primaryNotice.message}</span>
+                    </p>
+                  )}
                 </Field>
 
                 <Field
@@ -976,6 +988,12 @@ export function PersonInspectorDrawer({
                         'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
                     )}
                   />
+                  {!isFieldReadOnly && secondaryNotice.hasWarning && (
+                    <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400">
+                      <span>ℹ</span>
+                      <span>{secondaryNotice.message}</span>
+                    </p>
+                  )}
                 </Field>
 
                 <Field

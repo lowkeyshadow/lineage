@@ -8,6 +8,7 @@ import {
 } from '@xyflow/react';
 import { Check, X } from 'lucide-react';
 import { useTheme } from '../../hooks/useTheme';
+import { useLocale } from '../../hooks/useLocale';
 
 export interface FamilyEdgeData extends Record<string, unknown> {
   kind: 'parent' | 'spouse' | 'sibling' | 'guardian';
@@ -57,6 +58,7 @@ export function FamilyEdge({
   });
 
   const { theme } = useTheme();
+  const { t } = useLocale();
   const kind = data?.kind ?? 'parent';
   const style = data?.isProposed
     ? {
@@ -94,7 +96,7 @@ export function FamilyEdge({
             <span>{data.label}</span>
             {data.isProposed && (
               <span className="text-[9px] text-sky-600 dark:text-sky-400 font-normal">
-                (Proposed)
+                ({t('canvas.proposed')})
               </span>
             )}
             {data.isProposed &&

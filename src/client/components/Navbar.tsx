@@ -21,6 +21,7 @@ import {
   Waypoints,
 } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
+import { useLocale } from '../hooks/useLocale';
 import type { Lineage, User } from '../lib/types';
 import { cn, initials } from '../lib/utils';
 
@@ -102,6 +103,7 @@ export function Navbar({
   const [langOpen, setLangOpen] = useState(false);
   const langRef = useRef<HTMLDivElement>(null);
   const { theme, toggleTheme } = useTheme();
+  const { locale, setLocale, t, isHindi } = useLocale();
 
   // User menu click-outside and escape handler
   useEffect(() => {

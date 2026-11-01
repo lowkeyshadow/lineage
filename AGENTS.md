@@ -204,14 +204,17 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
   - Defaults to **OFF** (`showRelationships = false`).
   - When enabled, connecting lineage edges display elegant centered pills indicating the relationship kind (`Spouse`, `Sibling`, `Parent`, `Child`, `Guardian`).
   - When creating a new relative avatar (via `+` handles) or reviewing proposed additions, relationship labels are automatically computed and attached to connecting draft edges.
-- **Dual-Language & Multi-Script Names**:
-  - Person records support both primary names (`name`, `maidenName`) and secondary/native script names (`nameAlt`, `maidenNameAlt`).
-  - Lineages can configure custom language labels (`primaryLanguage`, `secondaryLanguage`, e.g. English + Hindi, Spanish + Mandarin).
-  - The top navbar provides a canonical language selector popover toggle (`Languages` icon + current mode + `ChevronDown`), matching the lineage switcher popover:
-    - **Primary**: displays standard primary name (`person.name`).
-    - **Both**: displays primary name prominently with secondary native name subtitled beneath in muted text (`(person.nameAlt)`).
-    - **Secondary**: displays secondary native name (`person.nameAlt || person.name`), falling back cleanly if omitted.
-  - Adding/editing relatives via modals or the right-side inspector supports secondary names with real-time field-level visual diff auditing.
+- **Full-App Localization (English & Hindi) & Dual-Script Avatars**:
+  - **Zero-Latency i18n Architecture**: Powered by a lightweight `useSyncExternalStore` hook (`src/client/hooks/useLocale.ts`) reading and writing `localStorage['lineage_locale']`. Works identically for unauthenticated guests and authenticated users, auto-syncing across browser tabs via storage events. Automatically sets `document.documentElement.lang = locale`.
+  - **Global Language Selector Popover (Left of Theme)**: Positioned directly to the left of the theme toggle in the top navbar on every screen. Toggles between English (`en`) and हिन्दी (`hi`).
+  - **Dual-Script Avatar Adaptation**:
+    - **English Mode (`en`)**: Primary headline is the English/Latin name (`person.name`), with secondary/Devanagari name (`person.nameAlt`) subtitled in parentheses if provided.
+    - **Hindi Mode (`hi`)**: Whole application UI translates into authentic Hindi. On canvas avatars, the Devanagari/Hindi native name (`person.nameAlt`) takes center stage as the headline, with English/Latin name (`person.name`) subtitled in parentheses.
+  - **Canvas Relationship Edge Translation**: When relationships toggle is ON, connecting edge labels dynamically translate (*जीवनसाथी, पिता, माता, संतान, सहोदर, अभिभावक*).
+  - **Soft Non-Blocking Script Validation**:
+    - Name inputs in `AddPersonModal`, `EditPersonModal`, and `PersonInspectorDrawer` feature gentle, non-blocking informational badges (`src/client/lib/scriptCheck.ts`).
+    - If Devanagari script is typed into the primary/English name field, or Latin characters in the native name field, an informational hint appears.
+    - Never disables buttons, blocks form submission, or obstructs saving.
 
 ---
 

@@ -8,6 +8,8 @@ import { Modal, ModalButton } from '../ui/Modal';
 import { TurnstileWidget } from '../ui/TurnstileWidget';
 import { PhotoCropModal } from './PhotoCropModal';
 import { checkImageNsfw, warmupNsfwModel } from '../../lib/nsfwCheck';
+import { useLocale } from '../../hooks/useLocale';
+import { getScriptNotice } from '../../lib/scriptCheck';
 
 interface AddPersonModalProps {
   open: boolean;
@@ -71,6 +73,10 @@ export function AddPersonModal({
   const [cropOpen, setCropOpen] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const { t, isHindi } = useLocale();
+
+  const primaryNotice = getScriptNotice('primary', draft.name, isHindi);
+  const secondaryNotice = getScriptNotice('secondary', draft.nameAlt, isHindi);
 
   // Warm up the NSFW model as soon as this modal opens so it's ready when
   // the user picks a photo (model loads in background, ~2–4 s on first use).
@@ -279,7 +285,7 @@ export function AddPersonModal({
             )}
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Full name" className="sm:col-span-2">
+              <Field label={t('drawer.fullName')} className="sm:col-span-2">
                 <input
                   value={draft.name}
                   onChange={(event) => setField('name', event.target.value)}
@@ -287,30 +293,42 @@ export function AddPersonModal({
                   autoFocus
                   className={inputClass}
                 />
+                {primaryNotice.hasWarning && (
+                  <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400">
+                    <span>ℹ</span>
+                    <span>{primaryNotice.message}</span>
+                  </p>
+                )}
               </Field>
-              <Field label="Maiden / former name">
+              <Field label={t('drawer.maidenName')}>
                 <input
                   value={draft.maidenName}
                   onChange={(event) => setField('maidenName', event.target.value)}
                   className={inputClass}
                 />
               </Field>
-              <Field label="Secondary name" className="sm:col-span-2">
+              <Field label={t('drawer.nativeName')} className="sm:col-span-2">
                 <input
                   value={draft.nameAlt}
                   onChange={(event) => setField('nameAlt', event.target.value)}
-                  placeholder="Name in the lineage's secondary language"
+                  placeholder="Name in Hindi / native script"
                   className={inputClass}
                 />
+                {secondaryNotice.hasWarning && (
+                  <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400">
+                    <span>ℹ</span>
+                    <span>{secondaryNotice.message}</span>
+                  </p>
+                )}
               </Field>
-              <Field label="Secondary maiden name">
+              <Field label={t('drawer.nativeMaidenName')}>
                 <input
                   value={draft.maidenNameAlt}
                   onChange={(event) => setField('maidenNameAlt', event.target.value)}
                   className={inputClass}
                 />
               </Field>
-              <Field label="Gender">
+              <Field label={t('drawer.gender')}>
                 <select
                   value={draft.gender}
                   onChange={(event) =>
@@ -318,10 +336,10 @@ export function AddPersonModal({
                   }
                   className={inputClass}
                 >
-                  <option value="unknown">Unknown</option>
-                  <option value="female">Female</option>
-                  <option value="male">Male</option>
-                  <option value="other">Other</option>
+                  <option value="unknown">{t('drawer.unknown')}</option>
+                  <option value="female">{t('drawer.female')}</option>
+                  <option value="male">{t('drawer.male')}</option>
+                  <option value="other">{t('drawer.other')}</option>
                 </select>
               </Field>
               <Field label="Birth date / year">

@@ -1,0 +1,127 @@
+export type Locale = 'en' | 'hi';
+
+export interface TranslationDictionary {
+  common: {
+    appName: string;
+    tagline: string;
+    save: string;
+    saved: string;
+    saving: string;
+    cancel: string;
+    delete: string;
+    remove: string;
+    edit: string;
+    close: string;
+    confirm: string;
+    loading: string;
+    error: string;
+    success: string;
+    signIn: string;
+    signOut: string;
+    signInWithGoogle: string;
+    devLogin: string;
+    pricing: string;
+    back: string;
+    view: string;
+    copy: string;
+    copied: string;
+    inMemory: string;
+    proposed: string;
+    pending: string;
+    approved: string;
+    rejected: string;
+    dismiss: string;
+  };
+  navbar: {
+    dashboard: string;
+    createLineage: string;
+    switchLineage: string;
+    autoAlign: string;
+    relationships: string;
+    share: string;
+    export: string;
+    exportLineage: string;
+    members: string;
+    manageMembers: string;
+    recycleBin: string;
+    myProposals: string;
+    plansAndPricing: string;
+    language: string;
+    lightMode: string;
+    darkMode: string;
+  };
+  canvas: {
+    zoomIn: string;
+    zoomOut: string;
+    fitView: string;
+    addRelative: string;
+    inMemory: string;
+    proposed: string;
+    proposalRejected: string;
+    editRejected: string;
+    proposedRelative: string;
+    proposedEdit: string;
+  };
+  relations: {
+    parent: string;
+    father: string;
+    mother: string;
+    child: string;
+    son: string;
+    daughter: string;
+    spouse: string;
+    spousePartner: string;
+    sibling: string;
+    brother: string;
+    sister: string;
+    guardian: string;
+  };
+  drawer: {
+    details: string;
+    history: string;
+    proposals: string;
+    fullName: string;
+    nativeName: string;
+    maidenName: string;
+    nativeMaidenName: string;
+    gender: string;
+    male: string;
+    female: string;
+    other: string;
+    unknown: string;
+    birthDate: string;
+    deathDate: string;
+    birthPlace: string;
+    deathPlace: string;
+    bio: string;
+    previously: string;
+    approve: string;
+    reject: string;
+    resend: string;
+    reviewNotePlaceholder: string;
+  };
+  dashboard: {
+    myLineages: string;
+    sharedWithMe: string;
+    recentlyViewed: string;
+    startLineage: string;
+    noLineages: string;
+    noShared: string;
+    syncAcrossDevices: string;
+    syncDescription: string;
+    relativesCount: string;
+    collaboratorsCount: string;
+  };
+  landing: {
+    badge: string;
+    heroTitle: string;
+    heroSubtitle: string;
+    startLineage: string;
+    goToDashboard: string;
+    wantToSave: string;
+  };
+  validation: {
+    containsDevanagari: string;
+    containsLatin: string;
+  };
+}
