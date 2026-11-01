@@ -78,7 +78,7 @@ export function computeGenerations(
   return generation;
 }
 
-export function layoutFamilyTree(
+function layoutConnectedComponent(
   persons: Person[],
   relationships: Relationship[],
   options: LayoutOptions = {},
@@ -446,6 +446,145 @@ export function layoutFamilyTree(
       ...connectedPersons.map((p) => positions[p.id].x + width),
     );
     const soloStartX = treeMaxX + nodeSep * 1.5;
+    const maxRows = Math.max(3, maxGen + 1);
+    independentPersons.forEach((person, index) => {
+      const col = Math.floor(index / maxRows);
+      const row = index % maxRows;
+      positions[person.id] = {
+        x: Math.round(soloStartX + col * (width + nodeSep)),
+        y: Math.round(marginY + row * (height + rankSep)),
+      };
+    });
+  }
+
+  return positions;
+}
+
+export function layoutFamilyTree(
+  persons: Person[],
+  relationships: Relationship[],
+  options: LayoutOptions = {},
+): Record<string, { x: number; y: number }> {
+  const width = options.nodeWidth ?? NODE_WIDTH;
+  const height = options.nodeHeight ?? NODE_HEIGHT;
+  const nodeSep = options.nodeSep ?? 56;
+  const rankSep = options.rankSep ?? 112;
+  const marginX = options.marginX ?? 48;
+  const marginY = options.marginY ?? 48;
+  const horizontalGap = 112;
+
+  if (persons.length === 0) return {};
+
+  const personIds = new Set(persons.map((p) => p.id));
+  const validEdges = relationships.filter(
+    (r) => personIds.has(r.fromPersonId) && personIds.has(r.toPersonId),
+  );
+
+  const connectedIds = new Set<string>();
+  const adjacency = new Map<string, Set<string>>();
+  for (const r of validEdges) {
+    connectedIds.add(r.fromPersonId);
+    connectedIds.add(r.toPersonId);
+    if (!adjacency.has(r.fromPersonId)) adjacency.set(r.fromPersonId, new Set());
+    if (!adjacency.has(r.toPersonId)) adjacency.set(r.toPersonId, new Set());
+    adjacency.get(r.fromPersonId)!.add(r.toPersonId);
+    adjacency.get(r.toPersonId)!.add(r.fromPersonId);
+  }
+
+  // Find disjoint connected components (branches) among connected relatives.
+  const components: string[][] = [];
+  const seen = new Set<string>();
+  for (const id of connectedIds) {
+    if (seen.has(id)) continue;
+    const component: string[] = [];
+    const queue = [id];
+    seen.add(id);
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      component.push(current);
+      for (const neighbor of adjacency.get(current) ?? []) {
+        if (!seen.has(neighbor)) {
+          seen.add(neighbor);
+          queue.push(neighbor);
+        }
+      }
+    }
+    components.push(component);
+  }
+
+  const personById = new Map(persons.map((person) => [person.id, person]));
+  const positions: Record<string, { x: number; y: number }> = {};
+
+  if (components.length === 0) {
+    const step = width + nodeSep;
+    persons.forEach((person, index) => {
+      positions[person.id] = {
+        x: marginX + index * step,
+        y: marginY,
+      };
+    });
+    return positions;
+  }
+
+  if (components.length === 1) {
+    const componentSet = new Set(components[0]);
+    const componentPersons = persons.filter((p) => componentSet.has(p.id));
+    const componentEdges = validEdges.filter(
+      (r) => componentSet.has(r.fromPersonId) && componentSet.has(r.toPersonId),
+    );
+    Object.assign(
+      positions,
+      layoutConnectedComponent(componentPersons, componentEdges, options),
+    );
+  } else {
+    // Layout each disjoint branch independently, then lay them side-by-side.
+    let cursorX = marginX;
+    for (const component of components) {
+      const componentSet = new Set(component);
+      const componentPersons = component
+        .map((id) => personById.get(id))
+        .filter((person): person is Person => Boolean(person));
+      const componentEdges = validEdges.filter(
+        (r) => componentSet.has(r.fromPersonId) && componentSet.has(r.toPersonId),
+      );
+
+      const localPositions = layoutConnectedComponent(
+        componentPersons,
+        componentEdges,
+        { ...options, marginX: 0, marginY: 0 },
+      );
+
+      let componentMaxX = 0;
+      for (const person of componentPersons) {
+        const local = localPositions[person.id];
+        if (!local) continue;
+        componentMaxX = Math.max(componentMaxX, local.x + width);
+        positions[person.id] = {
+          x: Math.round(cursorX + local.x),
+          y: Math.round(marginY + local.y),
+        };
+      }
+      cursorX += componentMaxX + horizontalGap;
+    }
+  }
+
+  const independentPersons = persons.filter((p) => !connectedIds.has(p.id));
+  if (independentPersons.length > 0) {
+    let treeMaxX = marginX;
+    for (const person of persons) {
+      const position = positions[person.id];
+      if (position) treeMaxX = Math.max(treeMaxX, position.x + width);
+    }
+    const soloStartX = treeMaxX + nodeSep * 1.5;
+    const maxGen = Math.max(
+      0,
+      ...persons.map((person) => {
+        const position = positions[person.id];
+        return position
+          ? Math.round((position.y - marginY) / (height + rankSep))
+          : 0;
+      }),
+    );
     const maxRows = Math.max(3, maxGen + 1);
     independentPersons.forEach((person, index) => {
       const col = Math.floor(index / maxRows);

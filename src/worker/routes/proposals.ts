@@ -191,6 +191,20 @@ async function buildApplyStatements(
   changes: Array<typeof proposalChanges.$inferSelect>,
 ): Promise<D1PreparedStatement[]> {
   const statements: D1PreparedStatement[] = [];
+  const tempIdToDbId = new Map<string, string>();
+
+  const registerTempId = (tempId: string | null | undefined, dbId: string) => {
+    if (!tempId) return;
+    tempIdToDbId.set(tempId, dbId);
+    if (tempId.startsWith('temp:')) {
+      tempIdToDbId.set(tempId.slice('temp:'.length), dbId);
+    } else {
+      tempIdToDbId.set(`temp:${tempId}`, dbId);
+    }
+  };
+
+  const resolvePersonId = (personId: string): string =>
+    tempIdToDbId.get(personId) ?? personId;
 
   for (const change of changes) {
     const payload = isRecord(change.payload) ? change.payload : {};
@@ -198,6 +212,15 @@ async function buildApplyStatements(
     if (change.entity === 'person') {
       if (change.action === 'create') {
         const id = crypto.randomUUID();
+        const tempId =
+          typeof payload.tempId === 'string' && payload.tempId.trim().length > 0
+            ? payload.tempId.trim()
+            : change.entityId && change.entityId.startsWith('temp:')
+              ? change.entityId
+              : typeof change.entityId === 'string' && change.entityId.length > 0
+                ? change.entityId
+                : null;
+        registerTempId(tempId, id);
         const values = [
           id,
           lineageId,
@@ -237,17 +260,21 @@ async function buildApplyStatements(
           ) {
             throw new HTTPException(400, { message: 'Invalid relation type' });
           }
-          const anchorPersonId = requiredString(
+          const rawAnchorPersonId = requiredString(
             relation.anchorPersonId,
             'anchorPersonId',
             64,
           );
-          await assertPersonInLineage(
-            db,
-            lineageId,
-            anchorPersonId,
-            'Related person',
-          );
+          const mappedAnchorPersonId = tempIdToDbId.get(rawAnchorPersonId);
+          const anchorPersonId = mappedAnchorPersonId ?? rawAnchorPersonId;
+          if (!mappedAnchorPersonId) {
+            await assertPersonInLineage(
+              db,
+              lineageId,
+              anchorPersonId,
+              'Related person',
+            );
+          }
 
           let fromPersonId: string = id;
           let toPersonId: string = anchorPersonId;
@@ -321,11 +348,21 @@ async function buildApplyStatements(
     }
 
     if (change.action === 'create') {
-      const fromPersonId = requiredString(payload.fromPersonId, 'fromPersonId', 64);
-      const toPersonId = requiredString(payload.toPersonId, 'toPersonId', 64);
+      const rawFromPersonId = requiredString(
+        payload.fromPersonId,
+        'fromPersonId',
+        64,
+      );
+      const rawToPersonId = requiredString(payload.toPersonId, 'toPersonId', 64);
       const type = normalizeRelationshipType(payload.type);
-      await assertPersonInLineage(db, lineageId, fromPersonId, 'fromPersonId');
-      await assertPersonInLineage(db, lineageId, toPersonId, 'toPersonId');
+      const fromPersonId = resolvePersonId(rawFromPersonId);
+      const toPersonId = resolvePersonId(rawToPersonId);
+      if (!tempIdToDbId.has(rawFromPersonId)) {
+        await assertPersonInLineage(db, lineageId, fromPersonId, 'fromPersonId');
+      }
+      if (!tempIdToDbId.has(rawToPersonId)) {
+        await assertPersonInLineage(db, lineageId, toPersonId, 'toPersonId');
+      }
 
       statements.push(
         c.env.DB.prepare(

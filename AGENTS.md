@@ -215,6 +215,17 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
     - Name inputs in `AddPersonModal`, `EditPersonModal`, and `PersonInspectorDrawer` feature gentle, non-blocking informational badges (`src/client/lib/scriptCheck.ts`).
     - If Devanagari script is typed into the primary/English name field, or Latin characters in the native name field, an informational hint appears.
     - Never disables buttons, blocks form submission, or obstructs saving.
+- **Mobile Navbar & Slide-Over Drawer Architecture**:
+  - **Mobile Top Bar (< sm / sm:hidden)**: Extremely minimal and decluttered upside bar containing strictly:
+    - *Left*: Touch-friendly Hamburger Menu button (`Menu` icon) opening the vertical left slide-over drawer + Brand logo (`Trees` + "Lineage").
+    - *Right*: Language selector popover (`Languages`), Theme toggle (`Sun` / `Moon`), and authentication trigger:
+      - Authenticated: Only the clean circular avatar button (`h-8 w-8 rounded-full`), suppressing names, badges, and chevrons. Tapping opens the user menu.
+      - Unauthenticated: Single "Sign in" pill button.
+  - **Mobile Left Slide-Over Drawer**: Housing all navigation and tree manipulation commands in an accessible vertical sheet:
+    - Current Lineage details, visibility badge, switch lineage popover, "+ Create new lineage", and "Dashboard" link.
+    - Contextual tree actions (Auto-align, Relationships toggle with real-time On/Off state, Share lineage, Member management, Export lineage, Recycle bin, My proposals).
+    - Plans & pricing, Dev login.
+- **Global Error Boundary Protection**: Wrapped in `<ErrorBoundary>` (`src/client/components/ErrorBoundary.tsx`) across root application boundaries to catch any unexpected runtime exceptions and prevent full white/blank screen crashes.
 
 ---
 
