@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Crown, Loader2, MailPlus, ShieldCheck, Trash2 } from 'lucide-react';
+import {
+  Crown,
+  Loader2,
+  MailPlus,
+  Pencil,
+  ShieldCheck,
+  Trash2,
+  UserPlus,
+} from 'lucide-react';
 import { api } from '../../lib/api';
 import type { Admin, Lineage } from '../../lib/types';
 import { cn, initials } from '../../lib/utils';
@@ -15,14 +23,23 @@ interface ManageAdminsModalProps {
   demoMode: boolean;
 }
 
+type PermissionKey = 'canApprove' | 'canEdit' | 'canDelete' | 'canAddAdmin';
+
 const PERMISSIONS: Array<{
-  key: 'canApprove' | 'canEdit' | 'canDelete';
+  key: PermissionKey;
   label: string;
   hint: string;
+  icon: typeof ShieldCheck;
 }> = [
-  { key: 'canApprove', label: 'Approve', hint: 'Review proposals' },
-  { key: 'canEdit', label: 'Edit', hint: 'Edit tree & invite' },
-  { key: 'canDelete', label: 'Delete', hint: 'Remove people' },
+  { key: 'canApprove', label: 'Approve', hint: 'Review proposals', icon: ShieldCheck },
+  { key: 'canEdit', label: 'Edit', hint: 'Edit tree & invite', icon: Pencil },
+  { key: 'canDelete', label: 'Delete', hint: 'Remove people', icon: Trash2 },
+  {
+    key: 'canAddAdmin',
+    label: 'Add admin',
+    hint: 'Invite other admins & members',
+    icon: UserPlus,
+  },
 ];
 
 export function ManageAdminsModal({
@@ -43,6 +60,7 @@ export function ManageAdminsModal({
     canApprove: true,
     canEdit: true,
     canDelete: false,
+    canAddAdmin: false,
   });
   const [inviting, setInviting] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
@@ -65,7 +83,12 @@ export function ManageAdminsModal({
     if (!open) return;
     setEmail('');
     setRole('admin');
-    setInvitePermissions({ canApprove: true, canEdit: true, canDelete: false });
+    setInvitePermissions({
+      canApprove: true,
+      canEdit: true,
+      canDelete: false,
+      canAddAdmin: false,
+    });
     void load();
   }, [open, load]);
 
@@ -94,7 +117,7 @@ export function ManageAdminsModal({
 
   const togglePermission = async (
     admin: Admin,
-    key: 'canApprove' | 'canEdit' | 'canDelete',
+    key: PermissionKey,
   ) => {
     if (!lineage || !isOwner || admin.userId === lineage.createdBy) return;
     const nextValue = !admin[key];
@@ -202,11 +225,11 @@ export function ManageAdminsModal({
             </div>
             {!canInvite ? (
               <p className="text-xs text-ink/50 dark:text-zinc-400">
-                You need edit permission on this lineage to invite people.
+                You need permission to invite collaborators on this lineage.
               </p>
             ) : (
               <>
-                <div className="grid gap-2 sm:grid-cols-[1fr_180px]">
+                <div className="grid gap-2 sm:grid-cols-[1fr_240px]">
                   <input
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
@@ -239,34 +262,63 @@ export function ManageAdminsModal({
                     </ModalButton>
                   </div>
                 ) : (
-                  <div className="flex flex-wrap items-center gap-3">
-                    {PERMISSIONS.map((permission) => (
-                      <label
-                        key={permission.key}
-                        className="flex items-center gap-1.5 text-[11px] text-ink/60 dark:text-zinc-400"
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {(isOwner
+                        ? PERMISSIONS
+                        : PERMISSIONS.filter(
+                            (permission) =>
+                              permission.key === 'canApprove' ||
+                              permission.key === 'canEdit',
+                          )
+                      ).map((permission) => {
+                        const Icon = permission.icon;
+                        const active = invitePermissions[permission.key];
+                        return (
+                          <button
+                            key={permission.key}
+                            type="button"
+                            title={permission.hint}
+                            onClick={() =>
+                              setInvitePermissions((current) => ({
+                                ...current,
+                                [permission.key]: !current[permission.key],
+                              }))
+                            }
+                            className={cn(
+                              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition',
+                              active
+                                ? 'border-emerald-300 bg-emerald-50 text-emerald-700 shadow-sm dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                                : 'border-ink/10 bg-ink/[0.02] text-ink/45 hover:border-ink/20 hover:text-ink/70 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-500 dark:hover:text-zinc-300',
+                            )}
+                          >
+                            <Icon
+                              className={cn(
+                                'h-3.5 w-3.5',
+                                active
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'opacity-60',
+                              )}
+                            />
+                            {permission.label}
+                          </button>
+                        );
+                      })}
+                      <ModalButton
+                        onClick={invite}
+                        disabled={inviting}
+                        className="ml-auto !px-3 !py-1.5 !text-xs"
                       >
-                        <input
-                          type="checkbox"
-                          checked={invitePermissions[permission.key]}
-                          onChange={(event) =>
-                            setInvitePermissions((current) => ({
-                              ...current,
-                              [permission.key]: event.target.checked,
-                            }))
-                          }
-                          className="h-3.5 w-3.5 accent-ink"
-                        />
-                        {permission.label}
-                      </label>
-                    ))}
-                    <ModalButton
-                      onClick={invite}
-                      disabled={inviting}
-                      className="ml-auto !px-3 !py-1.5 !text-xs"
-                    >
-                      {inviting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                      Send invite
-                    </ModalButton>
+                        {inviting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        Send invite
+                      </ModalButton>
+                    </div>
+                    {!isOwner && (
+                      <p className="text-[10px] text-ink/40 dark:text-zinc-500">
+                        Only the lineage owner can grant Delete and Add admin
+                        permissions.
+                      </p>
+                    )}
                   </div>
                 )}
                 <p className="text-[10px] text-ink/40 dark:text-zinc-500">
@@ -367,54 +419,76 @@ export function ManageAdminsModal({
                     )}
 
                     {isCreator ? (
-                      <>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
-                          <ShieldCheck className="h-3 w-3" />
-                          Approve
-                        </span>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
-                          <ShieldCheck className="h-3 w-3" />
-                          Edit
-                        </span>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
-                          <ShieldCheck className="h-3 w-3" />
-                          Delete
-                        </span>
-                      </>
+                      PERMISSIONS.map((permission) => {
+                        const Icon = permission.icon;
+                        return (
+                          <span
+                            key={permission.key}
+                            className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+                          >
+                            <Icon className="h-3 w-3" />
+                            {permission.label}
+                          </span>
+                        );
+                      })
                     ) : admin.role === 'member' ? (
                       <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[10px] font-medium text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300">
                         View &amp; Propose
                       </span>
                     ) : (
                       PERMISSIONS.map((permission) => {
-                        const active = admin[permission.key];
-                        const disabled = !isOwner || isBusy;
-                        return (
-                          <button
-                            key={permission.key}
-                            type="button"
-                            title={
-                              active
-                                ? `Click to revoke ${permission.label} permission`
-                                : `Click to grant ${permission.label} permission`
-                            }
-                            disabled={disabled}
-                            onClick={() => togglePermission(admin, permission.key)}
-                            className={cn(
-                              'inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-medium transition',
-                              active
-                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300'
-                                : 'border-ink/10 bg-ink/[0.02] text-ink/35 line-through opacity-70 hover:opacity-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-500',
-                              disabled
-                                ? 'cursor-default opacity-80'
-                                : 'hover:border-emerald-300 dark:hover:border-emerald-700',
-                            )}
-                          >
-                            <ShieldCheck className={cn('h-3 w-3', !active && 'opacity-40')} />
-                            {permission.label}
-                          </button>
-                        );
-                      })
+                          const active = Boolean(admin[permission.key]);
+                          const Icon = permission.icon;
+
+                          if (!isOwner) {
+                            return (
+                              <span
+                                key={permission.key}
+                                title={permission.hint}
+                                className={cn(
+                                  'inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-medium',
+                                  active
+                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300'
+                                    : 'border-ink/10 bg-ink/[0.02] text-ink/35 opacity-70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-500',
+                                )}
+                              >
+                                <Icon
+                                  className={cn('h-3 w-3', !active && 'opacity-40')}
+                                />
+                                {permission.label}
+                              </span>
+                            );
+                          }
+
+                          const disabled = isBusy;
+                          return (
+                            <button
+                              key={permission.key}
+                              type="button"
+                              title={
+                                active
+                                  ? `Click to revoke ${permission.label} permission`
+                                  : `Click to grant ${permission.label} permission`
+                              }
+                              disabled={disabled}
+                              onClick={() => togglePermission(admin, permission.key)}
+                              className={cn(
+                                'inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-medium transition',
+                                active
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300'
+                                  : 'border-ink/10 bg-ink/[0.02] text-ink/35 line-through opacity-70 hover:opacity-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-500',
+                                disabled
+                                  ? 'cursor-default opacity-80'
+                                  : 'hover:border-emerald-300 dark:hover:border-emerald-700',
+                              )}
+                            >
+                              <Icon
+                                className={cn('h-3 w-3', !active && 'opacity-40')}
+                              />
+                              {permission.label}
+                            </button>
+                          );
+                        })
                     )}
 
                     {isBusy && (

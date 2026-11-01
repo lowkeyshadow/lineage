@@ -1,0 +1,1 @@
+ALTER TABLE `lineage_admins` ADD `can_add_admin` integer DEFAULT false NOT NULL;

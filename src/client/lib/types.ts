@@ -35,6 +35,7 @@ export interface AdminPermissions {
   canApprove: boolean;
   canEdit: boolean;
   canDelete: boolean;
+  canAddAdmin: boolean;
 }
 
 export interface Lineage {
@@ -173,6 +174,7 @@ export interface Admin {
   canApprove: boolean;
   canEdit: boolean;
   canDelete: boolean;
+  canAddAdmin: boolean;
   createdAt: string;
 }
 

@@ -161,6 +161,7 @@ lineagesRoute.post('/', lineageCreationLimiter, async (c) => {
       canApprove: true,
       canEdit: true,
       canDelete: true,
+      canAddAdmin: true,
       invitedBy: user.id,
     }),
   ]);
@@ -171,7 +172,12 @@ lineagesRoute.post('/', lineageCreationLimiter, async (c) => {
       lineage: {
         ...lineage,
         role: 'owner' as const,
-        permissions: { canApprove: true, canEdit: true, canDelete: true },
+        permissions: {
+          canApprove: true,
+          canEdit: true,
+          canDelete: true,
+          canAddAdmin: true,
+        },
       },
     },
     201,
@@ -528,6 +534,7 @@ lineagesRoute.get('/:id/admins', async (c) => {
       canApprove: lineageAdmins.canApprove,
       canEdit: lineageAdmins.canEdit,
       canDelete: lineageAdmins.canDelete,
+      canAddAdmin: lineageAdmins.canAddAdmin,
       createdAt: lineageAdmins.createdAt,
     })
     .from(lineageAdmins)
@@ -543,6 +550,7 @@ lineagesRoute.get('/:id/admins', async (c) => {
         canApprove: isCreator ? true : role === 'member' ? false : a.canApprove,
         canEdit: isCreator ? true : role === 'member' ? false : a.canEdit,
         canDelete: isCreator ? true : role === 'member' ? false : a.canDelete,
+        canAddAdmin: isCreator ? true : role === 'member' ? false : a.canAddAdmin,
       };
     });
 
@@ -550,9 +558,15 @@ lineagesRoute.get('/:id/admins', async (c) => {
 });
 
 lineagesRoute.post('/:id/admins', async (c) => {
-  const access = requireLineageOwner(
+  const access = requireLineageAdmin(
     await getLineageAccess(c.var.db, c.req.param('id'), c.var.user?.id ?? null),
   );
+  if (access.role !== 'owner' && !access.permissions.canAddAdmin) {
+    throw new HTTPException(403, {
+      message: 'You do not have permission to invite collaborators on this lineage',
+    });
+  }
+  const isOwner = access.role === 'owner';
   const actor = requireUser(c);
   const { db } = c.var;
 
@@ -562,6 +576,7 @@ lineagesRoute.post('/:id/admins', async (c) => {
     canApprove?: unknown;
     canEdit?: unknown;
     canDelete?: unknown;
+    canAddAdmin?: unknown;
   }>();
   if (typeof body.email !== 'string' || !body.email.includes('@')) {
     throw new HTTPException(400, { message: 'A valid email is required' });
@@ -616,7 +631,9 @@ lineagesRoute.post('/:id/admins', async (c) => {
       role,
       canApprove: role === 'member' ? false : body.canApprove !== false,
       canEdit: role === 'member' ? false : body.canEdit !== false,
-      canDelete: role === 'member' ? false : body.canDelete === true,
+      canDelete: role === 'member' ? false : isOwner ? body.canDelete === true : false,
+      canAddAdmin:
+        role === 'member' ? false : isOwner ? body.canAddAdmin === true : false,
       invitedBy: actor.id,
     })
     .returning()
@@ -655,6 +672,7 @@ lineagesRoute.patch('/:id/admins/:userId', async (c) => {
       canApprove: lineageAdmins.canApprove,
       canEdit: lineageAdmins.canEdit,
       canDelete: lineageAdmins.canDelete,
+      canAddAdmin: lineageAdmins.canAddAdmin,
     })
     .from(lineageAdmins)
     .where(
@@ -674,6 +692,7 @@ lineagesRoute.patch('/:id/admins/:userId', async (c) => {
     canApprove?: unknown;
     canEdit?: unknown;
     canDelete?: unknown;
+    canAddAdmin?: unknown;
   }>();
 
   const patch: Partial<typeof lineageAdmins.$inferInsert> = {};
@@ -688,6 +707,7 @@ lineagesRoute.patch('/:id/admins/:userId', async (c) => {
       patch.canApprove = false;
       patch.canEdit = false;
       patch.canDelete = false;
+      patch.canAddAdmin = false;
     }
   }
 
@@ -707,6 +727,11 @@ lineagesRoute.patch('/:id/admins/:userId', async (c) => {
     if (typeof body.canDelete === 'boolean') patch.canDelete = body.canDelete;
     else if (patch.role === 'admin' && targetMembership.role === 'member') {
       patch.canDelete = false;
+    }
+
+    if (typeof body.canAddAdmin === 'boolean') patch.canAddAdmin = body.canAddAdmin;
+    else if (patch.role === 'admin' && targetMembership.role === 'member') {
+      patch.canAddAdmin = false;
     }
   }
 
@@ -744,6 +769,7 @@ lineagesRoute.patch('/:id/admins/:userId', async (c) => {
       canApprove: updated.role === 'member' ? false : updated.canApprove,
       canEdit: updated.role === 'member' ? false : updated.canEdit,
       canDelete: updated.role === 'member' ? false : updated.canDelete,
+      canAddAdmin: updated.role === 'member' ? false : updated.canAddAdmin,
     },
   });
 });

@@ -71,7 +71,7 @@ export function createDemoData(): DemoData {
     role: 'owner',
     storageUsedBytes: 15485760,
     storageLimitBytes: 104857600,
-    permissions: { canApprove: true, canEdit: true, canDelete: true },
+    permissions: { canApprove: true, canEdit: true, canDelete: true, canAddAdmin: true },
   };
 
   const persons: Person[] = [

@@ -52,12 +52,14 @@ const NO_PERMISSIONS: AdminPermissions = {
   canApprove: false,
   canEdit: false,
   canDelete: false,
+  canAddAdmin: false,
 };
 
 const DEMO_PERMISSIONS: AdminPermissions = {
   canApprove: true,
   canEdit: true,
   canDelete: true,
+  canAddAdmin: true,
 };
 
 type Notice = { kind: 'error' | 'success' | 'info'; text: string } | null;
@@ -2682,7 +2684,7 @@ export function App() {
           lineage={current}
           currentUserId={user?.id ?? null}
           isOwner={role === 'owner'}
-          canInvite={canEdit}
+          canInvite={role === 'owner' || permissions.canAddAdmin}
           demoMode={demoMode}
         />
       )}

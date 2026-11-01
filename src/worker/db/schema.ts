@@ -109,6 +109,9 @@ export const lineageAdmins = sqliteTable(
     canDelete: integer('can_delete', { mode: 'boolean' })
       .notNull()
       .default(false),
+    canAddAdmin: integer('can_add_admin', { mode: 'boolean' })
+      .notNull()
+      .default(false),
     invitedBy: text('invited_by').references(() => users.id, {
       onDelete: 'set null',
     }),

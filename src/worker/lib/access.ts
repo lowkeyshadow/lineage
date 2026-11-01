@@ -11,6 +11,7 @@ export interface AdminPermissions {
   canApprove: boolean;
   canEdit: boolean;
   canDelete: boolean;
+  canAddAdmin: boolean;
 }
 
 export interface LineageAccess {
@@ -23,6 +24,7 @@ const NO_PERMISSIONS: AdminPermissions = {
   canApprove: false,
   canEdit: false,
   canDelete: false,
+  canAddAdmin: false,
 };
 
 export async function getLineageAccess(
@@ -49,6 +51,7 @@ export async function getLineageAccess(
         canApprove: lineageAdmins.canApprove,
         canEdit: lineageAdmins.canEdit,
         canDelete: lineageAdmins.canDelete,
+        canAddAdmin: lineageAdmins.canAddAdmin,
       })
       .from(lineageAdmins)
       .where(
@@ -62,17 +65,18 @@ export async function getLineageAccess(
     if (membership) {
       role = isCreator ? 'owner' : (membership.role === 'owner' ? 'admin' : (membership.role as LineageRole));
       permissions = isCreator
-        ? { canApprove: true, canEdit: true, canDelete: true }
+        ? { canApprove: true, canEdit: true, canDelete: true, canAddAdmin: true }
         : role === 'member'
           ? NO_PERMISSIONS
           : {
               canApprove: membership.canApprove,
               canEdit: membership.canEdit,
               canDelete: membership.canDelete,
+              canAddAdmin: membership.canAddAdmin,
             };
     } else if (isCreator) {
       role = 'owner';
-      permissions = { canApprove: true, canEdit: true, canDelete: true };
+      permissions = { canApprove: true, canEdit: true, canDelete: true, canAddAdmin: true };
     }
   }
 
