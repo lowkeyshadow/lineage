@@ -12,6 +12,7 @@ import {
 import { Navbar } from './components/Navbar';
 import { FamilyTreeCanvas } from './components/canvas/FamilyTreeCanvas';
 import { PersonInspectorDrawer } from './components/drawer/PersonInspectorDrawer';
+import { ExportModal } from './components/modals/ExportModal';
 import { LineageModal } from './components/modals/LineageModal';
 import { RecycleBinModal } from './components/modals/RecycleBinModal';
 import { ShareModal } from './components/modals/ShareModal';
@@ -404,6 +405,7 @@ export function App() {
   const [myProposalsOpen, setMyProposalsOpen] = useState(false);
   const [proposalBusyId, setProposalBusyId] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [adminsOpen, setAdminsOpen] = useState(false);
   const [lineageModalOpen, setLineageModalOpen] = useState(false);
   const [lineageToEdit, setLineageToEdit] = useState<Lineage | null>(null);
@@ -2461,6 +2463,7 @@ export function App() {
         onOpenMyProposals={
           current ? () => setMyProposalsOpen(true) : undefined
         }
+        onExport={() => setExportOpen(true)}
         onGoHome={goHome}
         onGoLanding={goLanding}
         onGoPricing={goPricing}
@@ -2677,6 +2680,14 @@ export function App() {
         canEdit={canEdit}
         onVisibilityChange={handleVisibilityChange}
         onCoverImageChange={handleCoverImageChange}
+      />
+
+      <ExportModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        lineage={current}
+        persons={canvasPersons}
+        relationships={canvasRelationships}
       />
 
       {showAdmins && (

@@ -3,6 +3,7 @@ import {
   Check,
   ChevronDown,
   ClipboardList,
+  Download,
   Home,
   Languages,
   LayoutGrid,
@@ -39,6 +40,7 @@ interface NavbarProps {
   myProposalPendingCount?: number;
   myProposalRejectedCount?: number;
   onOpenMyProposals?: () => void;
+  onExport?: () => void;
   onGoHome: () => void;
   onGoLanding?: () => void;
   onGoPricing?: () => void;
@@ -74,6 +76,7 @@ export function Navbar({
   myProposalPendingCount = 0,
   myProposalRejectedCount = 0,
   onOpenMyProposals,
+  onExport,
   onGoHome,
   onGoLanding,
   onGoPricing,
@@ -355,6 +358,18 @@ export function Navbar({
               <span className="hidden lg:inline">Share</span>
             </button>
 
+            {!user && onExport && (
+              <button
+                type="button"
+                onClick={onExport}
+                title="Export lineage"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 touch-manipulation"
+              >
+                <Download className="h-4 w-4" />
+                <span className="hidden lg:inline">Export</span>
+              </button>
+            )}
+
             {showAdmins && (
               <button
                 type="button"
@@ -611,6 +626,24 @@ export function Navbar({
                         {binCount > 99 ? '99+' : binCount}
                       </span>
                     ) : null}
+                  </button>
+                )}
+                {current && onExport && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onExport();
+                    }}
+                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Download className="h-3.5 w-3.5 text-ink/60 dark:text-zinc-400" />
+                      <span>Export lineage</span>
+                    </span>
+                    <span className="rounded-full bg-sepia/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-sepia dark:text-sepia-300">
+                      GEDCOM / SVG
+                    </span>
                   </button>
                 )}
                 {showAdmins && current && (

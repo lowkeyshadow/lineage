@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Background,
   BackgroundVariant,
   Controls,
   MiniMap,
+  Panel,
   ReactFlow,
   useEdgesState,
   useNodesState,
@@ -11,6 +12,7 @@ import {
   type NodeTypes,
   type ReactFlowInstance,
 } from '@xyflow/react';
+import { ChevronDown, ChevronUp, Compass, Maximize2 } from 'lucide-react';
 import type {
   Person,
   Proposal,
@@ -22,6 +24,7 @@ import { layoutFamilyTree } from '../../lib/layout';
 import { pendingChangesForPerson } from '../../lib/utils';
 import { PortraitPersonNode, type PersonNode } from './PortraitPersonNode';
 import { FamilyEdge, type FamilyEdgeType } from './FamilyEdge';
+import { MiniMapPersonNode } from './MiniMapPersonNode';
 
 const nodeTypes = { person: PortraitPersonNode } as NodeTypes;
 const edgeTypes = { family: FamilyEdge } as EdgeTypes;
@@ -69,6 +72,7 @@ export function FamilyTreeCanvas({
   const [edges, setEdges, onEdgesChange] = useEdgesState<FamilyEdgeType>([]);
   const { theme } = useTheme();
   const isDark = theme === 'dark';
+  const [minimapOpen, setMinimapOpen] = useState(true);
   const nodesRef = useRef<PersonNode[]>([]);
   const flowRef = useRef<ReactFlowInstance<PersonNode, FamilyEdgeType> | null>(
     null,
@@ -261,20 +265,78 @@ export function FamilyTreeCanvas({
           showInteractive={false}
           className="!rounded-xl !border !border-ink/10 !bg-white/90 !shadow-lg dark:!border-zinc-700 dark:!bg-zinc-900/90"
         />
-        <MiniMap
-          pannable
-          zoomable
-          nodeColor={(node) => {
-            const gender = (node as PersonNode).data.person.gender;
-            if (gender === 'female') return isDark ? '#d8a7a7' : '#c48f8f';
-            if (gender === 'male') return isDark ? '#a9bccd' : '#8fa3b5';
-            return isDark ? '#cdbfa8' : '#b5a68f';
-          }}
-          maskColor={
-            isDark ? 'rgba(9,9,9,0.75)' : 'rgba(246,241,231,0.75)'
-          }
-          className="hidden !rounded-xl !border !border-ink/10 !bg-white/90 dark:!border-zinc-700 dark:!bg-zinc-900/90 sm:block"
-        />
+        <Panel
+          position="bottom-right"
+          className="!m-3 hidden sm:block"
+        >
+          {minimapOpen ? (
+            <div className="w-[232px] overflow-hidden rounded-2xl border border-ink/10 bg-white/90 shadow-xl backdrop-blur-xl dark:border-zinc-700/80 dark:bg-zinc-900/90 dark:shadow-2xl">
+              <div className="flex items-center justify-between gap-2 border-b border-ink/10 px-3 py-2 dark:border-zinc-700/70">
+                <div className="flex items-center gap-1.5 text-ink/70 dark:text-zinc-300">
+                  <Compass className="h-3.5 w-3.5" strokeWidth={2} />
+                  <span className="text-[11px] font-semibold uppercase tracking-wider">
+                    Navigator
+                  </span>
+                </div>
+                <div className="flex items-center gap-0.5">
+                  <button
+                    type="button"
+                    title="Fit view"
+                    aria-label="Fit view"
+                    onClick={() =>
+                      flowRef.current?.fitView({ padding: 0.2, duration: 400 })
+                    }
+                    className="flex h-6 w-6 items-center justify-center rounded-md text-ink/60 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                  >
+                    <Maximize2 className="h-3.5 w-3.5" strokeWidth={2} />
+                  </button>
+                  <button
+                    type="button"
+                    title="Collapse navigator"
+                    aria-label="Collapse navigator"
+                    onClick={() => setMinimapOpen(false)}
+                    className="flex h-6 w-6 items-center justify-center rounded-md text-ink/60 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                  >
+                    <ChevronDown className="h-3.5 w-3.5" strokeWidth={2} />
+                  </button>
+                </div>
+              </div>
+              <div className="p-2">
+                <MiniMap
+                  pannable
+                  zoomable
+                  nodeComponent={MiniMapPersonNode}
+                  maskColor={
+                    isDark ? 'rgba(0, 0, 0, 0.65)' : 'rgba(246, 241, 231, 0.65)'
+                  }
+                  maskStrokeColor={isDark ? '#d9b47e' : '#a37438'}
+                  maskStrokeWidth={2.5}
+                  onNodeClick={(_event, node) =>
+                    flowRef.current?.setCenter(
+                      node.position.x + 118,
+                      node.position.y + 160,
+                      { zoom: 1, duration: 400 },
+                    )
+                  }
+                  style={{ width: 216, height: 132 }}
+                  className="!static !m-0 !border-0 !bg-transparent !shadow-none"
+                />
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              title="Open navigator"
+              aria-label="Open navigator"
+              onClick={() => setMinimapOpen(true)}
+              className="flex items-center gap-1.5 rounded-xl border border-ink/10 bg-white/90 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-ink/70 shadow-xl backdrop-blur-xl transition hover:bg-white hover:text-ink dark:border-zinc-700/80 dark:bg-zinc-900/90 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            >
+              <Compass className="h-3.5 w-3.5" strokeWidth={2} />
+              Map
+              <ChevronUp className="h-3.5 w-3.5" strokeWidth={2} />
+            </button>
+          )}
+        </Panel>
       </ReactFlow>
     </div>
   );
