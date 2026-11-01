@@ -242,8 +242,8 @@ function buildFallbackPlan(tier: PlanTier): PlanLimits {
       maxPersonsPerLineage: 500,
       maxCollaboratorsPerLineage: 5,
       maxPendingProposals: 50,
-      gedcomExport: false,
-      highResExport: false,
+      gedcomExport: true,
+      highResExport: true,
     },
     pro: {
       tier: 'pro',

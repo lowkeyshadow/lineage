@@ -290,7 +290,7 @@ To guarantee sustainable edge compute, prevent resource depletion, and provide t
 | **Max Relatives per Lineage** | **500 relatives** | **10,000 relatives** |
 | **Max Collaborators per Lineage** | **5 collaborators** | **50 collaborators** |
 | **Max Pending Proposals Cap** | **50 proposals** | **300 proposals** |
-| **Export Formats** | Standard PNG & SVG | High-Res 4K Vector PDF + GEDCOM |
+| **Export Formats** | High-Res 4K Vector PDF + GEDCOM | High-Res 4K Vector PDF + GEDCOM |
 | **Dual-Language & Multi-Script** | Included | Included |
 | **Audit Log & Revisions** | 30 days history | Lifetime immutable revision log |
 

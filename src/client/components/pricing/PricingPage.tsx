@@ -92,8 +92,8 @@ export function PricingPage({
       maxPersonsPerLineage: 500,
       maxCollaboratorsPerLineage: 5,
       maxPendingProposals: 50,
-      gedcomExport: false,
-      highResExport: false,
+      gedcomExport: true,
+      highResExport: true,
     },
     pro: {
       tier: 'pro',
@@ -286,8 +286,8 @@ export function PricingPage({
                 <ComparisonRow label="Pending proposal queue" values={['50 proposals', '300 proposals']} />
                 <ComparisonRow label="Dual-language scripts" values={['✓ Included', '✓ Included']} />
                 <ComparisonRow label="Cloudflare R2 & D1 Edge" values={['✓ Included', '✓ Included']} />
-                <ComparisonRow label="GEDCOM import / export" values={['✕', '✓ Included']} positive={[false, true]} />
-                <ComparisonRow label="High-res 4K vector export" values={['✕', '✓ Included']} positive={[false, true]} />
+                <ComparisonRow label="GEDCOM import / export" values={['✓ Included', '✓ Included']} />
+                <ComparisonRow label="High-res 4K vector export" values={['✓ Included', '✓ Included']} />
                 <ComparisonRow label="Revision log & rollback" values={['30 days', 'Lifetime full history']} />
               </tbody>
             </table>
@@ -368,11 +368,11 @@ function FaqSection() {
   const faqs = [
     {
       q: 'What is included in the Free plan?',
-      a: 'The Free plan is completely free forever. You get 3 lineages, up to 500 relatives per tree, 100 MB of storage (~500 optimized WebP photos), and 5 collaborators with full role-based permissions.',
+      a: 'The Free plan is completely free forever. You get 3 lineages, up to 500 relatives per tree, 100 MB of storage (~500 optimized WebP photos), 5 collaborators, full role-based permissions, GEDCOM file exchange, and 4K vector exports.',
     },
     {
       q: 'What do I get with Pro for $5/year?',
-      a: 'Pro unlocks 5 GB of media storage (enough for ~25,000 photos), up to 25 lineages, 10,000 relatives per tree, 50 collaborators, 300 pending proposals, GEDCOM export, and 4K vector PDF prints.',
+      a: 'Pro unlocks 5 GB of media storage (enough for ~25,000 photos), up to 25 lineages, 10,000 relatives per tree, 50 collaborators, 300 pending proposals, and lifetime immutable revision logs.',
     },
     {
       q: 'How does the storage quota work?',

@@ -29,8 +29,8 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     maxPersonsPerLineage: 500,
     maxCollaboratorsPerLineage: 5,
     maxPendingProposals: 50, // generous backlog
-    gedcomExport: false,
-    highResExport: false,
+    gedcomExport: true,
+    highResExport: true,
   },
   pro: {
     tier: 'pro',
