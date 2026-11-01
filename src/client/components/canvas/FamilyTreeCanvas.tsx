@@ -219,6 +219,39 @@ export function FamilyTreeCanvas({
           targetHandle = 'bottom-target';
         }
 
+        let showLabel =
+          showRelationships ||
+          relationship.isProposed ||
+          relationship.isProposedRejected ||
+          relationship.isProposedDeletion;
+
+        if (
+          showLabel &&
+          relationship.type === 'parent' &&
+          !relationship.isProposed &&
+          !relationship.isProposedRejected &&
+          !relationship.isProposedDeletion
+        ) {
+          const childParentEdges = relationships.filter(
+            (r) => r.type === 'parent' && r.toPersonId === relationship.toPersonId,
+          );
+          if (childParentEdges.length > 1) {
+            const hasDirectVertical = childParentEdges.some((r) => {
+              const f = positions[r.fromPersonId] ?? { x: 0, y: 0 };
+              const t = positions[r.toPersonId] ?? { x: 0, y: 0 };
+              return Math.abs(t.x - f.x) < 60;
+            });
+            if (hasDirectVertical && Math.abs(dx) >= 60) {
+              showLabel = false;
+            } else if (!hasDirectVertical) {
+              const firstParentRel = childParentEdges[0];
+              if (firstParentRel && firstParentRel.id !== relationship.id) {
+                showLabel = false;
+              }
+            }
+          }
+        }
+
         return {
           id: relationship.id,
           type: 'family' as const,
@@ -228,20 +261,16 @@ export function FamilyTreeCanvas({
           targetHandle,
           data: {
             kind: relationship.type,
-            label:
-              showRelationships ||
-              relationship.isProposed ||
-              relationship.isProposedRejected ||
-              relationship.isProposedDeletion
-                ? (relationship.label ??
-                  (relationship.type === 'spouse'
-                    ? t('relations.spouse')
-                    : relationship.type === 'sibling'
-                      ? t('relations.sibling')
-                      : relationship.type === 'guardian'
-                        ? t('relations.guardian')
-                        : t('relations.parent')))
-                : null,
+            label: showLabel
+              ? (relationship.label ??
+                (relationship.type === 'spouse'
+                  ? t('relations.spouse')
+                  : relationship.type === 'sibling'
+                    ? t('relations.sibling')
+                    : relationship.type === 'guardian'
+                      ? t('relations.guardian')
+                      : t('relations.parent')))
+              : null,
             isProposed: relationship.isProposed,
             isProposedRejected: relationship.isProposedRejected,
             isProposedDeletion: relationship.isProposedDeletion,

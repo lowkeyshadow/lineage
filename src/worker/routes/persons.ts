@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { and, count, desc, eq, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import {
   lineages,
   persons,
@@ -95,12 +95,64 @@ async function inferParentChildRelationships(
   db: Db,
   lineageId: string,
   createdRel: { fromPersonId: string; toPersonId: string; type: string },
-): Promise<Array<{ fromPersonId: string; toPersonId: string; type: 'parent' }>> {
-  const newLinks: Array<{ fromPersonId: string; toPersonId: string; type: 'parent' }> = [];
+): Promise<Array<{ fromPersonId: string; toPersonId: string; type: 'parent' | 'sibling' }>> {
+  const newLinks: Array<{ fromPersonId: string; toPersonId: string; type: 'parent' | 'sibling' }> = [];
 
   if (createdRel.type === 'sibling') {
     const personA = createdRel.fromPersonId;
     const personB = createdRel.toPersonId;
+
+    // Transitive siblings: other siblings of personA should also be siblings of personB
+    const otherSiblingsOfA = await db
+      .select({
+        fromId: relationships.fromPersonId,
+        toId: relationships.toPersonId,
+      })
+      .from(relationships)
+      .where(
+        and(
+          eq(relationships.lineageId, lineageId),
+          eq(relationships.type, 'sibling'),
+          or(
+            eq(relationships.fromPersonId, personA),
+            eq(relationships.toPersonId, personA),
+          ),
+        ),
+      );
+
+    const otherSibIds = new Set<string>();
+    for (const r of otherSiblingsOfA) {
+      if (r.fromId === personA && r.toId !== personA && r.toId !== personB) otherSibIds.add(r.toId);
+      if (r.toId === personA && r.fromId !== personA && r.fromId !== personB) otherSibIds.add(r.fromId);
+    }
+
+    for (const sibId of otherSibIds) {
+      const exists = await db
+        .select({ id: relationships.id })
+        .from(relationships)
+        .where(
+          and(
+            eq(relationships.lineageId, lineageId),
+            eq(relationships.type, 'sibling'),
+            or(
+              and(eq(relationships.fromPersonId, sibId), eq(relationships.toPersonId, personB)),
+              and(eq(relationships.fromPersonId, personB), eq(relationships.toPersonId, sibId)),
+            ),
+          ),
+        )
+        .get();
+      if (
+        !exists &&
+        !newLinks.some(
+          (l) =>
+            l.type === 'sibling' &&
+            ((l.fromPersonId === sibId && l.toPersonId === personB) ||
+              (l.fromPersonId === personB && l.toPersonId === sibId)),
+        )
+      ) {
+        newLinks.push({ fromPersonId: sibId, toPersonId: personB, type: 'sibling' });
+      }
+    }
 
     // Parents of personA should also be parents of personB
     const parentsOfA = await db
@@ -250,6 +302,95 @@ async function inferParentChildRelationships(
         .get();
       if (!exists && !newLinks.some((l) => l.fromPersonId === spId && l.toPersonId === childId)) {
         newLinks.push({ fromPersonId: spId, toPersonId: childId, type: 'parent' });
+      }
+    }
+
+    // Other children of parentId (and of parentId's spouses) are siblings of childId!
+    const allParentIds = Array.from(new Set<string>([parentId, ...spouseIds]));
+    const otherChildrenRows = await db
+      .select({
+        otherChildId: relationships.toPersonId,
+      })
+      .from(relationships)
+      .where(
+        and(
+          eq(relationships.lineageId, lineageId),
+          eq(relationships.type, 'parent'),
+          inArray(relationships.fromPersonId, allParentIds),
+        ),
+      );
+
+    const otherChildIds = new Set<string>();
+    for (const r of otherChildrenRows) {
+      if (r.otherChildId !== childId) {
+        otherChildIds.add(r.otherChildId);
+      }
+    }
+
+    for (const otherId of otherChildIds) {
+      const exists = await db
+        .select({ id: relationships.id })
+        .from(relationships)
+        .where(
+          and(
+            eq(relationships.lineageId, lineageId),
+            eq(relationships.type, 'sibling'),
+            or(
+              and(eq(relationships.fromPersonId, childId), eq(relationships.toPersonId, otherId)),
+              and(eq(relationships.fromPersonId, otherId), eq(relationships.toPersonId, childId)),
+            ),
+          ),
+        )
+        .get();
+
+      if (
+        !exists &&
+        !newLinks.some(
+          (l) =>
+            l.type === 'sibling' &&
+            ((l.fromPersonId === childId && l.toPersonId === otherId) ||
+              (l.fromPersonId === otherId && l.toPersonId === childId)),
+        )
+      ) {
+        newLinks.push({ fromPersonId: otherId, toPersonId: childId, type: 'sibling' });
+      }
+
+      // Also ensure childId gets any other parents that otherId has
+      const otherParents = await db
+        .select({ parentId: relationships.fromPersonId })
+        .from(relationships)
+        .where(
+          and(
+            eq(relationships.lineageId, lineageId),
+            eq(relationships.toPersonId, otherId),
+            eq(relationships.type, 'parent'),
+          ),
+        );
+      for (const { parentId: pId } of otherParents) {
+        if (pId === childId) continue;
+        const hasParent = await db
+          .select({ id: relationships.id })
+          .from(relationships)
+          .where(
+            and(
+              eq(relationships.lineageId, lineageId),
+              eq(relationships.fromPersonId, pId),
+              eq(relationships.toPersonId, childId),
+              eq(relationships.type, 'parent'),
+            ),
+          )
+          .get();
+        if (
+          !hasParent &&
+          !newLinks.some(
+            (l) =>
+              l.fromPersonId === pId &&
+              l.toPersonId === childId &&
+              l.type === 'parent',
+          )
+        ) {
+          newLinks.push({ fromPersonId: pId, toPersonId: childId, type: 'parent' });
+        }
       }
     }
   } else if (createdRel.type === 'spouse') {
@@ -460,7 +601,7 @@ personsRoute.post('/:lineageId/persons', treeMutationLimiter, async (c) => {
             lineageId,
             fromPersonId: link.fromPersonId,
             toPersonId: link.toPersonId,
-            type: 'parent',
+            type: link.type as typeof relationships.$inferInsert.type,
           }),
         ) as [any, ...any[]],
       );
@@ -946,7 +1087,7 @@ personsRoute.post(
             lineageId: access.lineage.id,
             fromPersonId: link.fromPersonId,
             toPersonId: link.toPersonId,
-            type: 'parent',
+            type: link.type as typeof relationships.$inferInsert.type,
           }),
         ) as [any, ...any[]],
       );

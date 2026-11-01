@@ -533,6 +533,118 @@ lineagesRoute.get('/:id/tree', async (c) => {
       activePersonIds.has(relationship.fromPersonId) &&
       activePersonIds.has(relationship.toPersonId),
   );
+
+  // Auto-heal missing spouse-parent and sibling connections
+  const parentChildMap = new Map<string, Set<string>>();
+  const spouseMap = new Map<string, Set<string>>();
+  for (const r of treeRelationships) {
+    if (r.type === 'parent') {
+      if (!parentChildMap.has(r.toPersonId)) parentChildMap.set(r.toPersonId, new Set());
+      parentChildMap.get(r.toPersonId)!.add(r.fromPersonId);
+    } else if (r.type === 'spouse') {
+      if (!spouseMap.has(r.fromPersonId)) spouseMap.set(r.fromPersonId, new Set());
+      if (!spouseMap.has(r.toPersonId)) spouseMap.set(r.toPersonId, new Set());
+      spouseMap.get(r.fromPersonId)!.add(r.toPersonId);
+      spouseMap.get(r.toPersonId)!.add(r.fromPersonId);
+    }
+  }
+
+  const synthesized: Array<typeof relationships.$inferSelect> = [];
+  // 1. Spouses of parent are also parents of the child
+  for (const [childId, parents] of parentChildMap.entries()) {
+    for (const parentId of Array.from(parents)) {
+      for (const spId of spouseMap.get(parentId) ?? []) {
+        if (!parents.has(spId) && activePersonIds.has(spId)) {
+          parents.add(spId);
+          synthesized.push({
+            id: crypto.randomUUID(),
+            lineageId,
+            fromPersonId: spId,
+            toPersonId: childId,
+            type: 'parent',
+            label: null,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          });
+        }
+      }
+    }
+  }
+
+  // 2. Children sharing a parent (or parents who are spouses) are siblings
+  const childIds = Array.from(parentChildMap.keys());
+  for (let i = 0; i < childIds.length; i += 1) {
+    const c1 = childIds[i];
+    const p1s = parentChildMap.get(c1)!;
+    const fam1 = new Set<string>(p1s);
+    for (const p of p1s) {
+      for (const sp of spouseMap.get(p) ?? []) fam1.add(sp);
+    }
+
+    for (let j = i + 1; j < childIds.length; j += 1) {
+      const c2 = childIds[j];
+      const p2s = parentChildMap.get(c2)!;
+      const sharesParent = Array.from(p2s).some((p) => fam1.has(p));
+      if (sharesParent) {
+        const hasSibling =
+          treeRelationships.some(
+            (r) =>
+              r.type === 'sibling' &&
+              ((r.fromPersonId === c1 && r.toPersonId === c2) ||
+                (r.fromPersonId === c2 && r.toPersonId === c1)),
+          ) ||
+          synthesized.some(
+            (r) =>
+              r.type === 'sibling' &&
+              ((r.fromPersonId === c1 && r.toPersonId === c2) ||
+                (r.fromPersonId === c2 && r.toPersonId === c1)),
+          );
+        if (!hasSibling) {
+          synthesized.push({
+            id: crypto.randomUUID(),
+            lineageId,
+            fromPersonId: c1,
+            toPersonId: c2,
+            type: 'sibling',
+            label: null,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          });
+        }
+      }
+    }
+  }
+
+  if (synthesized.length > 0) {
+    treeRelationships.push(...synthesized);
+    const persistTask = async () => {
+      try {
+        await c.var.db.batch(
+          synthesized.map((rel) =>
+            c.var.db
+              .insert(relationships)
+              .values({
+                id: rel.id,
+                lineageId: rel.lineageId,
+                fromPersonId: rel.fromPersonId,
+                toPersonId: rel.toPersonId,
+                type: rel.type,
+                label: rel.label,
+              })
+              .onConflictDoNothing(),
+          ) as [any, ...any[]],
+        );
+      } catch (err) {
+        console.error('Failed to persist synthesized relationships', err);
+      }
+    };
+    if (c.executionCtx) {
+      c.executionCtx.waitUntil(persistTask());
+    } else {
+      await persistTask();
+    }
+  }
+
   const binCount = Number(binResult[0]?.total ?? 0);
 
   let maxUpdated = access!.lineage.updatedAt ? new Date(access!.lineage.updatedAt).getTime() : 0;

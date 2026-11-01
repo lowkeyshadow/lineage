@@ -777,6 +777,61 @@ export function App() {
             }
           }
         }
+
+        // 2. Auto-heal missing sibling connections between children sharing parents
+        const parentChildMap = new Map<string, Set<string>>();
+        for (const r of rels) {
+          if (r.type === 'parent') {
+            if (!parentChildMap.has(r.toPersonId)) parentChildMap.set(r.toPersonId, new Set());
+            parentChildMap.get(r.toPersonId)!.add(r.fromPersonId);
+          }
+        }
+
+        const spouseMap = new Map<string, Set<string>>();
+        for (const r of rels) {
+          if (r.type === 'spouse') {
+            if (!spouseMap.has(r.fromPersonId)) spouseMap.set(r.fromPersonId, new Set());
+            if (!spouseMap.has(r.toPersonId)) spouseMap.set(r.toPersonId, new Set());
+            spouseMap.get(r.fromPersonId)!.add(r.toPersonId);
+            spouseMap.get(r.toPersonId)!.add(r.fromPersonId);
+          }
+        }
+
+        const childIds = Array.from(parentChildMap.keys());
+        for (let i = 0; i < childIds.length; i += 1) {
+          const c1 = childIds[i];
+          const p1s = parentChildMap.get(c1)!;
+          const family1 = new Set<string>(p1s);
+          for (const p of p1s) {
+            for (const sp of spouseMap.get(p) ?? []) family1.add(sp);
+          }
+
+          for (let j = i + 1; j < childIds.length; j += 1) {
+            const c2 = childIds[j];
+            const p2s = parentChildMap.get(c2)!;
+            const sharesParent = Array.from(p2s).some((p) => family1.has(p));
+
+            if (sharesParent) {
+              const hasSiblingLink = rels.some(
+                (r) =>
+                  r.type === 'sibling' &&
+                  ((r.fromPersonId === c1 && r.toPersonId === c2) ||
+                    (r.fromPersonId === c2 && r.toPersonId === c1)),
+              );
+              if (
+                !hasSiblingLink &&
+                !toCreate.some(
+                  (c) =>
+                    c.type === 'sibling' &&
+                    ((c.fromPersonId === c1 && c.toPersonId === c2) ||
+                      (c.fromPersonId === c2 && c.toPersonId === c1)),
+                )
+              ) {
+                toCreate.push({ fromPersonId: c1, toPersonId: c2, type: 'sibling' });
+              }
+            }
+          }
+        }
         for (const c of toCreate) {
           try {
             await api.createRelationship(lineageId, c);
@@ -2299,6 +2354,40 @@ export function App() {
           )
         ) {
           inferredLinks.push({ fromPersonId: spId, toPersonId: toPersonId, type: 'parent' });
+        }
+      }
+
+      // Auto-link other children of fromPersonId (and spouse) as siblings to toPersonId
+      const allParentIds = [fromPersonId, ...spousesOfParent];
+      const otherChildren = relationships
+        .filter(
+          (r) =>
+            r.type === 'parent' &&
+            allParentIds.includes(r.fromPersonId) &&
+            r.toPersonId !== toPersonId,
+        )
+        .map((r) => r.toPersonId);
+
+      for (const otherChildId of otherChildren) {
+        if (
+          !relationships.some(
+            (r) =>
+              r.type === 'sibling' &&
+              ((r.fromPersonId === otherChildId && r.toPersonId === toPersonId) ||
+                (r.fromPersonId === toPersonId && r.toPersonId === otherChildId)),
+          ) &&
+          !inferredLinks.some(
+            (l) =>
+              l.type === 'sibling' &&
+              ((l.fromPersonId === otherChildId && l.toPersonId === toPersonId) ||
+                (l.fromPersonId === toPersonId && l.toPersonId === otherChildId)),
+          )
+        ) {
+          inferredLinks.push({
+            fromPersonId: otherChildId,
+            toPersonId: toPersonId,
+            type: 'sibling',
+          });
         }
       }
     }
