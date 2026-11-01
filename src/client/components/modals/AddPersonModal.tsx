@@ -296,13 +296,6 @@ export function AddPersonModal({
                   </p>
                 )}
               </Field>
-              <Field label={t('drawer.maidenName')}>
-                <input
-                  value={draft.maidenName}
-                  onChange={(event) => setField('maidenName', event.target.value)}
-                  className={inputClass}
-                />
-              </Field>
               <Field label={t('drawer.nativeName')} className="sm:col-span-2">
                 <input
                   value={draft.nameAlt}
@@ -316,13 +309,6 @@ export function AddPersonModal({
                     <span>{secondaryNotice.message}</span>
                   </p>
                 )}
-              </Field>
-              <Field label={t('drawer.nativeMaidenName')}>
-                <input
-                  value={draft.maidenNameAlt}
-                  onChange={(event) => setField('maidenNameAlt', event.target.value)}
-                  className={inputClass}
-                />
               </Field>
               <Field label={t('drawer.gender')}>
                 <select
@@ -338,6 +324,26 @@ export function AddPersonModal({
                   <option value="other">{t('drawer.other')}</option>
                 </select>
               </Field>
+              {(draft.gender === 'female' ||
+                Boolean(draft.maidenName?.trim()) ||
+                Boolean(draft.maidenNameAlt?.trim())) && (
+                <>
+                  <Field label={t('drawer.maidenName')}>
+                    <input
+                      value={draft.maidenName}
+                      onChange={(event) => setField('maidenName', event.target.value)}
+                      className={inputClass}
+                    />
+                  </Field>
+                  <Field label={t('drawer.nativeMaidenName')}>
+                    <input
+                      value={draft.maidenNameAlt}
+                      onChange={(event) => setField('maidenNameAlt', event.target.value)}
+                      className={inputClass}
+                    />
+                  </Field>
+                </>
+              )}
               <Field label={t('drawer.birthDate')}>
                 <input
                   value={draft.birthDate}
@@ -346,25 +352,10 @@ export function AddPersonModal({
                   className={inputClass}
                 />
               </Field>
-              <Field label={t('drawer.deathDate')}>
-                <input
-                  value={draft.deathDate}
-                  onChange={(event) => setField('deathDate', event.target.value)}
-                  placeholder="Optional"
-                  className={inputClass}
-                />
-              </Field>
               <Field label={t('drawer.birthPlace')}>
                 <input
                   value={draft.birthPlace}
                   onChange={(event) => setField('birthPlace', event.target.value)}
-                  className={inputClass}
-                />
-              </Field>
-              <Field label={t('drawer.deathPlace')}>
-                <input
-                  value={draft.deathPlace}
-                  onChange={(event) => setField('deathPlace', event.target.value)}
                   className={inputClass}
                 />
               </Field>

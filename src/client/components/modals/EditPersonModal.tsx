@@ -277,16 +277,6 @@ export function EditPersonModal({
                   </p>
                 )}
               </label>
-              <label className="block space-y-1">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
-                  {t('drawer.maidenName')}
-                </span>
-                <input
-                  value={draft.maidenName}
-                  onChange={(event) => setField('maidenName', event.target.value)}
-                  className={inputClass}
-                />
-              </label>
               <label className="block space-y-1 sm:col-span-2">
                 <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
                   {t('drawer.nativeName')}
@@ -305,16 +295,6 @@ export function EditPersonModal({
               </label>
               <label className="block space-y-1">
                 <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
-                  {t('drawer.nativeMaidenName')}
-                </span>
-                <input
-                  value={draft.maidenNameAlt}
-                  onChange={(event) => setField('maidenNameAlt', event.target.value)}
-                  className={inputClass}
-                />
-              </label>
-              <label className="block space-y-1">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
                   {t('drawer.gender')}
                 </span>
                 <select
@@ -330,6 +310,32 @@ export function EditPersonModal({
                   <option value="other">{t('drawer.other')}</option>
                 </select>
               </label>
+              {(draft.gender === 'female' ||
+                Boolean(draft.maidenName?.trim()) ||
+                Boolean(draft.maidenNameAlt?.trim())) && (
+                <>
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
+                      {t('drawer.maidenName')}
+                    </span>
+                    <input
+                      value={draft.maidenName}
+                      onChange={(event) => setField('maidenName', event.target.value)}
+                      className={inputClass}
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
+                      {t('drawer.nativeMaidenName')}
+                    </span>
+                    <input
+                      value={draft.maidenNameAlt}
+                      onChange={(event) => setField('maidenNameAlt', event.target.value)}
+                      className={inputClass}
+                    />
+                  </label>
+                </>
+              )}
               <label className="block space-y-1">
                 <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
                   {t('drawer.birthDate')}
@@ -342,31 +348,11 @@ export function EditPersonModal({
               </label>
               <label className="block space-y-1">
                 <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
-                  {t('drawer.deathDate')}
-                </span>
-                <input
-                  value={draft.deathDate}
-                  onChange={(event) => setField('deathDate', event.target.value)}
-                  className={inputClass}
-                />
-              </label>
-              <label className="block space-y-1">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
                   {t('drawer.birthPlace')}
                 </span>
                 <input
                   value={draft.birthPlace}
                   onChange={(event) => setField('birthPlace', event.target.value)}
-                  className={inputClass}
-                />
-              </label>
-              <label className="block space-y-1">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
-                  {t('drawer.deathPlace')}
-                </span>
-                <input
-                  value={draft.deathPlace}
-                  onChange={(event) => setField('deathPlace', event.target.value)}
                   className={inputClass}
                 />
               </label>

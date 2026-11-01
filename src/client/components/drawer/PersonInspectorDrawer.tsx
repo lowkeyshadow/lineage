@@ -972,24 +972,6 @@ export function PersonInspectorDrawer({
                 </Field>
 
                 <Field
-                  label={t('drawer.maidenName')}
-                  previousValue={
-                    isFieldModified('maidenName') ? getPreviousField('maidenName') : undefined
-                  }
-                >
-                  <input
-                    value={draft.maidenName}
-                    readOnly={isFieldReadOnly}
-                    onChange={(event) => setField('maidenName', event.target.value)}
-                    className={cn(
-                      inputClass,
-                      isFieldModified('maidenName') &&
-                        'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
-                    )}
-                  />
-                </Field>
-
-                <Field
                   label={t('drawer.nativeName')}
                   previousValue={
                     isFieldModified('nameAlt') ? getPreviousField('nameAlt') : undefined
@@ -1011,26 +993,6 @@ export function PersonInspectorDrawer({
                       <span>{secondaryNotice.message}</span>
                     </p>
                   )}
-                </Field>
-
-                <Field
-                  label={t('drawer.nativeMaidenName')}
-                  previousValue={
-                    isFieldModified('maidenNameAlt')
-                      ? getPreviousField('maidenNameAlt')
-                      : undefined
-                  }
-                >
-                  <input
-                    value={draft.maidenNameAlt}
-                    readOnly={isFieldReadOnly}
-                    onChange={(event) => setField('maidenNameAlt', event.target.value)}
-                    className={cn(
-                      inputClass,
-                      isFieldModified('maidenNameAlt') &&
-                        'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
-                    )}
-                  />
                 </Field>
 
                 <Field
@@ -1061,6 +1023,50 @@ export function PersonInspectorDrawer({
                     ))}
                   </div>
                 </Field>
+
+                {(draft.gender === 'female' ||
+                  Boolean(draft.maidenName?.trim()) ||
+                  Boolean(draft.maidenNameAlt?.trim())) && (
+                  <>
+                    <Field
+                      label={t('drawer.maidenName')}
+                      previousValue={
+                        isFieldModified('maidenName') ? getPreviousField('maidenName') : undefined
+                      }
+                    >
+                      <input
+                        value={draft.maidenName}
+                        readOnly={isFieldReadOnly}
+                        onChange={(event) => setField('maidenName', event.target.value)}
+                        className={cn(
+                          inputClass,
+                          isFieldModified('maidenName') &&
+                            'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
+                        )}
+                      />
+                    </Field>
+
+                    <Field
+                      label={t('drawer.nativeMaidenName')}
+                      previousValue={
+                        isFieldModified('maidenNameAlt')
+                          ? getPreviousField('maidenNameAlt')
+                          : undefined
+                      }
+                    >
+                      <input
+                        value={draft.maidenNameAlt}
+                        readOnly={isFieldReadOnly}
+                        onChange={(event) => setField('maidenNameAlt', event.target.value)}
+                        className={cn(
+                          inputClass,
+                          isFieldModified('maidenNameAlt') &&
+                            'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
+                        )}
+                      />
+                    </Field>
+                  </>
+                )}
 
                 <div className="grid grid-cols-3 gap-2">
                   <div className="col-span-2">
@@ -1129,25 +1135,6 @@ export function PersonInspectorDrawer({
                 </div>
 
                 <Field
-                  label={t('drawer.deathDate')}
-                  previousValue={
-                    isFieldModified('deathDate') ? getPreviousField('deathDate') : undefined
-                  }
-                >
-                  <input
-                    value={draft.deathDate}
-                    readOnly={isFieldReadOnly}
-                    onChange={(event) => setField('deathDate', event.target.value)}
-                    placeholder={t('drawer.optional')}
-                    className={cn(
-                      inputClass,
-                      isFieldModified('deathDate') &&
-                        'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
-                    )}
-                  />
-                </Field>
-
-                <Field
                   label={t('drawer.birthPlace')}
                   previousValue={
                     isFieldModified('birthPlace') ? getPreviousField('birthPlace') : undefined
@@ -1160,24 +1147,6 @@ export function PersonInspectorDrawer({
                     className={cn(
                       inputClass,
                       isFieldModified('birthPlace') &&
-                        'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
-                    )}
-                  />
-                </Field>
-
-                <Field
-                  label={t('drawer.deathPlace')}
-                  previousValue={
-                    isFieldModified('deathPlace') ? getPreviousField('deathPlace') : undefined
-                  }
-                >
-                  <input
-                    value={draft.deathPlace}
-                    readOnly={isFieldReadOnly}
-                    onChange={(event) => setField('deathPlace', event.target.value)}
-                    className={cn(
-                      inputClass,
-                      isFieldModified('deathPlace') &&
                         'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
                     )}
                   />
