@@ -22,6 +22,7 @@ import { HomeDashboard } from './components/dashboard/HomeDashboard';
 import { PricingPage } from './components/pricing/PricingPage';
 import { PlanComparisonModal } from './components/pricing/PlanComparisonModal';
 import { GoogleIcon } from './components/ui/GoogleButton';
+import { useLocale } from './hooks/useLocale';
 import { api, ApiError } from './lib/api';
 import { createDemoData } from './lib/demo';
 import {
@@ -411,7 +412,8 @@ export function App() {
   const [lineageToEdit, setLineageToEdit] = useState<Lineage | null>(null);
   const [planComparisonOpen, setPlanComparisonOpen] = useState(false);
 
-  const handlePlanChange = useCallback(async () => {
+  const handlePlanChange = useCallback(async (updatedUser?: User) => {
+    if (updatedUser) setUser(updatedUser);
     try {
       const me = await api.getMe();
       if (me.user) setUser(me.user);

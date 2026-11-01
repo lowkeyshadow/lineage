@@ -38,7 +38,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     tier: 'pro',
     name: 'Pro',
     badge: 'Best Value',
-    tagline: '5 GB archival media storage, expanded trees, and high-resolution exports.',
+    tagline: '5 GB archival media storage, expanded trees, and bulk photo zip exports.',
     priceMonthly: 0,
     priceYearly: 5,
     maxLineages: 25,

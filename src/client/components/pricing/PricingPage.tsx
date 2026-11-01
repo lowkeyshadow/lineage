@@ -21,7 +21,7 @@ function formatStorage(bytes: number): string {
 interface PricingPageProps {
   currentPlan?: PlanTier;
   user?: User | null;
-  onPlanChange?: () => void;
+  onPlanChange?: (updatedUser?: User) => void;
   onGoBack?: () => void;
   onSignIn?: () => void;
 }
@@ -65,9 +65,9 @@ export function PricingPage({
     setLoading(tier);
     setMessage(null);
     try {
-      await api.updatePlan(tier);
+      const res = await api.updatePlan(tier);
       setMessage({ type: 'success', text: `Plan successfully updated to ${tier.toUpperCase()}.` });
-      onPlanChange?.();
+      onPlanChange?.(res.user);
       window.minilytics?.('goal', 'upgrade_completed', { plan: tier });
     } catch (error) {
       if (error instanceof ApiError) {
@@ -219,7 +219,7 @@ export function PricingPage({
                   <FeatureItem label="Dual-language & multi-script names" supported={true} />
                   <FeatureItem label="Interactive collaborative canvas" supported={true} />
                   <FeatureItem label="GEDCOM export" supported={plan.gedcomExport} />
-                  <FeatureItem label="High-res 4K vector PDF export" supported={plan.highResExport} />
+                  <FeatureItem label="High-res 4K vector SVG export" supported={plan.highResExport} />
                   <FeatureItem label="Lifetime revision log & rollback" supported={true} />
                   <FeatureItem label="Bulk media & photo archive (.zip)" supported={plan.bulkMediaExport} highlight={isPro} />
                 </div>

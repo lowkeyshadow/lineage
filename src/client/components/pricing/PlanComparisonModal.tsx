@@ -23,7 +23,7 @@ interface PlanComparisonModalProps {
   onClose: () => void;
   currentPlan?: PlanTier;
   user?: User | null;
-  onPlanChange?: () => void;
+  onPlanChange?: (updatedUser?: User) => void;
   onSignIn?: () => void;
 }
 
@@ -69,9 +69,9 @@ export function PlanComparisonModal({
     setLoading(tier);
     setMessage(null);
     try {
-      await api.updatePlan(tier);
+      const res = await api.updatePlan(tier);
       setMessage({ type: 'success', text: `Plan updated to ${tier.toUpperCase()}.` });
-      onPlanChange?.();
+      onPlanChange?.(res.user);
       window.minilytics?.('goal', 'upgrade_completed', { plan: tier });
       setTimeout(() => {
         onClose();
@@ -184,7 +184,7 @@ export function PlanComparisonModal({
                     <span className="font-medium text-ink dark:text-zinc-200">{plan.maxPendingProposals} queue cap</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-ink/60 dark:text-zinc-400">GEDCOM & 4K PDF</span>
+                    <span className="text-ink/60 dark:text-zinc-400">GEDCOM & 4K Vector SVG</span>
                     <span className="font-medium text-ink dark:text-zinc-200">{plan.gedcomExport ? '✓ Included' : '✕'}</span>
                   </div>
                   <div className="flex items-center justify-between">
