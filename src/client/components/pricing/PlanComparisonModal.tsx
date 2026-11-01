@@ -244,7 +244,6 @@ function buildFallbackPlan(tier: PlanTier): PlanLimits {
       maxPendingProposals: 50,
       gedcomExport: false,
       highResExport: false,
-      prioritySupport: false,
     },
     pro: {
       tier: 'pro',
@@ -259,7 +258,6 @@ function buildFallbackPlan(tier: PlanTier): PlanLimits {
       maxPendingProposals: 300,
       gedcomExport: true,
       highResExport: true,
-      prioritySupport: true,
     },
   };
   return fallback[tier];

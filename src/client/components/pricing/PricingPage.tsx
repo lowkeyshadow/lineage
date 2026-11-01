@@ -94,7 +94,6 @@ export function PricingPage({
       maxPendingProposals: 50,
       gedcomExport: false,
       highResExport: false,
-      prioritySupport: false,
     },
     pro: {
       tier: 'pro',
@@ -109,7 +108,6 @@ export function PricingPage({
       maxPendingProposals: 300,
       gedcomExport: true,
       highResExport: true,
-      prioritySupport: true,
     },
   };
 
@@ -220,7 +218,7 @@ export function PricingPage({
                   <FeatureItem label="Interactive collaborative canvas" supported={true} />
                   <FeatureItem label="GEDCOM export" supported={plan.gedcomExport} />
                   <FeatureItem label="High-res 4K vector PDF export" supported={plan.highResExport} />
-                  <FeatureItem label="Full audit log & revision rollback" supported={plan.prioritySupport} />
+                  <FeatureItem label="Lifetime revision log & rollback" supported={isPro} />
                 </div>
 
                 <div className="mt-auto pt-8">
@@ -291,7 +289,6 @@ export function PricingPage({
                 <ComparisonRow label="GEDCOM import / export" values={['✕', '✓ Included']} positive={[false, true]} />
                 <ComparisonRow label="High-res 4K vector export" values={['✕', '✓ Included']} positive={[false, true]} />
                 <ComparisonRow label="Revision log & rollback" values={['30 days', 'Lifetime full history']} />
-                <ComparisonRow label="Priority support" values={['Standard', '✓ Priority']} positive={[false, true]} />
               </tbody>
             </table>
           </div>
