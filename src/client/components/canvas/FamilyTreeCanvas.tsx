@@ -120,8 +120,11 @@ export function FamilyTreeCanvas({
         },
         data: {
           person,
-          pendingCount: pendingChangesForPerson(proposals, person.id),
+          pendingCount: canApprove
+            ? pendingChangesForPerson(proposals, person.id)
+            : 0,
           canEdit,
+          canApprove,
           nameDisplayMode,
           isDraft: Boolean(person.isDraft),
           draftLabel: person.draftLabel,
@@ -145,6 +148,7 @@ export function FamilyTreeCanvas({
       relationships,
       proposals,
       canEdit,
+      canApprove,
       nameDisplayMode,
       showBirthOrder,
       onUpdateBirthOrder,

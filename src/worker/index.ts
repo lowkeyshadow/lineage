@@ -39,7 +39,11 @@ app.use('*', async (c, next) => {
     if (c.req.method === 'OPTIONS') {
       return new Response(null, { status: 204 });
     }
-    return next();
+    await next();
+    c.res.headers.delete('X-Frame-Options');
+    c.res.headers.delete('Cross-Origin-Opener-Policy');
+    c.res.headers.delete('Access-Control-Allow-Credentials');
+    return;
   }
 
   // Non-API requests (HTML pages, client assets) do not need cross-origin headers
@@ -188,6 +192,8 @@ async function renderLineageHtml(c: any, lineageId: string): Promise<Response> {
   headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
   headers.set('Access-Control-Allow-Origin', '*');
   headers.set('Cross-Origin-Resource-Policy', 'cross-origin');
+  headers.delete('x-frame-options');
+  headers.delete('cross-origin-opener-policy');
   headers.delete('access-control-allow-credentials');
   headers.delete('content-length');
 

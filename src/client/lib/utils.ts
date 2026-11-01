@@ -63,14 +63,6 @@ export function pendingChangesForPerson(
     for (const change of proposal.changes ?? []) {
       if (change.entity === 'person' && change.entityId === personId) {
         count += 1;
-      } else if (change.entity === 'relationship') {
-        const payload = change.payload ?? {};
-        if (
-          payload.fromPersonId === personId ||
-          payload.toPersonId === personId
-        ) {
-          count += 1;
-        }
       }
     }
   }

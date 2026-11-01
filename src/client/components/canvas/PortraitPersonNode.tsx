@@ -10,6 +10,7 @@ export interface PersonNodeData extends Record<string, unknown> {
   person: Person;
   pendingCount: number;
   canEdit: boolean;
+  canApprove?: boolean;
   nameDisplayMode?: 'primary' | 'both' | 'secondary';
   isDraft?: boolean;
   draftLabel?: string;
@@ -85,6 +86,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
     person,
     pendingCount,
     canEdit,
+    canApprove,
     nameDisplayMode = 'primary',
     isDraft,
     draftLabel,
@@ -242,13 +244,13 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
         </>
       )}
 
-      {pendingCount > 0 && (
+      {Boolean(canApprove) && pendingCount > 1 && (
         <div
           className={cn(
             'absolute -right-2 -top-2 z-20 flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold text-white shadow-md ring-2 ring-parchment dark:ring-zinc-900',
             hasPendingUpdate ? 'bg-emerald-500' : 'bg-amber-500',
           )}
-          title={`${pendingCount} pending proposal change${pendingCount === 1 ? '' : 's'}`}
+          title={`${pendingCount} pending proposal changes`}
         >
           {pendingCount}
         </div>

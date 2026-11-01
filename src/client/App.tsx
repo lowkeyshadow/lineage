@@ -23,6 +23,7 @@ import { HomeDashboard } from './components/dashboard/HomeDashboard';
 import { PricingPage } from './components/pricing/PricingPage';
 import { PlanComparisonModal } from './components/pricing/PlanComparisonModal';
 import { GoogleIcon } from './components/ui/GoogleButton';
+import { cn } from './lib/utils';
 import { useLocale } from './hooks/useLocale';
 import { api, ApiError } from './lib/api';
 import { createDemoData } from './lib/demo';
@@ -3303,7 +3304,7 @@ export function App() {
         onLogout={handleLogout}
       />
 
-      <main className="relative min-h-0 flex-1">
+      <main className={cn('relative min-h-0 flex-1', route === 'pricing' && 'overflow-y-auto')}>
         {booting ? (
           <div className="flex h-full items-center justify-center">
             <div className="flex flex-col items-center gap-3 text-ink/50 dark:text-zinc-400">

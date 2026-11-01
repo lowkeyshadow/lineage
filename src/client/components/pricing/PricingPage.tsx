@@ -133,8 +133,8 @@ export function PricingPage({
   };
 
   return (
-    <div className="min-h-[100dvh] bg-parchment text-ink dark:bg-[#090909] dark:text-zinc-100">
-      <div className="mx-auto max-w-5xl px-6 py-12">
+    <div className="h-full w-full overflow-y-auto bg-parchment text-ink dark:bg-[#090909] dark:text-zinc-100">
+      <div className="mx-auto max-w-6xl px-6 py-12">
         {onGoBack && (
           <button
             type="button"
