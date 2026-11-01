@@ -15,31 +15,31 @@
  *    low-cut clothing) is intentionally excluded from blocking.
  */
 
-import { load, type NSFWJS, type PredictionType } from 'nsfwjs';
+import type { NSFWJS, PredictionType } from 'nsfwjs';
 
 const NSFW_THRESHOLD = 0.65; // 65% confidence required to block
 const BLOCKED_CATEGORIES: PredictionType['className'][] = ['Porn', 'Hentai'];
 
 // Singleton promise so the model is only fetched once per page session.
-let modelPromise: Promise<NSFWJS> | null = null;
+let modelPromise: Promise<NSFWJS | null> | null = null;
 
 /**
- * Lazily loads the nsfwjs model.
+ * Lazily and dynamically loads the nsfwjs model in a separate chunk.
  * Returns null if loading fails so callers can opt to pass-through.
  */
 async function getModel(): Promise<NSFWJS | null> {
   if (!modelPromise) {
-    modelPromise = load('MobileNetV2').catch((err: unknown) => {
-      console.warn('[nsfwCheck] Model failed to load, skipping check:', err);
-      modelPromise = null; // allow retry next time
-      return Promise.reject(err);
-    });
+    modelPromise = (async () => {
+      try {
+        const { load } = await import('nsfwjs');
+        return await load('MobileNetV2');
+      } catch (err: unknown) {
+        console.warn('[nsfwCheck] Model failed to load, skipping check:', err);
+        return null;
+      }
+    })();
   }
-  try {
-    return await modelPromise;
-  } catch {
-    return null;
-  }
+  return await modelPromise;
 }
 
 /**
@@ -112,5 +112,12 @@ export async function checkImageNsfw(dataUrl: string): Promise<
  * by the time the user picks an image. Errors are silently ignored.
  */
 export function warmupNsfwModel(): void {
-  getModel().catch(() => {/* silent */});
+  const schedule =
+    typeof window !== 'undefined' && 'requestIdleCallback' in window
+      ? (window as any).requestIdleCallback
+      : (cb: () => void) => setTimeout(cb, 1200);
+
+  schedule(() => {
+    getModel().catch(() => {/* silent */});
+  });
 }

@@ -615,9 +615,9 @@ export function PersonInspectorDrawer({
   const related = relationLabel(draftRelation, anchorPerson, draft.gender);
   const title = isDraft
     ? canEdit
-      ? 'Add a person'
-      : 'Propose a person'
-    : person?.name ?? 'Person';
+      ? t('drawer.addPersonTitle')
+      : t('drawer.proposePersonTitle')
+    : person?.name ?? t('drawer.personDefault');
   const description = isDraft
     ? anchorPerson
       ? `Connected to ${anchorPerson.name}${related ? ` as ${related}` : ''}.`
@@ -629,9 +629,9 @@ export function PersonInspectorDrawer({
       : '';
   const primaryLabel = canEdit
     ? isDraft
-      ? 'Save person'
-      : 'Save changes'
-    : 'Submit proposal';
+      ? t('drawer.savePerson')
+      : t('drawer.saveChanges')
+    : t('drawer.submitProposal');
 
   const proposalChange = proposal?.changes?.find(
     (c) =>
@@ -726,7 +726,7 @@ export function PersonInspectorDrawer({
                 aria-label="Toggle person history"
               >
                 <Clock className="h-3.5 w-3.5" />
-                History
+                {t('drawer.history')}
               </button>
             )}
             <button
@@ -800,13 +800,13 @@ export function PersonInspectorDrawer({
                   {isAdminOrOwner && proposal.status === 'pending' && (
                     <label className="mt-2 block space-y-1">
                       <span className="text-[10px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
-                        Message to submitter (optional)
+                        {t('drawer.messageToSubmitter')}
                       </span>
                       <textarea
                         value={reviewMessage}
                         onChange={(event) => setReviewMessage(event.target.value)}
                         rows={2}
-                        placeholder="Add context for the contributor…"
+                        placeholder={t('drawer.messagePlaceholder')}
                         className={cn(inputClass, 'resize-none')}
                       />
                     </label>
@@ -894,20 +894,21 @@ export function PersonInspectorDrawer({
                     <input
                       ref={fileRef}
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif"
                       className="hidden"
+                      onClick={(e) => { (e.currentTarget as HTMLInputElement).value = ''; }}
                       onChange={(event) => pickFile(event.target.files?.[0])}
                     />
                     <button
                       type="button"
                       onClick={() => fileRef.current?.click()}
-                      className="mx-auto flex items-center justify-center gap-1.5 rounded-full border border-ink/15 bg-white px-3 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                      className="mx-auto flex items-center justify-center gap-1.5 rounded-full border border-ink/15 bg-white px-3 py-2 text-xs font-medium text-ink transition hover:bg-white/70 active:scale-[0.98] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 touch-manipulation"
                     >
                       <Camera className="h-3.5 w-3.5" />
-                      {photoPreview ? 'Change photo' : 'Upload photo'}
+                      {photoPreview ? t('drawer.changePhoto') : t('drawer.uploadPhoto')}
                     </button>
                     <p className="text-center text-[10px] leading-4 text-ink/45 dark:text-zinc-500">
-                      3:4 portrait crop
+                      {t('drawer.cropHint')}
                     </p>
                   </>
                 )}
@@ -915,12 +916,12 @@ export function PersonInspectorDrawer({
                 {proposal && person && !person.isProposedNew && isPhotoModified && (
                   <div className="space-y-1.5 text-center">
                     <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-                      Proposed new portrait
+                      {t('drawer.proposedNewPortrait')}
                     </span>
                     {person?.photoKey && (
                       <div className="mt-1 flex items-center justify-center gap-2">
                         <span className="text-[10px] text-ink/45 dark:text-zinc-500">
-                          Current photo:
+                          {t('drawer.currentPhoto')}
                         </span>
                         <div className="h-8 w-6 overflow-hidden rounded border border-ink/10 dark:border-zinc-700">
                           <img
@@ -937,7 +938,7 @@ export function PersonInspectorDrawer({
 
               <div className="space-y-3">
                 <Field
-                  label="Full name"
+                  label={t('drawer.fullName')}
                   required
                   previousValue={isFieldModified('name') ? getPreviousField('name') : undefined}
                 >
@@ -945,7 +946,7 @@ export function PersonInspectorDrawer({
                     value={draft.name}
                     readOnly={isFieldReadOnly}
                     onChange={(event) => setField('name', event.target.value)}
-                    placeholder="e.g. Margaret Clarke"
+                    placeholder={t('drawer.namePlaceholder')}
                     autoFocus={!proposal || canResubmitProposal}
                     className={cn(
                       inputClass,
@@ -962,7 +963,7 @@ export function PersonInspectorDrawer({
                 </Field>
 
                 <Field
-                  label="Maiden / former name"
+                  label={t('drawer.maidenName')}
                   previousValue={
                     isFieldModified('maidenName') ? getPreviousField('maidenName') : undefined
                   }
@@ -980,7 +981,7 @@ export function PersonInspectorDrawer({
                 </Field>
 
                 <Field
-                  label="Name (secondary)"
+                  label={t('drawer.nativeName')}
                   previousValue={
                     isFieldModified('nameAlt') ? getPreviousField('nameAlt') : undefined
                   }
@@ -1004,7 +1005,7 @@ export function PersonInspectorDrawer({
                 </Field>
 
                 <Field
-                  label="Maiden name (secondary)"
+                  label={t('drawer.nativeMaidenName')}
                   previousValue={
                     isFieldModified('maidenNameAlt')
                       ? getPreviousField('maidenNameAlt')
@@ -1024,7 +1025,7 @@ export function PersonInspectorDrawer({
                 </Field>
 
                 <Field
-                  label="Gender"
+                  label={t('drawer.gender')}
                   previousValue={
                     isFieldModified('gender') ? getPreviousField('gender') : undefined
                   }
@@ -1046,7 +1047,7 @@ export function PersonInspectorDrawer({
                             'border-emerald-600 bg-emerald-700 text-white',
                         )}
                       >
-                        {option.label}
+                        {t(`drawer.${option.value}` as any) || option.label}
                       </button>
                     ))}
                   </div>
@@ -1054,7 +1055,7 @@ export function PersonInspectorDrawer({
 
                 <div className="grid grid-cols-2 gap-3">
                   <Field
-                    label="Birth date"
+                    label={t('drawer.birthDate')}
                     previousValue={
                       isFieldModified('birthDate') ? getPreviousField('birthDate') : undefined
                     }
@@ -1072,7 +1073,7 @@ export function PersonInspectorDrawer({
                     />
                   </Field>
                   <Field
-                    label="Death date"
+                    label={t('drawer.deathDate')}
                     previousValue={
                       isFieldModified('deathDate') ? getPreviousField('deathDate') : undefined
                     }
@@ -1081,7 +1082,7 @@ export function PersonInspectorDrawer({
                       value={draft.deathDate}
                       readOnly={isFieldReadOnly}
                       onChange={(event) => setField('deathDate', event.target.value)}
-                      placeholder="Optional"
+                      placeholder={t('drawer.optional')}
                       className={cn(
                         inputClass,
                         isFieldModified('deathDate') &&
@@ -1092,7 +1093,7 @@ export function PersonInspectorDrawer({
                 </div>
 
                 <Field
-                  label="Birth place"
+                  label={t('drawer.birthPlace')}
                   previousValue={
                     isFieldModified('birthPlace') ? getPreviousField('birthPlace') : undefined
                   }
@@ -1110,7 +1111,7 @@ export function PersonInspectorDrawer({
                 </Field>
 
                 <Field
-                  label="Death place"
+                  label={t('drawer.deathPlace')}
                   previousValue={
                     isFieldModified('deathPlace') ? getPreviousField('deathPlace') : undefined
                   }
@@ -1128,7 +1129,7 @@ export function PersonInspectorDrawer({
                 </Field>
 
                 <Field
-                  label="Biography"
+                  label={t('drawer.bio')}
                   previousValue={isFieldModified('bio') ? getPreviousField('bio') : undefined}
                 >
                   <textarea
@@ -1136,7 +1137,7 @@ export function PersonInspectorDrawer({
                     readOnly={isFieldReadOnly}
                     onChange={(event) => setField('bio', event.target.value)}
                     rows={4}
-                    placeholder="A short life story, occupation, or note…"
+                    placeholder={t('drawer.bioPlaceholder')}
                     className={cn(
                       inputClass,
                       'resize-none',
@@ -1149,11 +1150,11 @@ export function PersonInspectorDrawer({
                 {!proposal && !isDraft && person && !person.isProposedNew && (
                   <div className="space-y-2">
                     <p className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
-                      Connected relatives
+                      {t('drawer.connectedRelatives')}
                     </p>
                     {connectedRelationships.length === 0 ? (
                       <p className="text-[11px] italic text-ink/45 dark:text-zinc-500">
-                        No connections yet.
+                        {t('drawer.noConnectionsYet')}
                       </p>
                     ) : (
                       <ul className="space-y-1.5">
@@ -1181,7 +1182,7 @@ export function PersonInspectorDrawer({
                               ) : (
                                 <Link2Off className="h-3 w-3" />
                               )}
-                              Unlink
+                              {t('drawer.unlink')}
                             </button>
                             )}
                           </li>
@@ -1195,7 +1196,7 @@ export function PersonInspectorDrawer({
                           <div className="grid grid-cols-2 gap-2">
                             <label className="block space-y-1">
                               <span className="text-[10px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
-                                Relation
+                                {t('drawer.relation')}
                               </span>
                               <select
                                 value={linkKind}
@@ -1206,23 +1207,23 @@ export function PersonInspectorDrawer({
                                 }
                                 className="w-full rounded-lg border border-ink/15 bg-white px-2 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
                               >
-                                <option value="parent">Parent</option>
-                                <option value="child">Child</option>
-                                <option value="spouse">Spouse</option>
-                                <option value="sibling">Sibling</option>
-                                <option value="guardian">Guardian</option>
+                                <option value="parent">{t('relations.parent')}</option>
+                                <option value="child">{t('relations.child')}</option>
+                                <option value="spouse">{t('relations.spouse')}</option>
+                                <option value="sibling">{t('relations.sibling')}</option>
+                                <option value="guardian">{t('relations.guardian')}</option>
                               </select>
                             </label>
                             <label className="block space-y-1">
                               <span className="text-[10px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
-                                Relative
+                                {t('drawer.relative')}
                               </span>
                               <select
                                 value={linkTargetId}
                                 onChange={(event) => setLinkTargetId(event.target.value)}
                                 className="w-full rounded-lg border border-ink/15 bg-white px-2 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
                               >
-                                <option value="">Select a person…</option>
+                                <option value="">{t('drawer.selectPerson')}</option>
                                 {linkCandidates.map((candidate) => (
                                   <option key={candidate.id} value={candidate.id}>
                                     {candidate.name}
@@ -1240,7 +1241,7 @@ export function PersonInspectorDrawer({
                               }}
                               className="rounded-full border border-ink/15 px-3 py-1.5 text-[10px] font-medium text-ink/60 transition hover:bg-ink/5 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                             >
-                              Cancel
+                              {t('common.cancel')}
                             </button>
                             {onSelectOnCanvas && (
                               <button
@@ -1313,29 +1314,29 @@ export function PersonInspectorDrawer({
           )}
         </div>
 
-        <footer className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 border-t border-ink/10 px-5 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-zinc-800 bg-white dark:bg-zinc-900">
+        <footer className="flex items-center justify-between gap-2 border-t border-ink/10 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-zinc-800 dark:bg-zinc-900 sm:px-5 sm:py-3.5">
           {isAdminOrOwner && historyOpen ? (
             <>
               <button
                 type="button"
-                 onClick={() => setHistoryOpen(false)}
-                 className="inline-flex items-center gap-1.5 rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 min-h-[38px] touch-manipulation"
-               >
-                 Back to details
+                onClick={() => setHistoryOpen(false)}
+                className="inline-flex min-h-[38px] touch-manipulation items-center gap-1.5 rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+              >
+                {t('drawer.backToDetails')}
               </button>
               <div className="ml-auto flex items-center gap-2">
                 <button
                   type="button"
-                onClick={onClose}
-                   className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 min-h-[38px] touch-manipulation"
-                 >
-                   Close
-                 </button>
-               </div>
-             </>
-           ) : proposal ? (
+                  onClick={onClose}
+                  className="min-h-[38px] touch-manipulation rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                >
+                  {t('common.close')}
+                </button>
+              </div>
+            </>
+          ) : proposal ? (
             proposal.status === 'rejected' ? (
-              <div className="flex w-full flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+              <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400">
                   <X className="h-3.5 w-3.5" /> Proposal rejected
                 </span>
@@ -1344,21 +1345,21 @@ export function PersonInspectorDrawer({
                     type="button"
                     onClick={onClose}
                     disabled={dismissing || submitting}
-                    className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 min-h-[38px] touch-manipulation"
+                    className="min-h-[38px] touch-manipulation rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                   >
-                    Close
+                    {t('common.close')}
                   </button>
                   {onDismissProposal && (
                     <button
                       type="button"
                       onClick={dismissRejectedProposal}
                       disabled={dismissing || submitting}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 px-3 py-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50 disabled:opacity-60 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/40 min-h-[38px] touch-manipulation"
+                      className="inline-flex min-h-[38px] touch-manipulation items-center gap-1.5 rounded-full border border-rose-200 px-3 py-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50 disabled:opacity-60 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/40"
                     >
                       {dismissing && (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       )}
-                      Dismiss proposal
+                      {t('drawer.dismissProposal')}
                     </button>
                   )}
                   {canResubmitProposal && (
@@ -1377,14 +1378,14 @@ export function PersonInspectorDrawer({
                           ? 'Make changes to enable resending'
                           : undefined
                       }
-                      className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40 min-h-[38px] touch-manipulation"
+                      className="inline-flex min-h-[38px] touch-manipulation items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {submitting ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
                         <Sparkles className="h-3.5 w-3.5" />
                       )}
-                      Resend proposal
+                      {t('drawer.resend')}
                     </button>
                   )}
                 </div>
@@ -1395,104 +1396,122 @@ export function PersonInspectorDrawer({
                   type="button"
                   onClick={() => actOnProposal('reject')}
                   disabled={Boolean(proposalBusy)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-60 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70 min-h-[38px] touch-manipulation"
+                  className="inline-flex min-h-[38px] touch-manipulation items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-60 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70"
                 >
                   {proposalBusy === 'reject' ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
                     <X className="h-3.5 w-3.5" />
                   )}
-                  Reject
+                  {t('drawer.reject')}
                 </button>
                 <div className="ml-auto flex items-center gap-2">
                   <button
                     type="button"
-               onClick={onClose}
-                     disabled={Boolean(proposalBusy)}
-                     className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 min-h-[38px] touch-manipulation"
-                   >
-                     Close
-                   </button>
-                   <button
-                     type="button"
-                     onClick={() => actOnProposal('approve')}
-                     disabled={Boolean(proposalBusy)}
-                     className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-60 min-h-[38px] touch-manipulation"
+                    onClick={onClose}
+                    disabled={Boolean(proposalBusy)}
+                    className="min-h-[38px] touch-manipulation rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                  >
+                    {t('common.close')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => actOnProposal('approve')}
+                    disabled={Boolean(proposalBusy)}
+                    className="inline-flex min-h-[38px] touch-manipulation items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-60"
                   >
                     {proposalBusy === 'approve' ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
                       <Check className="h-3.5 w-3.5" />
                     )}
-                    Approve
+                    {t('drawer.approve')}
                   </button>
                 </div>
               </>
             ) : (
               <div className="flex w-full items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-600 dark:text-amber-400">
-                  <Clock className="h-3.5 w-3.5" /> Pending review by admin
+                  <Clock className="h-3.5 w-3.5" /> {t('drawer.pendingReview')}
                 </span>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 min-h-[38px] touch-manipulation"
+                  className="min-h-[38px] touch-manipulation rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                 >
-                  Close
+                  {t('common.close')}
                 </button>
               </div>
             )
+          ) : isDraft ? (
+            <div className="flex w-full items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  onDiscardDraft?.();
+                  onClose();
+                }}
+                disabled={submitting}
+                className="inline-flex min-h-[40px] touch-manipulation items-center justify-center rounded-full border border-red-200 bg-red-50/70 px-4 py-2 text-xs font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-100 disabled:opacity-60 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-400 dark:hover:bg-red-950/70"
+              >
+                {t('drawer.discard')}
+              </button>
+              <button
+                type="button"
+                onClick={submit}
+                disabled={
+                  submitting ||
+                  uploading ||
+                  (Boolean(turnstileSiteKey) && !turnstileToken)
+                }
+                className="inline-flex min-h-[40px] touch-manipulation items-center justify-center gap-1.5 rounded-full bg-ink px-5 py-2 text-xs font-semibold text-parchment shadow-md transition hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+              >
+                {(submitting || uploading) && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                )}
+                {primaryLabel}
+              </button>
+            </div>
           ) : (
-            <>
-          {isDraft && onDiscardDraft && (
-            <button
-              type="button"
-              onClick={() => {
-                onDiscardDraft();
-                onClose();
-              }}
-              disabled={submitting}
-               className="rounded-full px-3 py-2 text-xs font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-950/40 min-h-[38px] touch-manipulation"
-            >
-              Discard
-            </button>
-          )}
-          {!isDraft && canDelete && person && onDeletePerson && (
-            <button
-              type="button"
-              onClick={handleDelete}
-              disabled={submitting}
-               className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-950/40 min-h-[38px] touch-manipulation"
-            >
-              <Trash2 className="h-3.5 w-3.5" /> Delete
-            </button>
-          )}
-          <div className="ml-auto flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={submitting}
-               className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 min-h-[38px] touch-manipulation"
-             >
-               Cancel
-             </button>
-            <button
-              type="button"
-              onClick={submit}
-              disabled={
-                submitting ||
-                uploading ||
-                (Boolean(turnstileSiteKey) && !turnstileToken)
-              }
-               className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-semibold text-parchment transition hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 min-h-[38px] touch-manipulation"
-            >
-              {(submitting || uploading) && (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              )}
-              {primaryLabel}
-            </button>
-          </div>
-            </>
+            <div className="flex w-full items-center justify-between gap-3">
+              <div>
+                {canDelete && person && onDeletePerson && (
+                  <button
+                    type="button"
+                    onClick={handleDelete}
+                    disabled={submitting}
+                    className="inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 rounded-full border border-red-200/80 bg-red-50/60 px-3.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100 disabled:opacity-60 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-400 dark:hover:bg-red-950/70"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> {t('common.delete')}
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  disabled={submitting}
+                  className="inline-flex min-h-[40px] touch-manipulation items-center justify-center rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-ink/5 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                >
+                  {t('common.cancel')}
+                </button>
+                <button
+                  type="button"
+                  onClick={submit}
+                  disabled={
+                    submitting ||
+                    uploading ||
+                    (Boolean(turnstileSiteKey) && !turnstileToken)
+                  }
+                  className="inline-flex min-h-[40px] touch-manipulation items-center justify-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-semibold text-parchment shadow-md transition hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+                >
+                  {(submitting || uploading) && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  )}
+                  {primaryLabel}
+                </button>
+              </div>
+            </div>
           )}
         </footer>
       </aside>
@@ -1508,15 +1527,15 @@ export function PersonInspectorDrawer({
 }
 
 const FIELD_LABELS: Record<string, string> = {
-  name: 'Name',
-  maidenName: 'Maiden name',
-  gender: 'Gender',
-  birthDate: 'Birth date',
-  deathDate: 'Death date',
-  birthPlace: 'Birth place',
-  deathPlace: 'Death place',
-  bio: 'Biography',
-  photoKey: 'Portrait',
+  name: 'drawer.fullName',
+  maidenName: 'drawer.maidenName',
+  gender: 'drawer.gender',
+  birthDate: 'drawer.birthDate',
+  deathDate: 'drawer.deathDate',
+  birthPlace: 'drawer.birthPlace',
+  deathPlace: 'drawer.deathPlace',
+  bio: 'drawer.bio',
+  photoKey: 'drawer.currentPhoto',
 };
 
 
@@ -1636,6 +1655,7 @@ function HistoryTimeline({
   person: Person;
   onBack?: () => void;
 }) {
+  const { t } = useLocale();
   const rows = entries ?? [];
   const diffs = replayHistory([...rows].reverse());
 
@@ -1748,7 +1768,7 @@ function HistoryTimeline({
                         className="grid grid-cols-[72px_1fr] gap-1.5 text-[10px]"
                       >
                         <dt className="text-ink/40 dark:text-zinc-500">
-                          {FIELD_LABELS[key] ?? key}
+                          {t((FIELD_LABELS[key] ?? key) as any)}
                         </dt>
                         <dd className="space-y-0.5">
                           {showBefore && (
@@ -1805,6 +1825,7 @@ function Field({
   required?: boolean;
   previousValue?: string;
 }) {
+  const { t } = useLocale();
   return (
     <label className="block space-y-1">
       <div className="flex items-center justify-between">
@@ -1814,7 +1835,7 @@ function Field({
         </span>
         {previousValue !== undefined && (
           <span className="text-[10px] text-ink/45 dark:text-zinc-500">
-            Previously: <span className="line-through decoration-red-400/80">{previousValue}</span>
+            {t('drawer.previously')}: <span className="line-through decoration-red-400/80">{previousValue}</span>
           </span>
         )}
       </div>

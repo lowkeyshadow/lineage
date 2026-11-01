@@ -279,7 +279,7 @@ export function LineageModal({
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={uploadingImage}
-                    className="inline-flex items-center gap-1 rounded-lg border border-ink/15 bg-white px-2.5 py-1 text-[11px] font-medium text-ink transition hover:bg-ink/5 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                    className="inline-flex items-center gap-1 rounded-lg border border-ink/15 bg-white px-2.5 py-1 text-[11px] font-medium text-ink transition hover:bg-ink/5 active:scale-[0.98] disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700 touch-manipulation"
                   >
                     {uploadingImage ? (
                       <Loader2 className="h-3 w-3 animate-spin" />
@@ -293,7 +293,7 @@ export function LineageModal({
                       type="button"
                       onClick={() => setCoverImageKey(null)}
                       disabled={uploadingImage}
-                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-rose-600 transition hover:bg-rose-50 disabled:opacity-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-rose-600 transition hover:bg-rose-50 active:scale-[0.98] disabled:opacity-50 dark:text-rose-400 dark:hover:bg-rose-950/40 touch-manipulation"
                     >
                       <Trash2 className="h-3 w-3" />
                       Remove
@@ -305,8 +305,9 @@ export function LineageModal({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp"
-              hidden
+              accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif"
+              className="hidden"
+              onClick={(e) => { (e.currentTarget as HTMLInputElement).value = ''; }}
               onChange={handleFileSelect}
             />
           </div>

@@ -110,24 +110,11 @@ export function AddPersonModal({
       setError('Please choose an image file.');
       return;
     }
+    setError(null);
     const reader = new FileReader();
-    reader.onload = async () => {
-      const dataUrl = String(reader.result);
-      setScanning(true);
-      setError(null);
-      try {
-        const result = await checkImageNsfw(dataUrl);
-        if (result.isNsfw) {
-          setError(
-            `This photo appears to contain explicit content and cannot be uploaded. Please choose a different portrait.`,
-          );
-          return;
-        }
-        setCropSrc(dataUrl);
-        setCropOpen(true);
-      } finally {
-        setScanning(false);
-      }
+    reader.onload = () => {
+      setCropSrc(String(reader.result));
+      setCropOpen(true);
     };
     reader.onerror = () => setError('Unable to read that image.');
     reader.readAsDataURL(file);
@@ -137,6 +124,17 @@ export function AddPersonModal({
     setPhotoPreview(image.dataUrl);
     setField('photoKey', image.dataUrl);
     setError(null);
+    try {
+      const result = await checkImageNsfw(image.dataUrl);
+      if (result.isNsfw) {
+        setPhotoPreview(null);
+        setField('photoKey', null);
+        setError('This photo appears to contain explicit content and cannot be uploaded. Please choose a different portrait.');
+        return;
+      }
+    } catch {
+      // pass-through on error
+    }
     if (!lineageId || lineageId === 'demo') return;
     setUploading(true);
     try {
@@ -256,15 +254,16 @@ export function AddPersonModal({
             <input
               ref={fileRef}
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif"
               className="hidden"
+              onClick={(e) => { (e.currentTarget as HTMLInputElement).value = ''; }}
               onChange={(event) => pickFile(event.target.files?.[0])}
             />
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={scanning || uploading}
-              className="w-full rounded-full border border-ink/15 bg-white px-3 py-2 text-xs font-medium text-ink transition hover:bg-white/70 disabled:pointer-events-none disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+              className="w-full rounded-full border border-ink/15 bg-white px-3 py-2 text-xs font-medium text-ink transition hover:bg-white/70 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 touch-manipulation"
             >
               {photoPreview ? 'Change photo' : 'Upload photo'}
             </button>
@@ -342,7 +341,7 @@ export function AddPersonModal({
                   <option value="other">{t('drawer.other')}</option>
                 </select>
               </Field>
-              <Field label="Birth date / year">
+              <Field label={t('drawer.birthDate')}>
                 <input
                   value={draft.birthDate}
                   onChange={(event) => setField('birthDate', event.target.value)}
@@ -350,7 +349,7 @@ export function AddPersonModal({
                   className={inputClass}
                 />
               </Field>
-              <Field label="Death date / year">
+              <Field label={t('drawer.deathDate')}>
                 <input
                   value={draft.deathDate}
                   onChange={(event) => setField('deathDate', event.target.value)}
@@ -358,14 +357,14 @@ export function AddPersonModal({
                   className={inputClass}
                 />
               </Field>
-              <Field label="Birth place">
+              <Field label={t('drawer.birthPlace')}>
                 <input
                   value={draft.birthPlace}
                   onChange={(event) => setField('birthPlace', event.target.value)}
                   className={inputClass}
                 />
               </Field>
-              <Field label="Death place">
+              <Field label={t('drawer.deathPlace')}>
                 <input
                   value={draft.deathPlace}
                   onChange={(event) => setField('deathPlace', event.target.value)}
@@ -389,7 +388,7 @@ export function AddPersonModal({
                   </select>
                 </Field>
               )}
-              <Field label="Biography" className="sm:col-span-2">
+              <Field label={t('drawer.bio')} className="sm:col-span-2">
                 <textarea
                   value={draft.bio}
                   onChange={(event) => setField('bio', event.target.value)}

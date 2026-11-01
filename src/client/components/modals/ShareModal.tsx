@@ -215,7 +215,7 @@ export function ShareModal({
                 type="button"
                 onClick={triggerFileInput}
                 disabled={uploadingCover}
-                className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/45 hover:bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur border border-white/20 transition disabled:opacity-50"
+                className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/45 hover:bg-black/65 active:scale-[0.98] px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur border border-white/20 transition disabled:opacity-50 touch-manipulation"
                 title={hasCover ? 'Change share preview image' : 'Upload share preview image'}
               >
                 {uploadingCover ? (
@@ -272,7 +272,7 @@ export function ShareModal({
                 type="button"
                 onClick={triggerFileInput}
                 disabled={uploadingCover}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3 py-1.5 text-xs font-medium text-parchment shadow-sm transition hover:bg-ink/90 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3 py-1.5 text-xs font-medium text-parchment shadow-sm transition hover:bg-ink/90 active:scale-[0.98] disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 touch-manipulation"
               >
                 {uploadingCover ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -287,7 +287,7 @@ export function ShareModal({
                   onClick={handleRemoveCover}
                   disabled={uploadingCover}
                   title="Remove preview image"
-                  className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-100 disabled:opacity-50 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/60"
+                  className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-100 active:scale-[0.98] disabled:opacity-50 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/60 touch-manipulation"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   Remove
@@ -300,8 +300,9 @@ export function ShareModal({
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
-          hidden
+          accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif"
+          className="hidden"
+          onClick={(e) => { (e.currentTarget as HTMLInputElement).value = ''; }}
           onChange={handleFileSelect}
         />
 

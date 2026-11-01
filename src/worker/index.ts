@@ -109,6 +109,17 @@ function escapeHtml(value: string): string {
 
 const LINEAGE_PATH_PREFIXES = ['/l/', '/tree/', '/p/'];
 
+const ROOT_ICON_ASSETS = new Set([
+  '/favicon.ico',
+  '/favicon.svg',
+  '/favicon-16x16.png',
+  '/favicon-32x32.png',
+  '/favicon-192x192.png',
+  '/favicon-512x512.png',
+  '/apple-touch-icon.png',
+  '/site.webmanifest',
+]);
+
 function parseLineageId(pathname: string): string | null {
   const match = pathname.match(/^\/(?:l|tree|p)\/([^/?#]+)/);
   if (match) return match[1];
@@ -263,6 +274,21 @@ app.notFound(async (c) => {
   const url = new URL(c.req.url);
   if (url.pathname.startsWith('/api/')) {
     return c.json({ error: 'Not found' }, 404);
+  }
+
+  // Handle root icon/manifest assets with explicit browser caching
+  if (ROOT_ICON_ASSETS.has(url.pathname)) {
+    const asset = await c.env.ASSETS.fetch(c.req.raw);
+    if (asset.status !== 404) {
+      const headers = new Headers(asset.headers);
+      headers.set('Cache-Control', 'public, max-age=86400');
+      return new Response(asset.body, {
+        status: asset.status,
+        statusText: asset.statusText,
+        headers,
+      });
+    }
+    return asset;
   }
 
   // Handle static assets (/assets/*)
