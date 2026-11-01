@@ -202,6 +202,55 @@ function layoutConnectedComponent(
     const ordered: string[] = [];
     const visited = new Set<string>();
 
+    const appendClusterWithSpouses = (cluster: string[]) => {
+      if (cluster.length <= 1) {
+        for (const m of cluster) {
+          ordered.push(m);
+          for (const sp of spousesOf.get(m) ?? []) {
+            if (generation.get(sp) === l && !visited.has(sp)) {
+              ordered.push(sp);
+              visited.add(sp);
+            }
+          }
+        }
+        return;
+      }
+
+      // Leftmost sibling spouses placed before S1 so they stay on outer boundary
+      const s1 = cluster[0];
+      for (const sp of spousesOf.get(s1) ?? []) {
+        if (generation.get(sp) === l && !visited.has(sp)) {
+          ordered.push(sp);
+          visited.add(sp);
+        }
+      }
+
+      // Sibling nodes S1..Sn-1
+      for (let idx = 0; idx < cluster.length - 1; idx += 1) {
+        const m = cluster[idx];
+        ordered.push(m);
+        if (idx > 0) {
+          // Interior sibling spouses
+          for (const sp of spousesOf.get(m) ?? []) {
+            if (generation.get(sp) === l && !visited.has(sp)) {
+              ordered.push(sp);
+              visited.add(sp);
+            }
+          }
+        }
+      }
+
+      // Rightmost sibling Sn and its spouses placed after Sn
+      const sn = cluster[cluster.length - 1];
+      ordered.push(sn);
+      for (const sp of spousesOf.get(sn) ?? []) {
+        if (generation.get(sp) === l && !visited.has(sp)) {
+          ordered.push(sp);
+          visited.add(sp);
+        }
+      }
+    };
+
     if (l > 0) {
       const prevLevelNodes = orderedByGen.get(l - 1) ?? [];
       for (const parentId of prevLevelNodes) {
@@ -228,15 +277,7 @@ function layoutConnectedComponent(
               return compareBirthOrder(personA, personB);
             });
 
-            for (const member of cluster) {
-              ordered.push(member);
-              for (const sp of spousesOf.get(member) ?? []) {
-                if (generation.get(sp) === l && !visited.has(sp)) {
-                  ordered.push(sp);
-                  visited.add(sp);
-                }
-              }
-            }
+            appendClusterWithSpouses(cluster);
           }
         }
       }
@@ -244,14 +285,23 @@ function layoutConnectedComponent(
 
     for (const personId of nodesInLevel) {
       if (!visited.has(personId)) {
-        ordered.push(personId);
+        const cluster = [personId];
         visited.add(personId);
-        for (const sp of spousesOf.get(personId) ?? []) {
-          if (generation.get(sp) === l && !visited.has(sp)) {
-            ordered.push(sp);
-            visited.add(sp);
+        for (const sib of siblingsOf.get(personId) ?? []) {
+          if (generation.get(sib) === l && !visited.has(sib)) {
+            cluster.push(sib);
+            visited.add(sib);
           }
         }
+
+        cluster.sort((a, b) => {
+          const personA = personById.get(a);
+          const personB = personById.get(b);
+          if (!personA || !personB) return 0;
+          return compareBirthOrder(personA, personB);
+        });
+
+        appendClusterWithSpouses(cluster);
       }
     }
     orderedByGen.set(l, ordered);
