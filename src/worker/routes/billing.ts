@@ -10,7 +10,7 @@ import type { AppEnv } from '../types';
 const billing = new Hono<AppEnv>();
 
 billing.get('/plans', (c) => {
-  return c.json({ plans: PLAN_LIMITS });
+  return c.json({ plans: { free: PLAN_LIMITS.free, pro: PLAN_LIMITS.pro } });
 });
 
 billing.post('/user/plan', async (c) => {

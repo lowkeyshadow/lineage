@@ -514,14 +514,33 @@ export function Navbar({
               )}
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={onSignIn}
-              data-ml-goal="signup_click"
-              className="inline-flex h-8 items-center rounded-full bg-ink px-3.5 text-xs font-medium text-parchment transition hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-900 touch-manipulation"
-            >
-              Sign in
-            </button>
+            <div className="flex items-center gap-1.5">
+              {onGoPricing && (
+                <button
+                  type="button"
+                  onClick={onGoPricing}
+                  title="View plans & pricing"
+                  data-ml-goal="pricing_view_click"
+                  className={cn(
+                    'inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition touch-manipulation',
+                    route === 'pricing'
+                      ? 'border-sepia/40 bg-sepia/10 font-semibold text-sepia dark:border-sepia/50 dark:bg-sepia/20'
+                      : 'border-ink/10 bg-white/70 text-ink/75 hover:border-ink/20 hover:bg-white hover:text-ink dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
+                  )}
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-sepia" />
+                  <span className="hidden sm:inline">Pricing</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onSignIn}
+                data-ml-goal="signup_click"
+                className="inline-flex h-8 items-center rounded-full bg-ink px-3.5 text-xs font-medium text-parchment transition hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-900 touch-manipulation"
+              >
+                Sign in
+              </button>
+            </div>
           )}
 
           {menuOpen && user && (

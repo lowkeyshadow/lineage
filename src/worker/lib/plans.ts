@@ -39,8 +39,8 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     name: 'Pro',
     badge: 'Best Value',
     tagline: '5 GB archival media storage, expanded trees, and high-resolution exports.',
-    priceMonthly: 8,
-    priceYearly: 79,
+    priceMonthly: 0,
+    priceYearly: 5,
     maxLineages: 25,
     storageLimitBytes: 5_368_709_120, // 5 GB (~25,000 portraits)
     maxPersonsPerLineage: 10_000,
@@ -69,8 +69,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
 };
 
 export function getPlanLimits(tier?: string | null): PlanLimits {
-  if (tier === 'patron') return PLAN_LIMITS.patron;
-  if (tier === 'pro') return PLAN_LIMITS.pro;
+  if (tier === 'pro' || tier === 'patron') return PLAN_LIMITS.pro;
   return PLAN_LIMITS.free;
 }
 

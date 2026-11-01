@@ -2498,7 +2498,37 @@ export function App() {
               <p className="text-xs uppercase tracking-[0.24em]">Opening lineage</p>
             </div>
           </div>
-        ) : demoMode || current ? (
+        ) : route === 'pricing' ? (
+          <PricingPage
+            currentPlan={user?.plan ?? 'free'}
+            user={user}
+            onPlanChange={handlePlanChange}
+            onGoBack={() => {
+              if (current) {
+                setRoute('tree');
+                setBrowserUrl(current.id);
+              } else if (user || guestHistory.length > 0) {
+                goHome();
+              } else {
+                goLanding();
+              }
+            }}
+            onSignIn={handleSignIn}
+          />
+        ) : route === 'home' ? (
+          <HomeDashboard
+            user={user}
+            lineages={lineages}
+            guestHistory={guestHistory}
+            onStartLineage={() => {
+              setLineageToEdit(null);
+              setLineageModalOpen(true);
+            }}
+            onOpenLineage={(lineage) => selectLineage(lineage.id)}
+            onRemoveFromHistory={handleRemoveFromHistory}
+            onSignIn={handleSignIn}
+          />
+        ) : route === 'tree' && (demoMode || current) ? (
           loadingTree && !demoMode ? (
             <div className="flex h-full items-center justify-center">
               <Loader2 className="h-6 w-6 animate-spin text-ink/40 dark:text-zinc-500" />
@@ -2558,35 +2588,6 @@ export function App() {
               }
             />
           )
-        ) : route === 'pricing' ? (
-          <PricingPage
-            currentPlan={user?.plan ?? 'free'}
-            user={user}
-            onPlanChange={handlePlanChange}
-            onGoBack={() => {
-              if (current) {
-                setRoute('tree');
-              } else if (user || guestHistory.length > 0) {
-                goHome();
-              } else {
-                goLanding();
-              }
-            }}
-            onSignIn={handleSignIn}
-          />
-        ) : route === 'home' ? (
-          <HomeDashboard
-            user={user}
-            lineages={lineages}
-            guestHistory={guestHistory}
-            onStartLineage={() => {
-              setLineageToEdit(null);
-              setLineageModalOpen(true);
-            }}
-            onOpenLineage={(lineage) => selectLineage(lineage.id)}
-            onRemoveFromHistory={handleRemoveFromHistory}
-            onSignIn={handleSignIn}
-          />
         ) : (
           <Landing
             signedIn={Boolean(user)}
@@ -2597,6 +2598,7 @@ export function App() {
               setLineageModalOpen(true);
             }}
             onGoDashboard={goHome}
+            onGoPricing={goPricing}
             onSignIn={handleSignIn}
             onDevSignIn={handleDevSignIn}
           />
@@ -2768,6 +2770,7 @@ function Landing({
   canDevSignIn,
   onCreateLineage,
   onGoDashboard,
+  onGoPricing,
   onSignIn,
   onDevSignIn,
 }: {
@@ -2776,6 +2779,7 @@ function Landing({
   canDevSignIn: boolean;
   onCreateLineage: () => void;
   onGoDashboard?: () => void;
+  onGoPricing?: () => void;
   onSignIn: () => void;
   onDevSignIn: () => void;
 }) {
@@ -2840,6 +2844,19 @@ function Landing({
               >
                 Sign in with Google
               </button>
+              {onGoPricing && (
+                <>
+                  <span>·</span>
+                  <button
+                    type="button"
+                    onClick={onGoPricing}
+                    data-ml-goal="pricing_view_click"
+                    className="font-medium text-sepia underline-offset-2 hover:underline"
+                  >
+                    View plans &amp; pricing
+                  </button>
+                </>
+              )}
               {canDevSignIn && (
                 <>
                   <span>·</span>

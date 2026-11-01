@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Check, HelpCircle, Sparkles, TreePine } from 'lucide-react';
+import { ArrowLeft, Sparkles } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { api, ApiError } from '../../lib/api';
 import type { PlanLimits, PlanTier, User } from '../../lib/types';
-import { GoogleIcon } from '../ui/GoogleButton';
 
 const TIER_ORDER: PlanTier[] = ['free', 'pro'];
 
@@ -116,52 +115,16 @@ export function PricingPage({
 
   return (
     <div className="min-h-[100dvh] bg-parchment text-ink dark:bg-[#090909] dark:text-zinc-100">
-      <header className="sticky top-0 z-30 border-b border-ink/10 bg-parchment/90 backdrop-blur-md dark:border-zinc-800 dark:bg-[#090909]/90">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-4">
-            {onGoBack && (
-              <button
-                type="button"
-                onClick={onGoBack}
-                className="inline-flex items-center gap-1.5 rounded-full border border-ink/15 bg-white/80 px-3.5 py-1.5 text-xs font-medium text-ink transition hover:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" /> Back
-              </button>
-            )}
-            <div className="flex items-center gap-2">
-              <TreePine className="h-5 w-5 text-sepia" />
-              <span className="font-display font-semibold tracking-tight text-ink dark:text-zinc-100">
-                Lineage
-              </span>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            {user ? (
-              <div className="flex items-center gap-2 rounded-full border border-ink/10 bg-white/60 px-3 py-1 text-xs dark:border-zinc-800 dark:bg-zinc-800/60">
-                <span className="font-medium">{user.name}</span>
-                {user.plan && user.plan !== 'free' && (
-                  <span className="rounded-full bg-sepia/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sepia">
-                    {user.plan}
-                  </span>
-                )}
-              </div>
-            ) : (
-              onSignIn && (
-                <button
-                  type="button"
-                  onClick={onSignIn}
-                  className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-white px-3.5 py-1.5 text-xs font-medium text-ink shadow-sm transition hover:bg-ink/5 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
-                >
-                  <GoogleIcon className="h-3.5 w-3.5" />
-                  Sign in
-                </button>
-              )
-            )}
-          </div>
-        </div>
-      </header>
-
       <div className="mx-auto max-w-5xl px-6 py-12">
+        {onGoBack && (
+          <button
+            type="button"
+            onClick={onGoBack}
+            className="mb-6 inline-flex items-center gap-1.5 rounded-full border border-ink/15 bg-white/80 px-3.5 py-1.5 text-xs font-medium text-ink transition hover:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Back
+          </button>
+        )}
         <div className="text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-sepia/10 px-3 py-1 text-xs font-semibold text-sepia dark:bg-sepia/20 dark:text-sepia-300">
             <Sparkles className="h-3.5 w-3.5" /> Simple, Transparent Pricing
