@@ -187,6 +187,10 @@ export function PlanComparisonModal({
                     <span className="text-ink/60 dark:text-zinc-400">GEDCOM & 4K PDF</span>
                     <span className="font-medium text-ink dark:text-zinc-200">{plan.gedcomExport ? '✓ Included' : '✕'}</span>
                   </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-ink/60 dark:text-zinc-400">Audit log & history</span>
+                    <span className="font-medium text-ink dark:text-zinc-200">Lifetime</span>
+                  </div>
                 </div>
 
                 <div className="mt-auto pt-5">
