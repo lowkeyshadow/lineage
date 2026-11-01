@@ -137,6 +137,15 @@ export const en: TranslationDictionary = {
     personDefault: 'Person',
     bioPlaceholder: 'A short life story, occupation, or note…',
     namePlaceholder: 'e.g. Margaret Clarke',
+    proposeAdditionNotice:
+      'You are proposing this addition. A lineage admin will review it before it appears in the shared tree.',
+    proposeEditNotice:
+      'Your edits become a proposal. A lineage admin will review it before the change is applied.',
+    newRelativeProposal: 'New relative proposal',
+    editProposal: 'Edit proposal',
+    noteFromReviewer: 'Note from reviewer:',
+    makeChangesToResend: 'Make changes to enable resending',
+    proposalApproved: 'Proposal approved',
   },
   dashboard: {
     myLineages: 'My lineages',

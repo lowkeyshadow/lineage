@@ -790,7 +790,9 @@ export function PersonInspectorDrawer({
                           : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
                       )}
                     >
-                      {person.isProposedNew ? 'New relative proposal' : 'Edit proposal'}
+                      {person.isProposedNew
+                        ? t('drawer.newRelativeProposal')
+                        : t('drawer.editProposal')}
                     </span>
                   </div>
                   {proposal.note && (
@@ -822,10 +824,11 @@ export function PersonInspectorDrawer({
 
               {proposal && proposal.status === 'rejected' && (
                 <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
-                  <p className="font-semibold">Proposal rejected</p>
+                  <p className="font-semibold">{t('canvas.proposalRejected')}</p>
                   {(proposal.reviewNote || proposal.rejectReason) && (
                     <p className="mt-1 whitespace-pre-wrap">
-                      Note from reviewer: {proposal.reviewNote ?? proposal.rejectReason}
+                      {t('drawer.noteFromReviewer')}{' '}
+                      {proposal.reviewNote ?? proposal.rejectReason}
                     </p>
                   )}
                   {(proposal.reviewerName ||
@@ -845,9 +848,9 @@ export function PersonInspectorDrawer({
 
               {proposal && proposal.status === 'approved' && proposal.reviewNote && (
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
-                  <p className="font-semibold">Proposal approved</p>
+                  <p className="font-semibold">{t('drawer.proposalApproved')}</p>
                   <p className="mt-1 whitespace-pre-wrap">
-                    Note from reviewer: {proposal.reviewNote}
+                    {t('drawer.noteFromReviewer')} {proposal.reviewNote}
                   </p>
                   {(proposal.reviewerName ||
                     proposal.reviewerEmail ||
@@ -869,8 +872,8 @@ export function PersonInspectorDrawer({
                   <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <span>
                     {isDraft
-                      ? 'You are proposing this addition. A lineage admin will review it before it appears in the shared tree.'
-                      : 'Your edits become a proposal. A lineage admin will review it before the change is applied.'}
+                      ? t('drawer.proposeAdditionNotice')
+                      : t('drawer.proposeEditNotice')}
                   </span>
                 </div>
               )}
@@ -1442,7 +1445,7 @@ export function PersonInspectorDrawer({
                       }
                       title={
                         !hasChanged
-                          ? 'Make changes to enable resending'
+                          ? t('drawer.makeChangesToResend')
                           : undefined
                       }
                       className="inline-flex min-h-[38px] touch-manipulation items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"

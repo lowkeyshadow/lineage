@@ -137,6 +137,15 @@ export const hi: TranslationDictionary = {
     personDefault: 'व्यक्ति',
     bioPlaceholder: 'जीवन संस्मरण, व्यवसाय या संक्षिप्त परिचय…',
     namePlaceholder: 'उदा. Margaret Clarke',
+    proposeAdditionNotice:
+      'आप यह नया सदस्य जोड़ने का प्रस्ताव दे रहे हैं। साझा वंशावली में दिखने से पहले व्यवस्थापक इसकी समीक्षा करेंगे।',
+    proposeEditNotice:
+      'आपके संपादन एक प्रस्ताव बन जाते हैं। बदलाव लागू होने से पहले वंशावली व्यवस्थापक इसकी समीक्षा करेंगे।',
+    newRelativeProposal: 'नया रिश्तेदार प्रस्ताव',
+    editProposal: 'संपादन प्रस्ताव',
+    noteFromReviewer: 'समीक्षक की टिप्पणी:',
+    makeChangesToResend: 'दोबारा भेजने के लिए कोई बदलाव करें',
+    proposalApproved: 'प्रस्ताव स्वीकृत',
   },
   dashboard: {
     myLineages: 'मेरे वंश',

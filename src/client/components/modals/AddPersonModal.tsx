@@ -276,10 +276,7 @@ export function AddPersonModal({
             {!canEditDirect && (
               <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
                 <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>
-                  You are proposing this addition. A lineage admin will review it
-                  before it appears in the tree.
-                </span>
+                <span>{t('drawer.proposeAdditionNotice')}</span>
               </div>
             )}
 

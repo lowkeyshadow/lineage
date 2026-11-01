@@ -257,10 +257,7 @@ export function EditPersonModal({
           <div className="space-y-3">
             <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
               <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>
-                Your edits become a proposal. A lineage admin can approve or reject
-                the change, keeping the shared record trustworthy.
-              </span>
+              <span>{t('drawer.proposeEditNotice')}</span>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">

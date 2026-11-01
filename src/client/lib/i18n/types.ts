@@ -137,6 +137,13 @@ export interface TranslationDictionary {
     personDefault: string;
     bioPlaceholder: string;
     namePlaceholder: string;
+    proposeAdditionNotice: string;
+    proposeEditNotice: string;
+    newRelativeProposal: string;
+    editProposal: string;
+    noteFromReviewer: string;
+    makeChangesToResend: string;
+    proposalApproved: string;
   };
   dashboard: {
     myLineages: string;
