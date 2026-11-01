@@ -746,6 +746,53 @@ export function App() {
         }
       }
     }
+
+    // Auto-heal missing spouse-parent connections
+    try {
+      const canEditTree = data.role === 'owner' || (data.role === 'admin' && data.permissions?.canEdit);
+      if (canEditTree) {
+        const rels = data.relationships;
+        const toCreate: Array<{ fromPersonId: string; toPersonId: string; type: RelationshipType }> = [];
+        for (const r of rels) {
+          if (r.type !== 'parent') continue;
+          const parentId = r.fromPersonId;
+          const childId = r.toPersonId;
+          const spousesOfParent = rels
+            .filter(
+              (rr) =>
+                rr.type === 'spouse' &&
+                (rr.fromPersonId === parentId || rr.toPersonId === parentId),
+            )
+            .map((rr) => (rr.fromPersonId === parentId ? rr.toPersonId : rr.fromPersonId));
+          for (const spId of spousesOfParent) {
+            if (spId === childId) continue;
+            const hasLink = rels.some(
+              (rr) =>
+                rr.type === 'parent' &&
+                ((rr.fromPersonId === spId && rr.toPersonId === childId) ||
+                  (rr.fromPersonId === childId && rr.toPersonId === spId)),
+            );
+            if (!hasLink && !toCreate.some((c) => c.fromPersonId === spId && c.toPersonId === childId)) {
+              toCreate.push({ fromPersonId: spId, toPersonId: childId, type: 'parent' });
+            }
+          }
+        }
+        for (const c of toCreate) {
+          try {
+            await api.createRelationship(lineageId, c);
+          } catch {
+            // ignore
+          }
+        }
+        if (toCreate.length > 0) {
+          const refreshed = await api.getTree(lineageId);
+          setPersons(refreshed.persons);
+          setRelationships(refreshed.relationships);
+        }
+      }
+    } catch {
+      // ignore
+    }
   }, [binOpen, pruneFulfilledProposals, user]);
 
   useEffect(() => {
@@ -2225,6 +2272,33 @@ export function App() {
             toPersonId: sibId,
             type: 'parent',
           });
+        }
+      }
+
+      // Also connect spouse of parent to child
+      const spousesOfParent = relationships
+        .filter(
+          (r) =>
+            r.type === 'spouse' &&
+            (r.fromPersonId === fromPersonId || r.toPersonId === fromPersonId),
+        )
+        .map((r) =>
+          r.fromPersonId === fromPersonId ? r.toPersonId : r.fromPersonId,
+        );
+      for (const spId of spousesOfParent) {
+        if (
+          spId !== toPersonId &&
+          !relationships.some(
+            (r) =>
+              r.type === 'parent' &&
+              r.fromPersonId === spId &&
+              r.toPersonId === toPersonId,
+          ) &&
+          !inferredLinks.some(
+            (l) => l.fromPersonId === spId && l.toPersonId === toPersonId,
+          )
+        ) {
+          inferredLinks.push({ fromPersonId: spId, toPersonId: toPersonId, type: 'parent' });
         }
       }
     }

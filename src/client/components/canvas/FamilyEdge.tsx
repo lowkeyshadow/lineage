@@ -3,6 +3,7 @@ import {
   BaseEdge,
   EdgeLabelRenderer,
   getSmoothStepPath,
+  Position,
   type Edge,
   type EdgeProps,
 } from '@xyflow/react';
@@ -24,6 +25,7 @@ export interface FamilyEdgeData extends Record<string, unknown> {
   onRejectProposal?: (proposalId: string) => Promise<void>;
   onDismissProposal?: (proposalId: string) => void | Promise<void>;
   onOpenProposal?: (proposal: Proposal) => void;
+  overheadOffset?: number;
 }
 
 export type FamilyEdgeType = Edge<FamilyEdgeData, 'family'>;
@@ -53,6 +55,17 @@ export function FamilyEdge({
   data,
   selected,
 }: EdgeProps<FamilyEdgeType>) {
+  const isOverhead =
+    (sourcePosition === Position.Top && targetPosition === Position.Top) ||
+    (sourcePosition === Position.Bottom && targetPosition === Position.Bottom);
+
+  const offset =
+    typeof data?.overheadOffset === 'number'
+      ? data.overheadOffset
+      : isOverhead
+        ? 36
+        : 20;
+
   const [path, labelX, labelY] = getSmoothStepPath({
     sourceX,
     sourceY,
@@ -60,7 +73,8 @@ export function FamilyEdge({
     targetY,
     sourcePosition,
     targetPosition,
-    borderRadius: 20,
+    borderRadius: 16,
+    offset,
   });
 
   const { theme } = useTheme();

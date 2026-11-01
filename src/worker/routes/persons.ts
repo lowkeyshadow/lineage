@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { and, count, desc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import {
   lineages,
   persons,
@@ -207,6 +207,96 @@ async function inferParentChildRelationships(
         .get();
       if (!exists && !newLinks.some((l) => l.fromPersonId === parentId && l.toPersonId === sibId)) {
         newLinks.push({ fromPersonId: parentId, toPersonId: sibId, type: 'parent' });
+      }
+    }
+
+    // Spouses of parentId should also be parents of childId
+    const spouseRows = await db
+      .select({
+        fromId: relationships.fromPersonId,
+        toId: relationships.toPersonId,
+      })
+      .from(relationships)
+      .where(
+        and(
+          eq(relationships.lineageId, lineageId),
+          eq(relationships.type, 'spouse'),
+          or(
+            eq(relationships.fromPersonId, parentId),
+            eq(relationships.toPersonId, parentId),
+          ),
+        ),
+      );
+
+    const spouseIds = new Set<string>();
+    for (const r of spouseRows) {
+      if (r.fromId === parentId && r.toId !== parentId) spouseIds.add(r.toId);
+      if (r.toId === parentId && r.fromId !== parentId) spouseIds.add(r.fromId);
+    }
+
+    for (const spId of spouseIds) {
+      if (spId === childId) continue;
+      const exists = await db
+        .select({ id: relationships.id })
+        .from(relationships)
+        .where(
+          and(
+            eq(relationships.lineageId, lineageId),
+            eq(relationships.fromPersonId, spId),
+            eq(relationships.toPersonId, childId),
+            eq(relationships.type, 'parent'),
+          ),
+        )
+        .get();
+      if (!exists && !newLinks.some((l) => l.fromPersonId === spId && l.toPersonId === childId)) {
+        newLinks.push({ fromPersonId: spId, toPersonId: childId, type: 'parent' });
+      }
+    }
+  } else if (createdRel.type === 'spouse') {
+    const personA = createdRel.fromPersonId;
+    const personB = createdRel.toPersonId;
+
+    for (const [p1, p2] of [[personA, personB], [personB, personA]]) {
+      const childrenRows = await db
+        .select({ childId: relationships.toPersonId })
+        .from(relationships)
+        .where(
+          and(
+            eq(relationships.lineageId, lineageId),
+            eq(relationships.fromPersonId, p1),
+            eq(relationships.type, 'parent'),
+          ),
+        );
+      for (const { childId } of childrenRows) {
+        if (childId === p2) continue;
+        const otherParents = await db
+          .select({ id: relationships.id })
+          .from(relationships)
+          .where(
+            and(
+              eq(relationships.lineageId, lineageId),
+              eq(relationships.toPersonId, childId),
+              eq(relationships.type, 'parent'),
+              ne(relationships.fromPersonId, p1),
+            ),
+          );
+        if (otherParents.length === 0) {
+          const exists = await db
+            .select({ id: relationships.id })
+            .from(relationships)
+            .where(
+              and(
+                eq(relationships.lineageId, lineageId),
+                eq(relationships.fromPersonId, p2),
+                eq(relationships.toPersonId, childId),
+                eq(relationships.type, 'parent'),
+              ),
+            )
+            .get();
+          if (!exists && !newLinks.some((l) => l.fromPersonId === p2 && l.toPersonId === childId)) {
+            newLinks.push({ fromPersonId: p2, toPersonId: childId, type: 'parent' });
+          }
+        }
       }
     }
   }

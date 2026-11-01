@@ -88,7 +88,7 @@ function layoutConnectedComponent(
   const nodeSep = options.nodeSep ?? 56;
   const rankSep = options.rankSep ?? 112;
   const marginX = options.marginX ?? 48;
-  const marginY = options.marginY ?? 48;
+  const marginY = options.marginY ?? 80;
 
   if (persons.length === 0) return {};
   if (persons.length === 1) {
@@ -531,7 +531,7 @@ export function layoutFamilyTree(
   const nodeSep = options.nodeSep ?? 56;
   const rankSep = options.rankSep ?? 112;
   const marginX = options.marginX ?? 48;
-  const marginY = options.marginY ?? 48;
+  const marginY = options.marginY ?? 80;
   const horizontalGap = 112;
 
   if (persons.length === 0) return {};

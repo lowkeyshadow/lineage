@@ -169,11 +169,28 @@ export function FamilyTreeCanvas({
         )
         .map((relationship) => {
         const horizontal =
-          relationship.type === 'spouse' || relationship.type === 'sibling';
+          relationship.type === 'spouse' || relationship.type === 'sibling' || relationship.type === 'guardian';
         const from = positions[relationship.fromPersonId] ?? { x: 0, y: 0 };
         const to = positions[relationship.toPersonId] ?? { x: 0, y: 0 };
         const dx = to.x - from.x;
         const dy = to.y - from.y;
+
+        // Detect whether there are intervening nodes between from and to on the same horizontal row
+        const minX = Math.min(from.x, to.x);
+        const maxX = Math.max(from.x, to.x);
+        let interveningCount = 0;
+        if (Math.abs(dy) <= 180) {
+          for (const p of persons) {
+            if (p.id === relationship.fromPersonId || p.id === relationship.toPersonId) continue;
+            const pos = positions[p.id];
+            if (pos && Math.abs(pos.y - from.y) < 80) {
+              if (pos.x > minX + 50 && pos.x < maxX - 50) {
+                interveningCount += 1;
+              }
+            }
+          }
+        }
+        const isSeparated = interveningCount > 0;
 
         let sourceHandle: string;
         let targetHandle: string;
@@ -181,6 +198,11 @@ export function FamilyTreeCanvas({
         if (horizontal) {
           if (Math.abs(dy) > 180) {
             sourceHandle = 'bottom-source';
+            targetHandle = 'top-target';
+          } else if (isSeparated) {
+            // Separated by intermediate relatives (e.g. wife/husband in between)
+            // Route overhead via top handles so edge arches cleanly above intermediate relatives
+            sourceHandle = 'top-source';
             targetHandle = 'top-target';
           } else if (dx >= 0) {
             sourceHandle = 'right-source';
@@ -230,6 +252,7 @@ export function FamilyTreeCanvas({
             onRejectProposal,
             onDismissProposal,
             onOpenProposal: onOpenRelationshipProposal,
+            overheadOffset: isSeparated ? 36 + Math.min(3, interveningCount - 1) * 20 : undefined,
           },
           selectable: false,
           focusable: false,

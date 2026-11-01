@@ -408,6 +408,24 @@ export function generateSvg(
       edges.push(
         `<path d="M ${startX} ${startY} L ${startX} ${midY} L ${endX} ${midY} L ${endX} ${endY}" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" />`,
       );
+    } else if (relationship.type === 'sibling' || relationship.type === 'guardian') {
+      const isSeparated = Math.abs(from.x - to.x) > SVG_NODE_WIDTH + 60;
+      if (Math.abs(from.y - to.y) < 40 && isSeparated) {
+        const startX = from.x + SVG_NODE_WIDTH / 2;
+        const endX = to.x + SVG_NODE_WIDTH / 2;
+        const topY = from.y;
+        const archY = topY - 32;
+        edges.push(
+          `<path d="M ${startX} ${topY} L ${startX} ${archY} L ${endX} ${archY} L ${endX} ${topY}" fill="none" stroke="${stroke}" stroke-width="2" stroke-dasharray="6 5" stroke-linecap="round" />`,
+        );
+      } else {
+        const startX = from.x + (from.x < to.x ? SVG_NODE_WIDTH : 0);
+        const endX = to.x + (from.x < to.x ? 0 : SVG_NODE_WIDTH);
+        const midY = from.y + SVG_PORTRAIT_HEIGHT / 2;
+        edges.push(
+          `<line x1="${startX}" y1="${midY}" x2="${endX}" y2="${midY}" stroke="${stroke}" stroke-width="2" stroke-dasharray="6 5" />`,
+        );
+      }
     } else {
       const startX = from.x + SVG_NODE_WIDTH / 2;
       const startY = from.y + SVG_PORTRAIT_HEIGHT / 2;
