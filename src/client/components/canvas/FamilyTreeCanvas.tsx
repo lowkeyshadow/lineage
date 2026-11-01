@@ -124,8 +124,13 @@ export function FamilyTreeCanvas({
   const buildEdges = useCallback(
     (
       positions: Record<string, { x: number; y: number }>,
-    ): FamilyEdgeType[] =>
-      relationships.map((relationship) => {
+    ): FamilyEdgeType[] => {
+      const personIds = new Set(persons.map((p) => p.id));
+      return relationships
+        .filter(
+          (r) => personIds.has(r.fromPersonId) && personIds.has(r.toPersonId),
+        )
+        .map((relationship) => {
         const horizontal =
           relationship.type === 'spouse' || relationship.type === 'sibling';
         const from = positions[relationship.fromPersonId] ?? { x: 0, y: 0 };
@@ -183,8 +188,9 @@ export function FamilyTreeCanvas({
           selectable: false,
           focusable: false,
         };
-      }),
-    [relationships, showRelationships, canApprove, onApproveProposal, onRejectProposal, t],
+      });
+    },
+    [persons, relationships, showRelationships, canApprove, onApproveProposal, onRejectProposal, t],
   );
 
   useEffect(() => {
@@ -304,25 +310,33 @@ export function FamilyTreeCanvas({
                 </div>
               </div>
               <div className="p-2">
-                <MiniMap
-                  pannable
-                  zoomable
-                  nodeComponent={MiniMapPersonNode}
-                  maskColor={
-                    isDark ? 'rgba(0, 0, 0, 0.65)' : 'rgba(246, 241, 231, 0.65)'
-                  }
-                  maskStrokeColor={isDark ? '#d9b47e' : '#a37438'}
-                  maskStrokeWidth={2.5}
-                  onNodeClick={(_event, node) =>
-                    flowRef.current?.setCenter(
-                      node.position.x + 118,
-                      node.position.y + 160,
-                      { zoom: 1, duration: 400 },
-                    )
-                  }
-                  style={{ width: 216, height: 132 }}
-                  className="!static !m-0 !border-0 !bg-transparent !shadow-none"
-                />
+                <div className="overflow-hidden rounded-xl border border-ink/5 bg-ink/[0.02] dark:border-zinc-800/80 dark:bg-zinc-950/40">
+                  <MiniMap
+                    pannable
+                    zoomable
+                    nodeComponent={MiniMapPersonNode}
+                    maskColor={
+                      isDark
+                        ? 'rgba(9, 9, 11, 0.65)'
+                        : 'rgba(246, 241, 231, 0.6)'
+                    }
+                    maskStrokeColor={
+                      isDark
+                        ? 'rgba(255, 255, 255, 0.28)'
+                        : 'rgba(27, 26, 23, 0.2)'
+                    }
+                    maskStrokeWidth={1}
+                    onNodeClick={(_event, node) =>
+                      flowRef.current?.setCenter(
+                        node.position.x + 118,
+                        node.position.y + 160,
+                        { zoom: 1, duration: 400 },
+                      )
+                    }
+                    style={{ width: 216, height: 132 }}
+                    className="!static !m-0 !border-0 !bg-transparent !shadow-none"
+                  />
+                </div>
               </div>
             </div>
           ) : (

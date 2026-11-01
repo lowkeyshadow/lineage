@@ -39,16 +39,16 @@ body {
 }
 
 .react-flow__minimap-mask {
-  fill: var(--xy-minimap-mask-background-color-props, rgba(246, 241, 231, 0.65));
-  stroke: var(--xy-minimap-mask-stroke-color-props, #a37438);
-  stroke-width: var(--xy-minimap-mask-stroke-width-props, 2.5);
+  fill: var(--xy-minimap-mask-background-color-props, rgba(246, 241, 231, 0.6));
+  stroke: var(--xy-minimap-mask-stroke-color-props, rgba(27, 26, 23, 0.2));
+  stroke-width: var(--xy-minimap-mask-stroke-width-props, 1);
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 
 .dark .react-flow__minimap-mask {
-  fill: var(--xy-minimap-mask-background-color-props, rgba(0, 0, 0, 0.65));
-  stroke: var(--xy-minimap-mask-stroke-color-props, #d9b47e);
+  fill: var(--xy-minimap-mask-background-color-props, rgba(9, 9, 11, 0.65));
+  stroke: var(--xy-minimap-mask-stroke-color-props, rgba(255, 255, 255, 0.28));
 }
 
 .react-flow__attribution {

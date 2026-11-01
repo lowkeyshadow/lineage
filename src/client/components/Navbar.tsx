@@ -365,7 +365,7 @@ export function Navbar({
                 type="button"
                 onClick={onExport}
                 title="Export lineage"
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 touch-manipulation"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-ink/10 bg-white/70 px-2.5 text-xs font-medium text-ink/75 shadow-sm transition hover:border-ink/20 hover:bg-white hover:text-ink dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 touch-manipulation"
               >
                 <Download className="h-4 w-4" />
                 <span className="hidden lg:inline">Export</span>
@@ -561,7 +561,7 @@ export function Navbar({
           )}
 
           {menuOpen && user && (
-            <div className="absolute right-0 top-full z-50 mt-1.5 w-56 overflow-hidden rounded-xl border border-ink/10 bg-white/95 p-1.5 shadow-xl backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
+            <div className="absolute right-0 top-full z-50 mt-1.5 w-64 overflow-hidden rounded-xl border border-ink/10 bg-white/95 p-1.5 shadow-xl backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
               <div className="border-b border-ink/5 px-3 py-2 dark:border-zinc-800">
                 <p className="truncate text-xs font-semibold text-ink dark:text-zinc-100">
                   {user.name}
@@ -582,7 +582,7 @@ export function Navbar({
                   >
                     <span className="flex items-center gap-2">
                       <ClipboardList className="h-3.5 w-3.5 text-ink/60 dark:text-zinc-400" />
-                      <span>My proposals</span>
+                      <span className="whitespace-nowrap">My proposals</span>
                     </span>
                     {(myProposalRejectedCount > 0 ||
                       myProposalPendingCount > 0) && (
@@ -617,7 +617,7 @@ export function Navbar({
                   >
                     <span className="flex items-center gap-2">
                       <Trash2 className="h-3.5 w-3.5 text-ink/60 dark:text-zinc-400" />
-                      <span>Recycle bin</span>
+                      <span className="whitespace-nowrap">Recycle bin</span>
                     </span>
                     {unseenBinCount > 0 ? (
                       <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold leading-none text-white">
@@ -637,14 +637,14 @@ export function Navbar({
                       setMenuOpen(false);
                       onExport();
                     }}
-                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                    className="group flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink/70 transition-colors hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                   >
-                    <span className="flex items-center gap-2">
+                    <span className="flex items-center gap-2 whitespace-nowrap">
                       <Download className="h-3.5 w-3.5 text-ink/60 dark:text-zinc-400" />
                       <span>Export lineage</span>
                     </span>
-                    <span className="rounded-full bg-sepia/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-sepia dark:text-sepia-300">
-                      GEDCOM / SVG
+                    <span className="shrink-0 whitespace-nowrap rounded-md border border-ink/10 bg-ink/[0.04] px-1.5 py-0.5 text-[10px] font-medium tracking-tight text-ink/60 transition-colors group-hover:border-ink/15 dark:border-zinc-700/60 dark:bg-zinc-800/80 dark:text-zinc-300 dark:group-hover:border-zinc-600">
+                      GEDCOM · SVG
                     </span>
                   </button>
                 )}
@@ -672,9 +672,11 @@ export function Navbar({
                   >
                     <span className="flex items-center gap-2">
                       <Sparkles className="h-3.5 w-3.5 text-sepia" />
-                      <span>{t('navbar.plansAndPricing')}</span>
+                      <span className="whitespace-nowrap">
+                        {t('navbar.plansAndPricing')}
+                      </span>
                     </span>
-                    <span className="rounded-full bg-sepia/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-sepia dark:text-sepia-300">
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-sepia/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-sepia dark:text-sepia-300">
                       {user.plan ?? 'free'}
                     </span>
                   </button>

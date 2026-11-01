@@ -203,6 +203,23 @@ export function PersonInspectorDrawer({
     );
   }, [person, isDraft, persons]);
 
+  const hasChanged = useMemo(() => {
+    if (!originalDraft) return false;
+    return (
+      (draft.name ?? '').trim() !== (originalDraft.name ?? '').trim() ||
+      (draft.nameAlt ?? '').trim() !== (originalDraft.nameAlt ?? '').trim() ||
+      (draft.maidenName ?? '').trim() !== (originalDraft.maidenName ?? '').trim() ||
+      (draft.maidenNameAlt ?? '').trim() !== (originalDraft.maidenNameAlt ?? '').trim() ||
+      draft.gender !== originalDraft.gender ||
+      (draft.birthDate ?? '').trim() !== (originalDraft.birthDate ?? '').trim() ||
+      (draft.deathDate ?? '').trim() !== (originalDraft.deathDate ?? '').trim() ||
+      (draft.birthPlace ?? '').trim() !== (originalDraft.birthPlace ?? '').trim() ||
+      (draft.deathPlace ?? '').trim() !== (originalDraft.deathPlace ?? '').trim() ||
+      (draft.bio ?? '').trim() !== (originalDraft.bio ?? '').trim() ||
+      (draft.photoKey ?? null) !== (originalDraft.photoKey ?? null)
+    );
+  }, [draft, originalDraft]);
+
   const linkLabelFor = (relationship: Relationship): string | null => {
     if (!person) return null;
     const otherId =
@@ -638,23 +655,6 @@ export function PersonInspectorDrawer({
     isRejected && !isAdminOrOwner && onResendProposal,
   );
   const isFieldReadOnly = Boolean(proposal && !canResubmitProposal);
-
-  const hasChanged = useMemo(() => {
-    if (!originalDraft) return false;
-    return (
-      (draft.name ?? '').trim() !== (originalDraft.name ?? '').trim() ||
-      (draft.nameAlt ?? '').trim() !== (originalDraft.nameAlt ?? '').trim() ||
-      (draft.maidenName ?? '').trim() !== (originalDraft.maidenName ?? '').trim() ||
-      (draft.maidenNameAlt ?? '').trim() !== (originalDraft.maidenNameAlt ?? '').trim() ||
-      draft.gender !== originalDraft.gender ||
-      (draft.birthDate ?? '').trim() !== (originalDraft.birthDate ?? '').trim() ||
-      (draft.deathDate ?? '').trim() !== (originalDraft.deathDate ?? '').trim() ||
-      (draft.birthPlace ?? '').trim() !== (originalDraft.birthPlace ?? '').trim() ||
-      (draft.deathPlace ?? '').trim() !== (originalDraft.deathPlace ?? '').trim() ||
-      (draft.bio ?? '').trim() !== (originalDraft.bio ?? '').trim() ||
-      (draft.photoKey ?? null) !== (originalDraft.photoKey ?? null)
-    );
-  }, [draft, originalDraft]);
 
   return (
     <>
