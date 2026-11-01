@@ -101,7 +101,7 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 - **Creator-Exclusive Permanent Purge**: Emptying the bin (`DELETE /api/lineages/:id/bin`) or permanently purging an individual record (`DELETE /api/lineages/:id/bin/:personId`) is strictly gated to the **original lineage creator** (`access.lineage.createdBy === actor.id`). Administrators cannot permanently wipe deleted records.
 
 ### Lineage Export Architecture & Formats
-- **Canonical Trigger in Profile Bar**: Export is accessible via the user profile menu dropdown (`Export lineage` with `GEDCOM / SVG` badge) whenever viewing an active tree (`current`). For unauthenticated visitors viewing a tree, an Export button is surfaced directly in the canvas toolbar.
+- **Canonical Trigger in Profile Bar**: Export is accessible via the user profile menu dropdown (`Export lineage`) whenever viewing an active tree (`current`). For unauthenticated visitors viewing a tree, an Export button is surfaced directly in the canvas toolbar.
 - **Export Modal (`ExportModal.tsx`)**: Provides 5 instant download formats:
   1. **Standard GEDCOM 5.5.1 (`.ged`)**: Universal genealogy interchange format for Ancestry, MyHeritage, FamilySearch, Gramps, and RootsMagic with full individuals (`INDI`), family structures (`FAM`), vital events, and notes. (Free & Pro)
   2. **High-Res Vector SVG (`.svg`)**: Full vector graphic representation of the tree layout for 4K prints and archival viewing without watermarks. (Free & Pro)

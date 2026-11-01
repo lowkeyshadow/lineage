@@ -304,15 +304,10 @@ export function Navbar({
             closeAllMenus();
             onExport();
           }}
-          className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
         >
-          <span className="flex items-center gap-2">
-            <Download className="h-3.5 w-3.5 text-ink/60 dark:text-zinc-400" />
-            <span>Export lineage</span>
-          </span>
-          <span className="rounded-full bg-sepia/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-sepia dark:text-sepia-300">
-            GEDCOM / SVG
-          </span>
+          <Download className="h-3.5 w-3.5 text-ink/60 dark:text-zinc-400" />
+          <span>{t('navbar.exportLineage')}</span>
         </button>
       )}
       {showAdmins && current && (
