@@ -67,6 +67,7 @@ export interface Person {
   maidenNameAlt?: string | null;
   gender: 'male' | 'female' | 'other' | 'unknown';
   birthDate: string | null;
+  birthOrder?: number | null;
   deathDate: string | null;
   birthPlace: string | null;
   deathPlace: string | null;
@@ -158,6 +159,7 @@ export interface BinnedPerson {
   name: string;
   gender: 'male' | 'female' | 'other' | 'unknown';
   birthDate: string | null;
+  birthOrder?: number | null;
   deathDate: string | null;
   photoKey: string | null;
   deletedAt: string;
@@ -193,6 +195,7 @@ export interface PersonDraft {
   maidenNameAlt: string;
   gender: 'male' | 'female' | 'other' | 'unknown';
   birthDate: string;
+  birthOrder?: number | null;
   deathDate: string;
   birthPlace: string;
   deathPlace: string;

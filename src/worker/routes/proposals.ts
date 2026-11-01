@@ -46,6 +46,7 @@ const PERSON_COLUMNS = {
   maidenNameAlt: 'maiden_name_alt',
   gender: 'gender',
   birthDate: 'birth_date',
+  birthOrder: 'birth_order',
   deathDate: 'death_date',
   birthPlace: 'birth_place',
   deathPlace: 'death_place',
@@ -247,6 +248,7 @@ async function buildApplyStatements(
           optionalString(payload.maidenNameAlt, 'Secondary maiden name', 160),
           normalizeGender(payload.gender),
           optionalString(payload.birthDate, 'Birth date', 40),
+          optionalNumber(payload.birthOrder, 'birthOrder'),
           optionalString(payload.deathDate, 'Death date', 40),
           optionalString(payload.birthPlace, 'Birth place', 240),
           optionalString(payload.deathPlace, 'Death place', 240),
@@ -260,10 +262,10 @@ async function buildApplyStatements(
           c.env.DB.prepare(
             `INSERT INTO persons
               (id, lineage_id, name, name_alt, maiden_name, maiden_name_alt,
-               gender, birth_date, death_date,
+               gender, birth_date, birth_order, death_date,
                birth_place, death_place, bio, photo_key, position_x, position_y,
                created_by, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, unixepoch(), unixepoch())`,
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, unixepoch(), unixepoch())`,
           ).bind(...values),
         );
 
@@ -330,7 +332,7 @@ async function buildApplyStatements(
           let value: unknown;
           if (key === 'name') value = requiredString(payload.name, 'Person name', 160);
           else if (key === 'gender') value = normalizeGender(payload.gender);
-          else if (key === 'positionX' || key === 'positionY') {
+          else if (key === 'birthOrder' || key === 'positionX' || key === 'positionY') {
             value = optionalNumber(payload[key], key);
           } else if (key === 'photoKey') {
             value = optionalString(payload[key], key, 1_000_000);
