@@ -323,38 +323,44 @@ When any client breaches a threshold:
 
 ## 10. Pricing Tiers, Plan Comparison & Hard Quotas (Zero-Loophole Invariant)
 
-To guarantee sustainable edge compute, prevent resource depletion, and provide transparent genealogical scaling, Lineage enforces server-side hard quotas across two canonical plans:
+To guarantee sustainable edge compute, prevent resource depletion, and provide transparent genealogical scaling, Lineage enforces server-side hard quotas across three canonical plans:
 
 ### Canonical Plan Comparison
 
-| Feature / Limit | **Free (Standard)** 🌱 | **Pro** 🌿 *(Best Value)* |
-| :--- | :--- | :--- |
-| **Pricing** | **$0** (Free Forever) | **$5 / year** flat |
-| **Owned Lineages Cap** | **3 lineages** | **25 lineages** |
-| **Storage Cap per Lineage** | **100 MB** (~500 WebP portraits) | **5 GB** (~25,000 WebP portraits) |
-| **Max Relatives per Lineage** | **500 relatives** | **10,000 relatives** |
-| **Max Collaborators per Lineage** | **5 collaborators** | **50 collaborators** |
-| **Max Pending Proposals Cap** | **50 proposals** | **300 proposals** |
-| **Data Portability Exports** | GEDCOM 5.5.1, 4K Vector SVG, JSON, CSV (Watermark-free) | GEDCOM 5.5.1, 4K Vector SVG, JSON, CSV (Watermark-free) |
-| **Bulk Media Archive Export (.zip)** | Pro only | **✓ Included** (Original portraits + manifest zip) |
-| **Dual-Language & Multi-Script** | Included | Included |
-| **Audit Log & Revisions** | Lifetime immutable revision log | Lifetime immutable revision log |
-| **Customer Support Distinction** | None (Zero artificial support tiers) | None (Zero artificial support tiers) |
+| Feature / Limit | **Free (Standard)** 🌱 | **Pro (Annual)** 🌿 | **Decade Vault (10-Year Archival)** 🏛️ *(Best Value)* |
+| :--- | :--- | :--- | :--- |
+| **Pricing** | **$0** (Free Forever) | **$5 / year** | **$40 for 10 years** (~$4.00/yr) |
+| **Owned Lineages Cap** | **3 lineages** | **25 lineages** | **100 lineages** |
+| **Storage Cap per Lineage** | **100 MB** (~500 WebP portraits) | **5 GB** (~25,000 WebP portraits) | **10 GB** (~50,000 WebP portraits) |
+| **Max Relatives per Lineage** | **500 relatives** | **10,000 relatives** | **50,000 relatives** |
+| **Max Collaborators per Lineage** | **5 collaborators** | **50 collaborators** | **250 collaborators** |
+| **Max Pending Proposals Cap** | **50 proposals** | **300 proposals** | **500 proposals** |
+| **Data Portability Exports** | GEDCOM 5.5.1, 4K Vector SVG, JSON, CSV (Watermark-free) | GEDCOM 5.5.1, 4K Vector SVG, JSON, CSV (Watermark-free) | GEDCOM 5.5.1, 4K Vector SVG, JSON, CSV (Watermark-free) |
+| **Bulk Media Archive Export (.zip)** | Pro / Archival only | **✓ Included** (Original portraits + manifest zip) | **✓ Included** (Original portraits + manifest zip) |
+| **Dual-Language & Multi-Script** | Included | Included | Included |
+| **Audit Log & Revisions** | Lifetime immutable revision log | Lifetime immutable revision log | Lifetime immutable revision log |
+| **Archival Lifespan Guarantee** | Active session | 1 year renewable | 10 years guaranteed preservation |
+| **Customer Support Distinction** | None (Zero artificial support tiers) | None (Zero artificial support tiers) | None (Zero artificial support tiers) |
 
 ### Plan Upgrades, Switching & Transition Lifecycle (`POST /api/user/plan`)
 1. **Dynamic Tier Upgrades**:
-   - Authenticated users can transition between `free` and `pro` via the canonical `/pricing` page or the in-app `PlanComparisonModal`.
-   - Calling `POST /api/user/plan` atomically updates `users.plan` in D1 and cascades the updated quotas (`tier`, `storageLimitBytes`, `maxPersons`, `maxCollaborators`) to all lineages authored/owned by the user (`lineages.createdBy === user.id`).
+   - Authenticated users can transition between `free`, `pro`, and `patron` (Decade Vault) via the canonical `/pricing` page or the in-app `PlanComparisonModal`.
+   - Calling `POST /api/user/plan` atomically updates `users.plan` and `users.planExpiresAt` in D1 and cascades the updated quotas (`tier`, `storageLimitBytes`, `maxPersons`, `maxCollaborators`) to all lineages authored/owned by the user (`lineages.createdBy === user.id`).
+   - **Expiration Lifecycle (`planExpiresAt`)**:
+     - `patron`: Sets expiration to 10 years into the future (`10 * 365.25 days`). If user already has an active future expiration date, it adds 10 years to the current expiration.
+     - `pro`: Sets expiration to 1 year into the future (`365.25 days`), extending from current expiration if already active.
+     - `free`: Clears `planExpiresAt` (`null`).
+   - **Expired Plan Fallback**: In `readSession`, if `planExpiresAt` has passed, the user's active session is dynamically evaluated as `free`, preventing unpaid access while keeping their existing family trees, relatives, and photos safely accessible.
    - The API returns `{ ok: true, plan, user }`, allowing the client to apply optimistic state updates immediately without waiting for background cache invalidation.
 2. **Guest Onboarding**:
-   - Unauthenticated visitors exploring `/pricing` or triggering Pro features (such as bulk media zip packaging) are prompted to sign in with Google OAuth before applying the upgrade.
+   - Unauthenticated visitors exploring `/pricing` or triggering Pro/Archival features (such as bulk media zip packaging) are prompted to sign in with Google OAuth before applying the upgrade.
 3. **Zero Support Distinction**:
    - "Priority support" and artificial support tiers are strictly omitted from all data contracts, schemas, and comparison interfaces. All family genealogists receive the same robust edge reliability.
 4. **Lifetime Revision History Rationale**:
-   - Both Free and Pro tiers provide lifetime immutable revision history and rollback capabilities. Cloudflare D1 serverless SQLite stores revision deltas averaging ~300–500 bytes; 10,000 edits consume less than 5 MB of the included 5 GB D1 database tier, costing virtually $0.00 while guaranteeing archival integrity.
+   - All Free, Pro, and Decade Vault tiers provide lifetime immutable revision history and rollback capabilities. Cloudflare D1 serverless SQLite stores revision deltas averaging ~300–500 bytes; 10,000 edits consume less than 5 MB of the included 5 GB D1 database tier, costing virtually $0.00 while guaranteeing archival integrity.
 5. **Data Portability vs. Heavy Media Egress Policy**:
    - Pure genealogical data portability (standard GEDCOM 5.5.1, 4K Vector SVG, Lineage JSON, CSV) is 100% free forever for all users without watermarks or downscaling, generated client-side with zero Cloudflare worker compute or egress cost.
-   - Bulk media packaging (`generateMediaArchiveZip`) fetches all original ancestor portraits from Cloudflare R2 and packages them into a `.zip` archive on demand. This heavy egress and memory feature is gated strictly to Pro ($5/year) to prevent denial-of-wallet resource depletion.
+   - Bulk media packaging (`generateMediaArchiveZip`) fetches all original ancestor portraits from Cloudflare R2 and packages them into a `.zip` archive on demand. This heavy egress and memory feature is gated strictly to Pro and Decade Vault tiers ($5/year or $40/10-years) to prevent denial-of-wallet resource depletion.
 
 ### Hard Quota & Anti-Loophole Invariants
 

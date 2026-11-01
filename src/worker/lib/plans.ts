@@ -7,6 +7,8 @@ export interface PlanLimits {
   tagline: string;
   priceMonthly: number;
   priceYearly: number;
+  priceTotal?: number;
+  periodLabel?: string;
   maxLineages: number;
   storageLimitBytes: number;
   maxPersonsPerLineage: number;
@@ -52,11 +54,13 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
   },
   patron: {
     tier: 'patron',
-    name: 'Patron',
-    badge: 'Archival',
-    tagline: '10 GB archival storage, expanded trees, and high-resolution exports.',
-    priceMonthly: 19,
-    priceYearly: 189,
+    name: 'Decade Vault',
+    badge: '10-Year Archival',
+    tagline: '10 GB archival storage, unlimited lineages, all Pro features, and 10 years of guaranteed preservation.',
+    priceMonthly: 0,
+    priceYearly: 4,
+    priceTotal: 40,
+    periodLabel: '/ 10 years ($4/yr)',
     maxLineages: 100,
     storageLimitBytes: 10_737_418_240, // 10 GB
     maxPersonsPerLineage: 50_000,
@@ -69,7 +73,8 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
 };
 
 export function getPlanLimits(tier?: string | null): PlanLimits {
-  if (tier === 'pro' || tier === 'patron') return PLAN_LIMITS.pro;
+  if (tier === 'patron') return PLAN_LIMITS.patron;
+  if (tier === 'pro') return PLAN_LIMITS.pro;
   return PLAN_LIMITS.free;
 }
 

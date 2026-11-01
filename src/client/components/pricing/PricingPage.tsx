@@ -4,11 +4,12 @@ import { cn } from '../../lib/utils';
 import { api, ApiError } from '../../lib/api';
 import type { PlanLimits, PlanTier, User } from '../../lib/types';
 
-const TIER_ORDER: PlanTier[] = ['free', 'pro'];
+const TIER_ORDER: PlanTier[] = ['free', 'pro', 'patron'];
 
 const PLAN_ICONS: Record<PlanTier, string> = {
   free: '🌱',
   pro: '🌿',
+  patron: '🏛️',
 };
 
 function formatStorage(bytes: number): string {
@@ -111,6 +112,24 @@ export function PricingPage({
       highResExport: true,
       bulkMediaExport: true,
     },
+    patron: {
+      tier: 'patron',
+      name: 'Decade Vault',
+      badge: '10-Year Archival',
+      tagline:
+        '10 GB archival storage, unlimited lineages, all Pro features, and 10 years of guaranteed preservation.',
+      priceYearly: 4,
+      priceTotal: 40,
+      periodLabel: '/ 10 years ($4/yr)',
+      maxLineages: 100,
+      storageLimitBytes: 10737418240, // 10 GB
+      maxPersonsPerLineage: 50000,
+      maxCollaboratorsPerLineage: 250,
+      maxPendingProposals: 500,
+      gedcomExport: true,
+      highResExport: true,
+      bulkMediaExport: true,
+    },
   };
 
   return (
@@ -151,11 +170,13 @@ export function PricingPage({
           </div>
         )}
 
-        {/* 2 Plan Cards */}
-        <div className="mt-12 grid gap-8 md:grid-cols-2 max-w-3xl mx-auto">
+        {/* Plan Cards */}
+        <div className="mt-12 grid gap-8 lg:grid-cols-3 max-w-6xl mx-auto">
           {TIER_ORDER.map((tier) => {
             const plan = displayedPlans[tier];
             const isPro = tier === 'pro';
+            const isPatron = tier === 'patron';
+            const isHighlighted = isPro || isPatron;
             const isActive = currentPlan === tier;
 
             return (
@@ -163,14 +184,14 @@ export function PricingPage({
                 key={tier}
                 className={cn(
                   'relative flex flex-col rounded-3xl border bg-white p-8 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/80',
-                  isPro
+                  isHighlighted
                     ? 'border-sepia/40 ring-2 ring-sepia/25 shadow-xl shadow-sepia/5 dark:border-sepia/40 dark:ring-sepia/30'
                     : 'border-ink/10 dark:border-zinc-800',
                 )}
               >
-                {isPro && (
+                {isHighlighted && (
                   <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-sepia px-3.5 py-1 text-[11px] font-semibold text-parchment shadow-md">
-                    Recommended
+                    {isPatron ? 'Best Value' : 'Recommended'}
                   </div>
                 )}
 
@@ -185,7 +206,7 @@ export function PricingPage({
                     <span
                       className={cn(
                         'mt-1.5 inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium',
-                        isPro
+                        isHighlighted
                           ? 'border-sepia/20 bg-sepia/10 text-sepia dark:border-sepia/30 dark:bg-sepia/20 dark:text-sepia-200'
                           : 'border-ink/10 bg-ink/5 text-ink/60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400',
                       )}
@@ -197,10 +218,18 @@ export function PricingPage({
 
                 <div className="mt-6 flex items-baseline gap-2">
                   <span className="font-display text-4xl font-semibold text-ink dark:text-zinc-100">
-                    {plan.priceYearly === 0 ? 'Free' : `$${plan.priceYearly}`}
+                    {tier === 'free'
+                      ? 'Free'
+                      : isPatron
+                        ? `$${plan.priceTotal ?? plan.priceYearly * 10}`
+                        : `$${plan.priceYearly}`}
                   </span>
                   <span className="text-sm text-ink/50 dark:text-zinc-400">
-                    {plan.priceYearly === 0 ? 'forever' : '/ year'}
+                    {tier === 'free'
+                      ? 'forever'
+                      : isPatron
+                        ? plan.periodLabel ?? '/ 10 years ($4/yr)'
+                        : '/ year'}
                   </span>
                 </div>
 
@@ -211,7 +240,7 @@ export function PricingPage({
                 <div className="my-6 border-t border-ink/10 dark:border-zinc-800" />
 
                 <div className="space-y-3">
-                  <FeatureItem label={`${formatStorage(plan.storageLimitBytes)} storage (${isPro ? '~25,000 photos' : '~500 photos'})`} supported={true} highlight={isPro} />
+                  <FeatureItem label={`${formatStorage(plan.storageLimitBytes)} storage (${tier === 'free' ? '~500 photos' : isPatron ? '~50,000 photos' : '~25,000 photos'})`} supported={true} highlight={isHighlighted} />
                   <FeatureItem label={`Up to ${plan.maxLineages} lineages`} supported={true} />
                   <FeatureItem label={`Up to ${plan.maxPersonsPerLineage.toLocaleString()} relatives`} supported={true} />
                   <FeatureItem label={`Up to ${plan.maxCollaboratorsPerLineage} collaborators`} supported={true} />
@@ -221,7 +250,7 @@ export function PricingPage({
                   <FeatureItem label="GEDCOM export" supported={plan.gedcomExport} />
                   <FeatureItem label="High-res 4K vector SVG export" supported={plan.highResExport} />
                   <FeatureItem label="Lifetime revision log & rollback" supported={true} />
-                  <FeatureItem label="Bulk media & photo archive (.zip)" supported={plan.bulkMediaExport} highlight={isPro} />
+                  <FeatureItem label="Bulk media & photo archive (.zip)" supported={plan.bulkMediaExport} highlight={isHighlighted} />
                 </div>
 
                 <div className="mt-auto pt-8">
@@ -242,16 +271,18 @@ export function PricingPage({
                       disabled={loading === tier}
                       className={cn(
                         'w-full rounded-full py-2.5 text-sm font-semibold transition',
-                        isPro
+                        isHighlighted
                           ? 'bg-sepia text-parchment shadow-lg shadow-sepia/20 hover:bg-sepia/90 dark:bg-sepia dark:shadow-black/40'
                           : 'border border-ink/15 bg-white text-ink hover:bg-ink/5 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700',
                       )}
                     >
                       {loading === tier
                         ? 'Updating…'
-                        : isPro
-                          ? 'Upgrade to Pro ($5/year)'
-                          : 'Downgrade to Free'}
+                        : isPatron
+                          ? 'Get 10-Year Archival ($40)'
+                          : isPro
+                            ? 'Upgrade to Pro ($5/year)'
+                            : 'Downgrade to Free'}
                     </button>
                   )}
                 </div>

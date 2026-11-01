@@ -76,7 +76,7 @@ export function ExportModal({
   const [packingZip, setPackingZip] = useState(false);
   const [packingStatus, setPackingStatus] = useState<string | null>(null);
 
-  const isPro = user?.plan === 'pro';
+  const isPro = user?.plan === 'pro' || user?.plan === 'patron';
   const photoCount = useMemo(
     () => persons.filter((p) => Boolean(p.photoKey)).length,
     [persons],

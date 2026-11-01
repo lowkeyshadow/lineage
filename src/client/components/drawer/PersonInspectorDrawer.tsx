@@ -92,6 +92,7 @@ const emptyDraft: PersonDraft = {
   maidenNameAlt: '',
   gender: 'unknown',
   birthDate: '',
+  birthOrder: null,
   deathDate: '',
   birthPlace: '',
   deathPlace: '',
@@ -219,6 +220,7 @@ export function PersonInspectorDrawer({
       (draft.maidenNameAlt ?? '').trim() !== (originalDraft.maidenNameAlt ?? '').trim() ||
       draft.gender !== originalDraft.gender ||
       (draft.birthDate ?? '').trim() !== (originalDraft.birthDate ?? '').trim() ||
+      (draft.birthOrder ?? null) !== (originalDraft.birthOrder ?? null) ||
       (draft.deathDate ?? '').trim() !== (originalDraft.deathDate ?? '').trim() ||
       (draft.birthPlace ?? '').trim() !== (originalDraft.birthPlace ?? '').trim() ||
       (draft.deathPlace ?? '').trim() !== (originalDraft.deathPlace ?? '').trim() ||
@@ -311,6 +313,10 @@ export function PersonInspectorDrawer({
         maidenNameAlt: proposedMaidenAlt,
         gender: proposedGender,
         birthDate: proposedBirthDate,
+        birthOrder:
+          typeof payload.birthOrder === 'number'
+            ? payload.birthOrder
+            : (person.birthOrder ?? null),
         deathDate: proposedDeathDate,
         birthPlace: proposedBirthPlace,
         deathPlace: proposedDeathPlace,
@@ -1053,44 +1059,72 @@ export function PersonInspectorDrawer({
                   </div>
                 </Field>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <Field
-                    label={t('drawer.birthDate')}
-                    previousValue={
-                      isFieldModified('birthDate') ? getPreviousField('birthDate') : undefined
-                    }
-                  >
-                    <input
-                      value={draft.birthDate}
-                      readOnly={isFieldReadOnly}
-                      onChange={(event) => setField('birthDate', event.target.value)}
-                      placeholder="1958"
-                      className={cn(
-                        inputClass,
-                        isFieldModified('birthDate') &&
-                          'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
-                      )}
-                    />
-                  </Field>
-                  <Field
-                    label={t('drawer.deathDate')}
-                    previousValue={
-                      isFieldModified('deathDate') ? getPreviousField('deathDate') : undefined
-                    }
-                  >
-                    <input
-                      value={draft.deathDate}
-                      readOnly={isFieldReadOnly}
-                      onChange={(event) => setField('deathDate', event.target.value)}
-                      placeholder={t('drawer.optional')}
-                      className={cn(
-                        inputClass,
-                        isFieldModified('deathDate') &&
-                          'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
-                      )}
-                    />
-                  </Field>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="col-span-2">
+                    <Field
+                      label={t('drawer.birthDate')}
+                      previousValue={
+                        isFieldModified('birthDate') ? getPreviousField('birthDate') : undefined
+                      }
+                    >
+                      <input
+                        value={draft.birthDate}
+                        readOnly={isFieldReadOnly}
+                        onChange={(event) => setField('birthDate', event.target.value)}
+                        placeholder="1958"
+                        className={cn(
+                          inputClass,
+                          isFieldModified('birthDate') &&
+                            'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
+                        )}
+                      />
+                    </Field>
+                  </div>
+                  <div>
+                    <Field label="Birth order">
+                      <select
+                        value={draft.birthOrder ?? ''}
+                        disabled={isFieldReadOnly}
+                        onChange={(e) =>
+                          setField(
+                            'birthOrder',
+                            e.target.value ? Number(e.target.value) : null,
+                          )
+                        }
+                        className={cn(inputClass, 'px-1.5')}
+                      >
+                        <option value="">Auto</option>
+                        <option value="1">1st</option>
+                        <option value="2">2nd</option>
+                        <option value="3">3rd</option>
+                        <option value="4">4th</option>
+                        <option value="5">5th</option>
+                        <option value="6">6th</option>
+                        <option value="7">7th</option>
+                        <option value="8">8th</option>
+                      </select>
+                    </Field>
+                  </div>
                 </div>
+
+                <Field
+                  label={t('drawer.deathDate')}
+                  previousValue={
+                    isFieldModified('deathDate') ? getPreviousField('deathDate') : undefined
+                  }
+                >
+                  <input
+                    value={draft.deathDate}
+                    readOnly={isFieldReadOnly}
+                    onChange={(event) => setField('deathDate', event.target.value)}
+                    placeholder={t('drawer.optional')}
+                    className={cn(
+                      inputClass,
+                      isFieldModified('deathDate') &&
+                        'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
+                    )}
+                  />
+                </Field>
 
                 <Field
                   label={t('drawer.birthPlace')}
@@ -1168,13 +1202,28 @@ export function PersonInspectorDrawer({
                               <span className="truncate">
                                 {linkLabelFor(relationship) ?? 'Connected relative'}
                               </span>
+                              {relationship.isProposed && (
+                                <span className="rounded-full bg-sky-50 px-1.5 py-0.5 text-[9px] font-medium text-sky-700 dark:bg-sky-950/50 dark:text-sky-300">
+                                  Proposed
+                                </span>
+                              )}
+                              {relationship.isProposedRejected && (
+                                <span className="rounded-full bg-rose-50 px-1.5 py-0.5 text-[9px] font-medium text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+                                  Rejected
+                                </span>
+                              )}
+                              {relationship.isProposedDeletion && (
+                                <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[9px] font-medium text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+                                  Proposed removal
+                                </span>
+                              )}
                             </span>
-                            {canEdit && (
+                            {(canEdit || onUnlinkRelative) && (
                             <button
                               type="button"
                               onClick={() => handleUnlink(relationship.id)}
                               disabled={linkIdBusy === relationship.id}
-                              title="Unlink connection"
+                              title={canEdit ? 'Unlink connection' : 'Propose unlinking this relative'}
                               className="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 px-2 py-1 text-[10px] font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50 dark:border-red-900/60 dark:text-red-300 dark:hover:bg-red-950/40"
                             >
                               {linkIdBusy === relationship.id ? (
@@ -1182,7 +1231,7 @@ export function PersonInspectorDrawer({
                               ) : (
                                 <Link2Off className="h-3 w-3" />
                               )}
-                              {t('drawer.unlink')}
+                              {canEdit ? t('drawer.unlink') : 'Propose unlink'}
                             </button>
                             )}
                           </li>

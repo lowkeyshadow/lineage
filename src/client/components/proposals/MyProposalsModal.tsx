@@ -37,9 +37,47 @@ function statusClasses(status: Proposal['status']): string {
 
 function describeProposal(proposal: Proposal, persons: Person[]) {
   const changes = proposal.changes ?? [];
+  const relChange = changes.find((change) => change.entity === 'relationship');
   const personChange = changes.find(
     (change) => change.entity === 'person' && change.action !== 'delete',
   );
+
+  if (relChange && !personChange) {
+    const payload = (relChange.payload ?? {}) as Record<string, unknown>;
+    const fromId =
+      typeof payload.fromPersonId === 'string' ? payload.fromPersonId : null;
+    const toId =
+      typeof payload.toPersonId === 'string' ? payload.toPersonId : null;
+    const fromPerson = fromId ? persons.find((p) => p.id === fromId) : null;
+    const toPerson = toId ? persons.find((p) => p.id === toId) : null;
+    const relType =
+      typeof payload.type === 'string' ? payload.type : 'parent';
+    const typeLabel =
+      relType === 'spouse'
+        ? 'Spouse'
+        : relType === 'sibling'
+          ? 'Sibling'
+          : relType === 'guardian'
+            ? 'Guardian'
+            : 'Parent';
+
+    let name = 'Relationship';
+    if (fromPerson && toPerson) {
+      name = `${fromPerson.name} & ${toPerson.name}`;
+    } else if (fromPerson || toPerson) {
+      name = (fromPerson || toPerson)!.name;
+    }
+
+    const action =
+      relChange.action === 'delete'
+        ? `Proposed removal (${typeLabel.toLowerCase()})`
+        : `Proposed ${typeLabel.toLowerCase()} connection`;
+
+    const photoKey = fromPerson?.photoKey ?? toPerson?.photoKey ?? null;
+
+    return { name, photoKey, action };
+  }
+
   const change = personChange ?? changes[0];
   const payload = (change?.payload ?? {}) as Record<string, unknown>;
   const linked = change?.entityId

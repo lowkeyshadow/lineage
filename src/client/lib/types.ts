@@ -2,7 +2,7 @@ export type Visibility = 'public' | 'unlisted' | 'private';
 export type LineageRole = 'owner' | 'admin' | 'member' | 'shared' | null;
 export type RelationKind = 'parent' | 'child' | 'spouse' | 'sibling';
 export type RelationshipType = 'parent' | 'spouse' | 'sibling' | 'guardian';
-export type PlanTier = 'free' | 'pro';
+export type PlanTier = 'free' | 'pro' | 'patron';
 
 export interface PlanLimits {
   tier: PlanTier;
@@ -11,6 +11,8 @@ export interface PlanLimits {
   tagline: string;
   priceMonthly?: number;
   priceYearly: number;
+  priceTotal?: number;
+  periodLabel?: string;
   maxLineages: number;
   storageLimitBytes: number;
   maxPersonsPerLineage: number;

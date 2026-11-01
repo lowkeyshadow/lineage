@@ -5,6 +5,7 @@ import { and, eq, gt } from 'drizzle-orm';
 import { sessions, users } from '../db/schema';
 import type { Db } from '../db';
 import type { AppEnv, AuthUser, SessionContext } from '../types';
+import type { PlanTier } from './plans';
 
 export const SESSION_COOKIE = 'lineage_session';
 export const OAUTH_STATE_COOKIE = 'lineage_oauth_state';
@@ -106,6 +107,12 @@ export async function readSession(
 
   if (!row) return { user: null, sessionId: null };
 
+  const isExpired =
+    row.plan !== 'free' &&
+    row.planExpiresAt !== null &&
+    row.planExpiresAt.getTime() < Date.now();
+  const effectivePlan: PlanTier = isExpired ? 'free' : row.plan;
+
   return {
     sessionId: row.sessionId,
     user: {
@@ -114,7 +121,7 @@ export async function readSession(
       name: row.name,
       avatarUrl: row.avatarUrl,
       role: row.role,
-      plan: row.plan,
+      plan: effectivePlan,
       planExpiresAt: row.planExpiresAt,
     },
   };

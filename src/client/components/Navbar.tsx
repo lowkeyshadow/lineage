@@ -8,6 +8,7 @@ import {
   Home,
   Languages,
   LayoutGrid,
+  ListOrdered,
   LogOut,
   Menu,
   Moon,
@@ -56,6 +57,8 @@ interface NavbarProps {
   onAutoAlign: () => void;
   showRelationships: boolean;
   onToggleRelationships: () => void;
+  showBirthOrder?: boolean;
+  onToggleBirthOrder?: () => void;
   nameDisplayMode: 'primary' | 'both' | 'secondary';
   onNameDisplayChange: (mode: 'primary' | 'both' | 'secondary') => void;
   onShare: () => void;
@@ -93,6 +96,8 @@ export function Navbar({
   onAutoAlign,
   showRelationships,
   onToggleRelationships,
+  showBirthOrder = true,
+  onToggleBirthOrder,
   nameDisplayMode,
   onNameDisplayChange,
   onShare,
@@ -565,6 +570,24 @@ export function Navbar({
                 <span className="hidden lg:inline">Relationships</span>
               </button>
 
+              {onToggleBirthOrder && (
+                <button
+                  type="button"
+                  onClick={onToggleBirthOrder}
+                  title="Toggle birth order badges"
+                  aria-pressed={showBirthOrder}
+                  className={cn(
+                    'inline-flex h-8 touch-manipulation items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition',
+                    showBirthOrder
+                      ? 'border border-sepia/30 bg-sepia/15 text-sepia dark:border-sepia/40 dark:bg-sepia/25 dark:text-sepia-200'
+                      : 'text-ink/70 hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
+                  )}
+                >
+                  <ListOrdered className="h-4 w-4" />
+                  <span className="hidden lg:inline">Birth order</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={onShare}
@@ -730,7 +753,7 @@ export function Navbar({
                 </span>
                 {user.plan && user.plan !== 'free' && (
                   <span className="rounded-full bg-sepia/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-sepia dark:text-sepia-300">
-                    {user.plan}
+                    {user.plan === 'patron' ? 'Decade Vault' : 'Pro'}
                   </span>
                 )}
                 <ChevronDown className="h-3 w-3 text-ink/40 dark:text-zinc-500" />
@@ -998,6 +1021,36 @@ export function Navbar({
                         </span>
                       </button>
 
+                      {/* Birth Order Toggle */}
+                      {onToggleBirthOrder && (
+                        <button
+                          type="button"
+                          onClick={onToggleBirthOrder}
+                          aria-pressed={showBirthOrder}
+                          className={cn(
+                            'flex min-h-[42px] w-full touch-manipulation items-center justify-between rounded-xl border px-3 py-2 text-left text-sm font-medium shadow-sm transition',
+                            showBirthOrder
+                              ? 'border-sepia/30 bg-sepia/15 text-sepia dark:border-sepia/40 dark:bg-sepia/25 dark:text-sepia-200'
+                              : 'border-ink/10 bg-white text-ink hover:border-ink/20 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800',
+                          )}
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <ListOrdered className="h-4 w-4" />
+                            <span>Birth order</span>
+                          </span>
+                          <span
+                            className={cn(
+                              'rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider',
+                              showBirthOrder
+                                ? 'bg-sepia/20 text-sepia dark:bg-sepia/30 dark:text-sepia-200'
+                                : 'bg-ink/10 text-ink/60 dark:bg-zinc-800 dark:text-zinc-400',
+                            )}
+                          >
+                            {showBirthOrder ? 'On' : 'Off'}
+                          </span>
+                        </button>
+                      )}
+
                       {/* Share */}
                       <button
                         type="button"
@@ -1250,7 +1303,7 @@ export function Navbar({
                         </div>
                         {user.plan && user.plan !== 'free' && (
                           <span className="rounded-full bg-sepia/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-sepia dark:text-sepia-300">
-                            {user.plan}
+                            {user.plan === 'patron' ? 'Decade Vault' : 'Pro'}
                           </span>
                         )}
                       </div>

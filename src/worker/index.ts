@@ -17,39 +17,66 @@ import { SESSION_COOKIE, readSession } from './lib/auth';
 import { globalApiLimiter } from './lib/rateLimit';
 import type { AppEnv } from './types';
 
+
+const LINEAGE_PATH_PREFIXES = ['/l/', '/tree/', '/p/'];
+
 const app = new Hono<AppEnv>();
 
 app.use('*', logger());
 app.use('*', secureHeaders({ crossOriginResourcePolicy: 'cross-origin' }));
-app.use(
-  '*',
-  cors({
-    origin: (origin, c) => {
-      const url = new URL(c.req.url);
-      // Public media assets and social cover images must be accessible from any web client (e.g. WhatsApp Web, Telegram Web)
-      if (
-        url.pathname.startsWith('/api/media/') ||
-        /^\/api\/lineages\/[^/]+\/cover/.test(url.pathname)
-      ) {
-        return '*';
-      }
-      const appUrl = c.env.APP_URL;
-      if (!origin) return appUrl;
-      if (origin === appUrl) return origin;
-      if (
-        c.env.ENVIRONMENT !== 'production' &&
-        /^http:\/\/localhost:\d+$/.test(origin)
-      ) {
-        return origin;
-      }
-      return appUrl ?? null;
-    },
-    credentials: true,
-    allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization', 'cf-turnstile-response'],
-    maxAge: 86400,
-  }),
-);
+app.use('*', async (c, next) => {
+  const origin = c.req.header('Origin') || '';
+  const url = new URL(c.req.url);
+  const isPublicResource =
+    url.pathname.startsWith('/api/media/') ||
+    /^\/api\/lineages\/[^/]+\/cover/.test(url.pathname) ||
+    LINEAGE_PATH_PREFIXES.some((p) => url.pathname.startsWith(p));
+
+  if (isPublicResource) {
+    c.header('Access-Control-Allow-Origin', '*');
+    c.header('Cross-Origin-Resource-Policy', 'cross-origin');
+    c.header('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+    if (c.req.method === 'OPTIONS') {
+      return new Response(null, { status: 204 });
+    }
+    return next();
+  }
+
+  const appUrl = c.env.APP_URL;
+  let allowedOrigin: string | null = null;
+  if (!origin) {
+    allowedOrigin = appUrl ?? null;
+  } else if (origin === appUrl) {
+    allowedOrigin = origin;
+  } else if (
+    c.env.ENVIRONMENT !== 'production' &&
+    /^http:\/\/localhost:\d+$/.test(origin)
+  ) {
+    allowedOrigin = origin;
+  }
+
+  if (allowedOrigin) {
+    c.header('Access-Control-Allow-Origin', allowedOrigin);
+    c.header('Access-Control-Allow-Credentials', 'true');
+    c.header('Vary', 'Origin', { append: true });
+  }
+
+  c.header(
+    'Access-Control-Allow-Methods',
+    'GET, POST, PATCH, PUT, DELETE, OPTIONS',
+  );
+  c.header(
+    'Access-Control-Allow-Headers',
+    'Content-Type, Authorization, cf-turnstile-response',
+  );
+  c.header('Access-Control-Max-Age', '86400');
+
+  if (c.req.method === 'OPTIONS') {
+    return new Response(null, { status: 204 });
+  }
+
+  return next();
+});
 
 app.use('*', async (c, next) => {
   const db = createDb(c.env.DB);
@@ -107,7 +134,6 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-const LINEAGE_PATH_PREFIXES = ['/l/', '/tree/', '/p/'];
 
 const ROOT_ICON_ASSETS = new Set([
   '/favicon.ico',
@@ -154,6 +180,9 @@ async function renderLineageHtml(c: any, lineageId: string): Promise<Response> {
 
   const headers = new Headers(indexResp.headers);
   headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+  headers.set('Access-Control-Allow-Origin', '*');
+  headers.set('Cross-Origin-Resource-Policy', 'cross-origin');
+  headers.delete('access-control-allow-credentials');
   headers.delete('content-length');
 
   if (!lineage) {

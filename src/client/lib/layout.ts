@@ -96,6 +96,7 @@ function layoutConnectedComponent(
   }
 
   const personIds = new Set(persons.map((p) => p.id));
+  const personById = new Map(persons.map((p) => [p.id, p]));
   const validEdges = relationships.filter(
     (r) => personIds.has(r.fromPersonId) && personIds.has(r.toPersonId),
   );
@@ -168,16 +169,18 @@ function layoutConnectedComponent(
     }
   }
 
-  // Propagate parents to siblings if one sibling has parents and another does not
+  // Propagate parents to siblings if one sibling has parents
   for (const [id, sibs] of siblingsOf) {
     const parents = parentsByChild.get(id);
     if (parents && parents.size > 0) {
       for (const sib of sibs) {
         const sibParents = parentsByChild.get(sib);
-        if (sibParents && sibParents.size === 0) {
+        if (sibParents) {
           for (const parentId of parents) {
-            sibParents.add(parentId);
-            childrenByParent.get(parentId)?.add(sib);
+            if (!sibParents.has(parentId)) {
+              sibParents.add(parentId);
+              childrenByParent.get(parentId)?.add(sib);
+            }
           }
         }
       }
@@ -216,6 +219,14 @@ function layoutConnectedComponent(
                 visited.add(sib);
               }
             }
+
+            // Order siblings from left to right (first born leftmost)
+            cluster.sort((a, b) => {
+              const personA = personById.get(a);
+              const personB = personById.get(b);
+              if (!personA || !personB) return 0;
+              return compareBirthOrder(personA, personB);
+            });
 
             for (const member of cluster) {
               ordered.push(member);
@@ -476,6 +487,7 @@ export function layoutFamilyTree(
   if (persons.length === 0) return {};
 
   const personIds = new Set(persons.map((p) => p.id));
+  const personById = new Map(persons.map((p) => [p.id, p]));
   const validEdges = relationships.filter(
     (r) => personIds.has(r.fromPersonId) && personIds.has(r.toPersonId),
   );
@@ -512,7 +524,6 @@ export function layoutFamilyTree(
     components.push(component);
   }
 
-  const personById = new Map(persons.map((person) => [person.id, person]));
   const positions: Record<string, { x: number; y: number }> = {};
 
   if (components.length === 0) {
@@ -614,4 +625,148 @@ export function layoutPersons(
       positionY: position.y,
     };
   });
+}
+
+export interface PersonBirthOrderInfo {
+  hasParent: boolean;
+  birthOrderIndex: number;
+  siblingCount: number;
+  label: string;
+  fullLabel: string;
+  siblingIds: string[];
+}
+
+export function getOrdinal(n: number): string {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
+
+export function parseBirthDateToComparable(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const timestamp = Date.parse(trimmed);
+  if (!Number.isNaN(timestamp)) {
+    return timestamp;
+  }
+  const match = trimmed.match(/\d{4}/);
+  if (match) {
+    return parseInt(match[0], 10) * 10000;
+  }
+  return null;
+}
+
+export function compareBirthOrder(personA: Person, personB: Person): number {
+  if (personA.birthOrder != null && personB.birthOrder != null) {
+    if (personA.birthOrder !== personB.birthOrder) {
+      return personA.birthOrder - personB.birthOrder;
+    }
+  }
+  if (personA.birthOrder != null) return -1;
+  if (personB.birthOrder != null) return 1;
+
+  const dateA = parseBirthDateToComparable(personA.birthDate);
+  const dateB = parseBirthDateToComparable(personB.birthDate);
+  if (dateA != null && dateB != null && dateA !== dateB) {
+    return dateA - dateB;
+  }
+  if (dateA != null) return -1;
+  if (dateB != null) return 1;
+
+  return (personA.createdAt || '').localeCompare(personB.createdAt || '');
+}
+
+export function computeBirthOrderMap(
+  persons: Person[],
+  relationships: Relationship[],
+): Map<string, PersonBirthOrderInfo> {
+  const result = new Map<string, PersonBirthOrderInfo>();
+  const personById = new Map(persons.map((p) => [p.id, p]));
+
+  const parentsByChild = new Map<string, Set<string>>();
+  const childrenByParent = new Map<string, Set<string>>();
+  const directSiblings = new Map<string, Set<string>>();
+
+  for (const p of persons) {
+    parentsByChild.set(p.id, new Set());
+    childrenByParent.set(p.id, new Set());
+    directSiblings.set(p.id, new Set());
+  }
+
+  for (const r of relationships) {
+    if (r.type === 'parent') {
+      parentsByChild.get(r.toPersonId)?.add(r.fromPersonId);
+      childrenByParent.get(r.fromPersonId)?.add(r.toPersonId);
+    } else if (r.type === 'sibling') {
+      directSiblings.get(r.fromPersonId)?.add(r.toPersonId);
+      directSiblings.get(r.toPersonId)?.add(r.fromPersonId);
+    }
+  }
+
+  for (const [, children] of childrenByParent) {
+    for (const c1 of children) {
+      for (const c2 of children) {
+        if (c1 !== c2) {
+          directSiblings.get(c1)?.add(c2);
+          directSiblings.get(c2)?.add(c1);
+        }
+      }
+    }
+  }
+
+  const processed = new Set<string>();
+
+  for (const person of persons) {
+    if (processed.has(person.id)) continue;
+    const parents = parentsByChild.get(person.id) ?? new Set();
+    const sibs = directSiblings.get(person.id) ?? new Set();
+
+    if (parents.size === 0 && sibs.size === 0) {
+      continue;
+    }
+
+    const siblingGroup = new Set<string>([person.id]);
+    const queue = [person.id];
+    let hasAnyParent = parents.size > 0;
+
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      if ((parentsByChild.get(current)?.size ?? 0) > 0) {
+        hasAnyParent = true;
+      }
+      for (const neighbor of directSiblings.get(current) ?? []) {
+        if (!siblingGroup.has(neighbor)) {
+          siblingGroup.add(neighbor);
+          queue.push(neighbor);
+        }
+      }
+    }
+
+    for (const id of siblingGroup) processed.add(id);
+
+    const sortedSiblings = [...siblingGroup]
+      .map((id) => personById.get(id))
+      .filter((p): p is Person => p != null)
+      .sort(compareBirthOrder);
+
+    const count = sortedSiblings.length;
+    sortedSiblings.forEach((p, index) => {
+      const orderNum = p.birthOrder != null ? p.birthOrder : index + 1;
+      const ordinal = getOrdinal(orderNum);
+      const label = `${ordinal} born`;
+      const fullLabel = count > 1 ? `${label} of ${count}` : label;
+
+      result.set(p.id, {
+        hasParent: hasAnyParent,
+        birthOrderIndex: orderNum,
+        siblingCount: count,
+        label,
+        fullLabel,
+        siblingIds: sortedSiblings.map((s) => s.id),
+      });
+    });
+  }
+
+  return result;
 }

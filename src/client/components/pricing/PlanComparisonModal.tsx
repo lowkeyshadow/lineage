@@ -4,11 +4,12 @@ import { api, ApiError } from '../../lib/api';
 import type { PlanLimits, PlanTier, User } from '../../lib/types';
 import { Modal } from '../ui/Modal';
 
-const TIER_ORDER: PlanTier[] = ['free', 'pro'];
+const TIER_ORDER: PlanTier[] = ['free', 'pro', 'patron'];
 
 const PLAN_ICONS: Record<PlanTier, string> = {
   free: '🌱',
   pro: '🌿',
+  patron: '🏛️',
 };
 
 function formatStorage(bytes: number): string {
@@ -90,6 +91,7 @@ export function PlanComparisonModal({
   const displayedPlans: Record<PlanTier, PlanLimits> = plans ?? {
     free: buildFallbackPlan('free'),
     pro: buildFallbackPlan('pro'),
+    patron: buildFallbackPlan('patron'),
   };
 
   return (
@@ -114,10 +116,12 @@ export function PlanComparisonModal({
           </div>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3 max-w-5xl">
           {TIER_ORDER.map((tier) => {
             const plan = displayedPlans[tier];
             const isPro = tier === 'pro';
+            const isPatron = tier === 'patron';
+            const isHighlighted = isPro || isPatron;
             const isActive = currentPlan === tier;
 
             return (
@@ -125,12 +129,12 @@ export function PlanComparisonModal({
                 key={tier}
                 className={cn(
                   'relative flex flex-col rounded-2xl border p-5 transition',
-                  isPro
+                  isHighlighted
                     ? 'border-sepia/40 bg-sepia/[0.03] ring-1 ring-sepia/25 dark:border-sepia/40 dark:bg-sepia/5'
                     : 'border-ink/10 bg-white dark:border-zinc-800 dark:bg-zinc-900',
                 )}
               >
-                {isPro && (
+                {isHighlighted && (
                   <div className="absolute -top-2.5 right-4 rounded-full bg-sepia px-2.5 py-0.5 text-[10px] font-semibold text-parchment">
                     Best Value
                   </div>
@@ -147,10 +151,18 @@ export function PlanComparisonModal({
 
                 <div className="mt-3 flex items-baseline gap-1.5">
                   <span className="font-display text-3xl font-semibold text-ink dark:text-zinc-100">
-                    {plan.priceYearly === 0 ? 'Free' : `$${plan.priceYearly}`}
+                    {tier === 'free'
+                      ? 'Free'
+                      : isPatron
+                        ? `$${plan.priceTotal ?? plan.priceYearly * 10}`
+                        : `$${plan.priceYearly}`}
                   </span>
                   <span className="text-xs text-ink/50 dark:text-zinc-400">
-                    {plan.priceYearly === 0 ? 'forever' : '/ year'}
+                    {tier === 'free'
+                      ? 'forever'
+                      : isPatron
+                        ? plan.periodLabel ?? '/ 10 years ($4/yr)'
+                        : '/ year'}
                   </span>
                 </div>
 
@@ -164,7 +176,7 @@ export function PlanComparisonModal({
                   <div className="flex items-center justify-between">
                     <span className="text-ink/60 dark:text-zinc-400">Storage</span>
                     <span className="font-semibold text-ink dark:text-zinc-200">
-                      {formatStorage(plan.storageLimitBytes)} ({isPro ? '~25,000 photos' : '~500 photos'})
+                      {formatStorage(plan.storageLimitBytes)} ({tier === 'free' ? '~500 photos' : isPatron ? '~50,000 photos' : '~25,000 photos'})
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
@@ -215,16 +227,18 @@ export function PlanComparisonModal({
                       disabled={loading === tier}
                       className={cn(
                         'w-full rounded-full py-2 text-xs font-semibold transition',
-                        isPro
+                        isHighlighted
                           ? 'bg-sepia text-parchment shadow-md hover:bg-sepia/90 dark:bg-sepia'
                           : 'border border-ink/15 bg-white text-ink hover:bg-ink/5 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100',
                       )}
                     >
                       {loading === tier
                         ? 'Updating…'
-                        : isPro
-                          ? 'Upgrade to Pro ($5/year)'
-                          : 'Switch to Free'}
+                        : isPatron
+                          ? 'Get 10-Year Archival ($40)'
+                          : isPro
+                            ? 'Upgrade to Pro ($5/year)'
+                            : 'Switch to Free'}
                     </button>
                   )}
                 </div>
@@ -265,6 +279,24 @@ function buildFallbackPlan(tier: PlanTier): PlanLimits {
       maxPersonsPerLineage: 10000,
       maxCollaboratorsPerLineage: 50,
       maxPendingProposals: 300,
+      gedcomExport: true,
+      highResExport: true,
+      bulkMediaExport: true,
+    },
+    patron: {
+      tier: 'patron',
+      name: 'Decade Vault',
+      badge: '10-Year Archival',
+      tagline:
+        '10 GB archival storage, unlimited lineages, all Pro features, and 10 years of guaranteed preservation.',
+      priceYearly: 4,
+      priceTotal: 40,
+      periodLabel: '/ 10 years ($4/yr)',
+      maxLineages: 100,
+      storageLimitBytes: 10737418240, // 10 GB
+      maxPersonsPerLineage: 50000,
+      maxCollaboratorsPerLineage: 250,
+      maxPendingProposals: 500,
       gedcomExport: true,
       highResExport: true,
       bulkMediaExport: true,

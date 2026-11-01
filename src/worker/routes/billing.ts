@@ -10,7 +10,13 @@ import type { AppEnv } from '../types';
 const billing = new Hono<AppEnv>();
 
 billing.get('/plans', (c) => {
-  return c.json({ plans: { free: PLAN_LIMITS.free, pro: PLAN_LIMITS.pro } });
+  return c.json({
+    plans: {
+      free: PLAN_LIMITS.free,
+      pro: PLAN_LIMITS.pro,
+      patron: PLAN_LIMITS.patron,
+    },
+  });
 });
 
 billing.post('/user/plan', async (c) => {
@@ -20,16 +26,35 @@ billing.post('/user/plan', async (c) => {
   const body = await c.req.json<{ plan?: unknown }>();
   const plan = body.plan;
 
-  if (plan !== 'free' && plan !== 'pro') {
-    throw new HTTPException(400, { message: 'Invalid plan tier (available: free, pro)' });
+  if (plan !== 'free' && plan !== 'pro' && plan !== 'patron') {
+    throw new HTTPException(400, {
+      message: 'Invalid plan tier (available: free, pro, patron)',
+    });
   }
 
   const planLimits = getPlanLimits(plan);
+
+  const now = Date.now();
+  let planExpiresAt: Date | null = null;
+  if (plan === 'patron') {
+    const base =
+      user.planExpiresAt && user.planExpiresAt.getTime() > now
+        ? user.planExpiresAt.getTime()
+        : now;
+    planExpiresAt = new Date(base + 10 * 365.25 * 24 * 60 * 60 * 1000);
+  } else if (plan === 'pro') {
+    const base =
+      user.planExpiresAt && user.planExpiresAt.getTime() > now
+        ? user.planExpiresAt.getTime()
+        : now;
+    planExpiresAt = new Date(base + 365.25 * 24 * 60 * 60 * 1000);
+  }
 
   const updated = await db
     .update(users)
     .set({
       plan: plan as PlanTier,
+      planExpiresAt,
       updatedAt: new Date(),
     })
     .where(eq(users.id, user.id))

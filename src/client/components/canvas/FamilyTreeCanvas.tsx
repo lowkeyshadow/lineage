@@ -24,7 +24,7 @@ import type {
 } from '../../lib/types';
 import { useTheme } from '../../hooks/useTheme';
 import { useLocale } from '../../hooks/useLocale';
-import { layoutFamilyTree } from '../../lib/layout';
+import { layoutFamilyTree, computeBirthOrderMap } from '../../lib/layout';
 import { pendingChangesForPerson } from '../../lib/utils';
 import { PortraitPersonNode, type PersonNode } from './PortraitPersonNode';
 import { FamilyEdge, type FamilyEdgeType } from './FamilyEdge';
@@ -41,6 +41,7 @@ export interface FamilyTreeCanvasProps {
   canApprove?: boolean;
   autoAlignSignal: number;
   showRelationships: boolean;
+  showBirthOrder?: boolean;
   nameDisplayMode?: 'primary' | 'both' | 'secondary';
   onAddRelation: (
     anchorPersonId: string,
@@ -62,6 +63,7 @@ export interface FamilyTreeCanvasProps {
   connectPickMode?: boolean;
   onPickPerson?: (personId: string) => void;
   onOpenRelationshipProposal?: (proposal: Proposal) => void;
+  onUpdateBirthOrder?: (personId: string, newOrder: number) => Promise<void> | void;
 }
 
 export function FamilyTreeCanvas({
@@ -72,6 +74,7 @@ export function FamilyTreeCanvas({
   canApprove = false,
   autoAlignSignal,
   showRelationships,
+  showBirthOrder = true,
   nameDisplayMode = 'primary',
   onAddRelation,
   onApproveProposal,
@@ -85,6 +88,7 @@ export function FamilyTreeCanvas({
   connectPickMode = false,
   onPickPerson,
   onOpenRelationshipProposal,
+  onUpdateBirthOrder,
 }: FamilyTreeCanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<PersonNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<FamilyEdgeType>([]);
@@ -105,8 +109,9 @@ export function FamilyTreeCanvas({
   nodesRef.current = nodes;
 
   const buildNodes = useCallback(
-    (positions: Record<string, { x: number; y: number }>): PersonNode[] =>
-      persons.map((person) => ({
+    (positions: Record<string, { x: number; y: number }>): PersonNode[] => {
+      const birthOrderMap = computeBirthOrderMap(persons, relationships);
+      return persons.map((person) => ({
         id: person.id,
         type: 'person' as const,
         position: {
@@ -125,17 +130,24 @@ export function FamilyTreeCanvas({
           isProposedRejected: person.isProposedRejected,
           hasRejectedUpdate: person.hasRejectedUpdate,
           pendingProposal: person.pendingProposal,
+          birthOrder: birthOrderMap.get(person.id),
+          showBirthOrder,
+          onUpdateBirthOrder,
           onAddRelation,
           onOpenPerson,
           onDismissProposal,
         },
         draggable: true,
-      })),
+      }));
+    },
     [
       persons,
+      relationships,
       proposals,
       canEdit,
       nameDisplayMode,
+      showBirthOrder,
+      onUpdateBirthOrder,
       onAddRelation,
       onOpenPerson,
       onDismissProposal,
@@ -190,16 +202,20 @@ export function FamilyTreeCanvas({
           targetHandle,
           data: {
             kind: relationship.type,
-            label: showRelationships
-              ? (relationship.label ??
-                (relationship.type === 'spouse'
-                  ? t('relations.spouse')
-                  : relationship.type === 'sibling'
-                    ? t('relations.sibling')
-                    : relationship.type === 'guardian'
-                      ? t('relations.guardian')
-                      : t('relations.parent')))
-              : null,
+            label:
+              showRelationships ||
+              relationship.isProposed ||
+              relationship.isProposedRejected ||
+              relationship.isProposedDeletion
+                ? (relationship.label ??
+                  (relationship.type === 'spouse'
+                    ? t('relations.spouse')
+                    : relationship.type === 'sibling'
+                      ? t('relations.sibling')
+                      : relationship.type === 'guardian'
+                        ? t('relations.guardian')
+                        : t('relations.parent')))
+                : null,
             isProposed: relationship.isProposed,
             isProposedRejected: relationship.isProposedRejected,
             isProposedDeletion: relationship.isProposedDeletion,
