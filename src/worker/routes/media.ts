@@ -186,6 +186,12 @@ media.get('/:key{.+}', async (c) => {
   );
   headers.set('content-length', String(object.size));
   headers.set('x-content-type-options', 'nosniff');
+  headers.set('cross-origin-resource-policy', 'cross-origin');
+  headers.set('access-control-allow-origin', '*');
+
+  if (c.req.method === 'HEAD') {
+    return new Response(null, { status: 200, headers });
+  }
 
   return new Response(object.body, { headers });
 });

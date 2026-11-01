@@ -8,16 +8,18 @@ import {
   ReactFlow,
   useEdgesState,
   useNodesState,
+  type Connection,
   type EdgeTypes,
   type NodeTypes,
   type ReactFlowInstance,
 } from '@xyflow/react';
-import { ChevronDown, ChevronUp, Compass, Maximize2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Compass, Maximize2, Plus } from 'lucide-react';
 import type {
   Person,
   Proposal,
   RelationKind,
   Relationship,
+  RelationshipType,
 } from '../../lib/types';
 import { useTheme } from '../../hooks/useTheme';
 import { useLocale } from '../../hooks/useLocale';
@@ -50,6 +52,14 @@ export interface FamilyTreeCanvasProps {
   onOpenPerson: (person: Person) => void;
   onPositionChange?: (personId: string, x: number, y: number) => void;
   onPositionsChange?: (positions: Record<string, { x: number; y: number }>) => void;
+  onConnectRelative?: (
+    fromPersonId: string,
+    toPersonId: string,
+    type: RelationshipType,
+  ) => void | Promise<void>;
+  onAddIndependent?: () => void;
+  connectPickMode?: boolean;
+  onPickPerson?: (personId: string) => void;
 }
 
 export function FamilyTreeCanvas({
@@ -68,6 +78,10 @@ export function FamilyTreeCanvas({
   onOpenPerson,
   onPositionChange,
   onPositionsChange,
+  onConnectRelative,
+  onAddIndependent,
+  connectPickMode = false,
+  onPickPerson,
 }: FamilyTreeCanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<PersonNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<FamilyEdgeType>([]);
@@ -75,6 +89,10 @@ export function FamilyTreeCanvas({
   const { t } = useLocale();
   const isDark = theme === 'dark';
   const [minimapOpen, setMinimapOpen] = useState(true);
+  const [pendingConnection, setPendingConnection] = useState<{
+    source: string;
+    target: string;
+  } | null>(null);
   const nodesRef = useRef<PersonNode[]>([]);
   const flowRef = useRef<ReactFlowInstance<PersonNode, FamilyEdgeType> | null>(
     null,
@@ -228,6 +246,72 @@ export function FamilyTreeCanvas({
     }, 60);
   }, [autoAlignSignal, relationships, setNodes, setEdges, buildEdges, onPositionsChange]);
 
+  const connectionPeople = pendingConnection
+    ? {
+        source:
+          persons.find((person) => person.id === pendingConnection.source) ?? null,
+        target:
+          persons.find((person) => person.id === pendingConnection.target) ?? null,
+      }
+    : null;
+
+  const connectionOptions: Array<{
+    label: string;
+    from: 'source' | 'target';
+    to: 'source' | 'target';
+    type: RelationshipType;
+  }> = [
+    {
+      label: t('relations.parent'),
+      from: 'target',
+      to: 'source',
+      type: 'parent',
+    },
+    {
+      label: t('relations.child'),
+      from: 'source',
+      to: 'target',
+      type: 'parent',
+    },
+    {
+      label: t('relations.spouse'),
+      from: 'source',
+      to: 'target',
+      type: 'spouse',
+    },
+    {
+      label: t('relations.sibling'),
+      from: 'target',
+      to: 'source',
+      type: 'sibling',
+    },
+    {
+      label: t('relations.guardian'),
+      from: 'source',
+      to: 'target',
+      type: 'guardian',
+    },
+  ];
+
+  const commitConnection = (option: {
+    from: 'source' | 'target';
+    to: 'source' | 'target';
+    type: RelationshipType;
+  }) => {
+    if (!pendingConnection) return;
+    const fromPersonId =
+      option.from === 'source'
+        ? pendingConnection.source
+        : pendingConnection.target;
+    const toPersonId =
+      option.to === 'source'
+        ? pendingConnection.source
+        : pendingConnection.target;
+    if (fromPersonId === toPersonId) return;
+    setPendingConnection(null);
+    void onConnectRelative?.(fromPersonId, toPersonId, option.type);
+  };
+
   return (
     <div className="h-full w-full">
       <ReactFlow<PersonNode, FamilyEdgeType>
@@ -249,7 +333,23 @@ export function FamilyTreeCanvas({
           if (target?.closest?.('[data-no-open="true"]')) {
             return;
           }
+          if (connectPickMode) {
+            onPickPerson?.(node.id);
+            return;
+          }
           onOpenPerson(node.data.person);
+        }}
+        onConnect={(connection: Connection) => {
+          if (
+            connection.source &&
+            connection.target &&
+            connection.source !== connection.target
+          ) {
+            setPendingConnection({
+              source: connection.source,
+              target: connection.target,
+            });
+          }
         }}
         fitView
         fitViewOptions={{ padding: 0.22 }}
@@ -258,7 +358,7 @@ export function FamilyTreeCanvas({
         panOnScroll
         zoomOnPinch
         zoomOnDoubleClick={false}
-        nodesConnectable={false}
+        nodesConnectable={true}
         elementsSelectable
         proOptions={{ hideAttribution: true }}
         className="bg-[#f6f1e7] dark:bg-[#090909]"
@@ -273,6 +373,18 @@ export function FamilyTreeCanvas({
           showInteractive={false}
           className="!rounded-xl !border !border-ink/10 !bg-white/90 !shadow-lg dark:!border-zinc-700 dark:!bg-zinc-900/90"
         />
+        {onAddIndependent && (
+          <Panel position="top-left" className="!m-3">
+            <button
+              type="button"
+              onClick={onAddIndependent}
+              className="inline-flex items-center gap-1.5 rounded-full border border-ink/10 bg-white/90 px-3 py-2 text-[11px] font-semibold text-ink shadow-lg backdrop-blur-xl transition hover:bg-white dark:border-zinc-700/80 dark:bg-zinc-900/90 dark:text-zinc-100 dark:hover:bg-zinc-800"
+            >
+              <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+              {t('canvas.newBranch')}
+            </button>
+          </Panel>
+        )}
         <Panel
           position="bottom-right"
           className="!m-3 hidden sm:block"
@@ -354,6 +466,41 @@ export function FamilyTreeCanvas({
           )}
         </Panel>
       </ReactFlow>
+
+      {pendingConnection && connectionPeople && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-ink/30 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-2xl border border-ink/10 bg-white p-5 shadow-2xl dark:border-zinc-700 dark:bg-zinc-900">
+            <p className="text-sm font-semibold text-ink dark:text-zinc-100">
+              {t('canvas.connectTitle', {
+                source: connectionPeople.source?.name ?? '?',
+                target: connectionPeople.target?.name ?? '?',
+              })}
+            </p>
+            <p className="mt-1 text-[11px] text-ink/50 dark:text-zinc-400">
+              {t('canvas.chooseRelationship')}
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              {connectionOptions.map((option) => (
+                <button
+                  key={option.label}
+                  type="button"
+                  onClick={() => commitConnection(option)}
+                  className="rounded-xl border border-ink/15 bg-parchment/60 px-3 py-2.5 text-xs font-medium text-ink transition hover:border-sepia/60 hover:bg-parchment dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setPendingConnection(null)}
+              className="mt-4 w-full rounded-xl border border-ink/15 px-3 py-2 text-xs font-medium text-ink/60 transition hover:bg-ink/5 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              {t('common.cancel')}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

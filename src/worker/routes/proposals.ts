@@ -206,21 +206,38 @@ async function buildApplyStatements(
   const resolvePersonId = (personId: string): string =>
     tempIdToDbId.get(personId) ?? personId;
 
-  for (const change of changes) {
+  // Apply person creations first so every intra-proposal relationship can
+  // resolve its temporary client IDs before the relationship statements run.
+  const orderedChanges = [...changes].sort((a, b) => {
+    const priority = (change: (typeof changes)[number]) => {
+      if (change.entity === 'person' && change.action === 'create') return 0;
+      if (change.entity === 'relationship' && change.action === 'create') return 2;
+      return 1;
+    };
+    return priority(a) - priority(b);
+  });
+
+  const personIdByChangeId = new Map<string, string>();
+  for (const change of orderedChanges) {
+    if (change.entity !== 'person' || change.action !== 'create') continue;
+    const payload = isRecord(change.payload) ? change.payload : {};
+    const id = crypto.randomUUID();
+    personIdByChangeId.set(change.id, id);
+    const tempId =
+      typeof payload.tempId === 'string' && payload.tempId.trim().length > 0
+        ? payload.tempId.trim()
+        : typeof change.entityId === 'string' && change.entityId.length > 0
+          ? change.entityId
+          : null;
+    registerTempId(tempId, id);
+  }
+
+  for (const change of orderedChanges) {
     const payload = isRecord(change.payload) ? change.payload : {};
 
     if (change.entity === 'person') {
       if (change.action === 'create') {
-        const id = crypto.randomUUID();
-        const tempId =
-          typeof payload.tempId === 'string' && payload.tempId.trim().length > 0
-            ? payload.tempId.trim()
-            : change.entityId && change.entityId.startsWith('temp:')
-              ? change.entityId
-              : typeof change.entityId === 'string' && change.entityId.length > 0
-                ? change.entityId
-                : null;
-        registerTempId(tempId, id);
+        const id = personIdByChangeId.get(change.id) ?? crypto.randomUUID();
         const values = [
           id,
           lineageId,

@@ -72,6 +72,10 @@ interface PersonInspectorDrawerProps {
     type: RelationshipType,
   ) => Promise<void>;
   onUnlinkRelative?: (relationshipId: string) => Promise<void>;
+  onSelectOnCanvas?: (
+    personId: string,
+    relation: 'parent' | 'child' | 'spouse' | 'sibling' | 'guardian',
+  ) => void;
 }
 
 const GENDERS: Array<{ value: PersonDraft['gender']; label: string }> = [
@@ -152,6 +156,7 @@ export function PersonInspectorDrawer({
   onDiscardDraft,
   onConnectRelative,
   onUnlinkRelative,
+  onSelectOnCanvas,
 }: PersonInspectorDrawerProps) {
   const [draft, setDraft] = useState<PersonDraft>(emptyDraft);
   const [originalDraft, setOriginalDraft] = useState<PersonDraft | null>(null);
@@ -173,7 +178,9 @@ export function PersonInspectorDrawer({
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
-  const [linkKind, setLinkKind] = useState<'parent' | 'child' | 'spouse' | 'sibling'>('parent');
+  const [linkKind, setLinkKind] = useState<
+    'parent' | 'child' | 'spouse' | 'sibling' | 'guardian'
+  >('parent');
   const [linkTargetId, setLinkTargetId] = useState<string>('');
   const [linkBusy, setLinkBusy] = useState(false);
   const [linkIdBusy, setLinkIdBusy] = useState<string | null>(null);
@@ -1139,7 +1146,7 @@ export function PersonInspectorDrawer({
                   />
                 </Field>
 
-                {!proposal && canEdit && !isDraft && person && !person.isProposedNew && (
+                {!proposal && !isDraft && person && !person.isProposedNew && (
                   <div className="space-y-2">
                     <p className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
                       Connected relatives
@@ -1161,6 +1168,7 @@ export function PersonInspectorDrawer({
                                 {linkLabelFor(relationship) ?? 'Connected relative'}
                               </span>
                             </span>
+                            {canEdit && (
                             <button
                               type="button"
                               onClick={() => handleUnlink(relationship.id)}
@@ -1175,6 +1183,7 @@ export function PersonInspectorDrawer({
                               )}
                               Unlink
                             </button>
+                            )}
                           </li>
                         ))}
                       </ul>
@@ -1201,6 +1210,7 @@ export function PersonInspectorDrawer({
                                 <option value="child">Child</option>
                                 <option value="spouse">Spouse</option>
                                 <option value="sibling">Sibling</option>
+                                <option value="guardian">Guardian</option>
                               </select>
                             </label>
                             <label className="block space-y-1">
@@ -1221,7 +1231,7 @@ export function PersonInspectorDrawer({
                               </select>
                             </label>
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <button
                               type="button"
                               onClick={() => {
@@ -1232,6 +1242,18 @@ export function PersonInspectorDrawer({
                             >
                               Cancel
                             </button>
+                            {onSelectOnCanvas && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onSelectOnCanvas(person.id, linkKind)
+                                }
+                                className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-ink/25 px-3 py-1.5 text-[10px] font-medium text-ink/60 transition hover:border-sepia/60 hover:text-ink dark:border-zinc-600 dark:text-zinc-300 dark:hover:border-sepia/60"
+                              >
+                                <Link2 className="h-3 w-3" />
+                                {t('drawer.selectOnCanvas')}
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={submitLink}
@@ -1243,7 +1265,9 @@ export function PersonInspectorDrawer({
                               ) : (
                                 <Link2 className="h-3 w-3" />
                               )}
-                              Connect
+                              {canEdit
+                                ? t('drawer.connect')
+                                : t('drawer.proposeConnection')}
                             </button>
                           </div>
                         </div>
@@ -1254,7 +1278,9 @@ export function PersonInspectorDrawer({
                           className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-ink/25 px-3 py-1.5 text-[11px] font-medium text-ink/60 transition hover:border-sepia/60 hover:text-ink dark:border-zinc-600 dark:text-zinc-300 dark:hover:border-sepia/60"
                         >
                           <Plus className="h-3.5 w-3.5" />
-                          Connect relative
+                          {canEdit
+                            ? t('drawer.connectRelative')
+                            : t('drawer.proposeConnection')}
                         </button>
                       )
                     )}

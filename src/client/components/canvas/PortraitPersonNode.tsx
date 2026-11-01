@@ -65,12 +65,12 @@ const SIDE_MENU: Record<Side, string> = {
 
 function handleStyle(): CSSProperties {
   return {
-    width: 10,
-    height: 10,
+    width: 14,
+    height: 14,
     opacity: 0,
     background: 'transparent',
     border: 'none',
-    pointerEvents: 'none',
+    pointerEvents: 'all',
   };
 }
 
@@ -132,68 +132,6 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
     onAddRelation(person.id, option.relation, option.gender);
   };
 
-  if (isDraft) {
-    return (
-      <div className="group relative w-[236px]">
-        {(['top', 'bottom', 'left', 'right'] as Side[]).map((side) => {
-          const pos =
-            side === 'top'
-              ? Position.Top
-              : side === 'bottom'
-                ? Position.Bottom
-                : side === 'left'
-                  ? Position.Left
-                  : Position.Right;
-          return (
-            <div key={`handles-${side}`}>
-              <Handle
-                id={`${side}-target`}
-                type="target"
-                position={pos}
-                style={handleStyle()}
-                isConnectable={false}
-              />
-              <Handle
-                id={`${side}-source`}
-                type="source"
-                position={pos}
-                style={handleStyle()}
-                isConnectable={false}
-              />
-            </div>
-          );
-        })}
-
-        <button
-          type="button"
-          onClick={() => onOpenPerson(person)}
-          className={cn(
-            'relative flex w-full flex-col items-center gap-3 overflow-hidden rounded-2xl border-2 border-dashed border-sepia/60 bg-white/70 p-4 text-center transition',
-            'ring-2 ring-sepia/30 animate-pulse hover:animate-none hover:border-sepia hover:ring-sepia/50 dark:bg-zinc-900/70',
-            'shadow-[0_10px_30px_-18px_rgba(27,26,23,0.55)]',
-          )}
-        >
-          <div className="flex w-full aspect-[3/4] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-sepia/30 bg-gradient-to-br from-[#f3ecdf] to-[#e2d5bf] dark:from-zinc-800 dark:to-zinc-800/60">
-            <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-sepia/10 text-sepia dark:bg-sepia/20">
-              <UserRound className="h-8 w-8" strokeWidth={1.5} />
-              <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-sepia text-parchment shadow">
-                <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
-              </span>
-            </span>
-          </div>
-          <div className="pb-1">
-            <span className="inline-flex rounded-full bg-sepia/10 px-2.5 py-1 text-[11px] font-semibold text-sepia dark:bg-sepia/20 dark:text-sepia/90">
-              {draftLabel ?? '+ Add Details'}
-            </span>
-            <p className="mt-1.5 text-[11px] text-ink/50 dark:text-zinc-400">
-              Click to fill details
-            </p>
-          </div>
-        </button>
-      </div>
-    );
-  }
-
   return (
     <div
       className="group relative w-[236px]"
@@ -216,14 +154,14 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
               type="target"
               position={pos}
               style={handleStyle()}
-              isConnectable={false}
+              isConnectable={true}
             />
             <Handle
               id={`${side}-source`}
               type="source"
               position={pos}
               style={handleStyle()}
-              isConnectable={false}
+              isConnectable={true}
             />
           </div>
         );
@@ -350,8 +288,31 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
             (selected
               ? 'border-sepia ring-2 ring-sepia/30'
               : 'border-ink/10 hover:border-sepia/50 dark:border-zinc-700 dark:hover:border-sepia/60'),
+          isDraft &&
+            'border-2 border-dashed border-sepia/60 bg-white/70 ring-2 ring-sepia/30 animate-pulse hover:animate-none hover:border-sepia hover:ring-sepia/50 dark:bg-zinc-900/70',
         )}
       >
+        {isDraft ? (
+          <>
+            <div className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-sepia/30 bg-gradient-to-br from-[#f3ecdf] to-[#e2d5bf] dark:from-zinc-800 dark:to-zinc-800/60">
+              <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-sepia/10 text-sepia dark:bg-sepia/20">
+                <UserRound className="h-8 w-8" strokeWidth={1.5} />
+                <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-sepia text-parchment shadow">
+                  <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+                </span>
+              </span>
+            </div>
+            <div className="px-3.5 pb-3.5 pt-3 text-center">
+              <span className="inline-flex rounded-full bg-sepia/10 px-2.5 py-1 text-[11px] font-semibold text-sepia dark:bg-sepia/20 dark:text-sepia/90">
+                {draftLabel ?? '+ Add Details'}
+              </span>
+              <p className="mt-1.5 text-[11px] text-ink/50 dark:text-zinc-400">
+                Click to fill details
+              </p>
+            </div>
+          </>
+        ) : (
+          <>
         <div className="relative m-2.5 mb-0 aspect-[3/4] overflow-hidden rounded-xl bg-gradient-to-br from-[#e7ddca] via-[#d9cbb4] to-[#c4b395] dark:from-zinc-800 dark:via-zinc-800 dark:to-zinc-700">
           {image ? (
             <img
@@ -413,6 +374,8 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
             </p>
           )}
         </div>
+          </>
+        )}
       </button>
     </div>
   );

@@ -9,6 +9,7 @@ import {
 import type { Lineage, User, Visibility } from '../../lib/types';
 import type { GuestHistoryEntry } from '../../lib/guestHistory';
 import { useLocale } from '../../hooks/useLocale';
+import { getPhotoUrl } from '../../lib/utils';
 
 interface HomeDashboardProps {
   user: User | null;
@@ -74,14 +75,26 @@ function LineageCard({
   showRemove: boolean;
 }) {
   const role = lineage.role ?? 'shared';
+  const coverUrl = getPhotoUrl(lineage.coverImageKey);
+
   return (
-    <div className="group flex flex-col gap-3 rounded-2xl border border-ink/10 bg-white p-4 shadow-sm transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/80">
+    <div className="group flex flex-col gap-3 rounded-2xl border border-ink/10 bg-white p-4 shadow-sm transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/80 overflow-hidden">
+      {coverUrl && (
+        <div className="relative -mx-4 -mt-4 mb-1 h-32 overflow-hidden border-b border-ink/10 dark:border-zinc-800">
+          <img
+            src={coverUrl}
+            alt={lineage.name}
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
+        </div>
+      )}
       <div className="flex-1">
         <div className="flex items-start justify-between gap-2">
           <h3 className="font-display text-lg font-semibold text-ink dark:text-zinc-100">
             {lineage.name}
           </h3>
-          {lineage.coverImageKey && (
+          {lineage.coverImageKey && !coverUrl && (
             <Share2 className="h-4 w-4 shrink-0 text-ink/30 dark:text-zinc-500" />
           )}
         </div>

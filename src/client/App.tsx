@@ -142,6 +142,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function personDraftFromPerson(person: Person): PersonDraft {
+  return {
+    name: person.name,
+    nameAlt: person.nameAlt ?? '',
+    maidenName: person.maidenName ?? '',
+    maidenNameAlt: person.maidenNameAlt ?? '',
+    gender: person.gender,
+    birthDate: person.birthDate ?? '',
+    deathDate: person.deathDate ?? '',
+    birthPlace: person.birthPlace ?? '',
+    deathPlace: person.deathPlace ?? '',
+    bio: person.bio ?? '',
+    photoKey: person.photoKey,
+    positionX: person.positionX,
+    positionY: person.positionY,
+  };
+}
+
 function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   if (error instanceof Error) return error.message;
@@ -356,6 +374,7 @@ function persistSeenBinCount(
 }
 
 export function App() {
+  const { t } = useLocale();
   const initialRouteInfo = useRef(parseInitialRoute());
   const initialTargetId = useMemo(() => initialRouteInfo.current.lineageId, []);
   const cachedInitial = useMemo(() => {
@@ -403,6 +422,10 @@ export function App() {
   );
 
   const [inspector, setInspector] = useState<InspectorTarget | null>(null);
+  const [canvasPick, setCanvasPick] = useState<{
+    personId: string;
+    relation: 'parent' | 'child' | 'spouse' | 'sibling' | 'guardian';
+  } | null>(null);
   const [myProposalsOpen, setMyProposalsOpen] = useState(false);
   const [proposalBusyId, setProposalBusyId] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
@@ -1238,6 +1261,279 @@ export function App() {
       anchorPersonId: anchor.id,
       proposal: null,
     });
+  };
+
+  const handleAddIndependent = () => {
+    if (!current) return;
+    const now = new Date().toISOString();
+    const rightmostX = persons.reduce(
+      (rightmost, person) => Math.max(rightmost, person.positionX ?? 0),
+      0,
+    );
+    const draftPerson: Person = {
+      id: `draft-${crypto.randomUUID()}`,
+      lineageId: current.id,
+      name: '',
+      nameAlt: null,
+      maidenName: null,
+      maidenNameAlt: null,
+      gender: 'unknown',
+      birthDate: null,
+      deathDate: null,
+      birthPlace: null,
+      deathPlace: null,
+      bio: null,
+      photoKey: null,
+      positionX:
+        persons.length === 0 ? 0 : rightmostX + NODE_WIDTH + 56,
+      positionY: 0,
+      createdBy: user?.id ?? null,
+      createdAt: now,
+      updatedAt: now,
+      isDraft: true,
+      draftLabel: '+ Add Details',
+    };
+    setPersons((currentPersons) => [...currentPersons, draftPerson]);
+    setInspector({
+      person: draftPerson,
+      isDraft: true,
+      relation: null,
+      anchorPersonId: null,
+      proposal: null,
+    });
+  };
+
+  const handleDiscardBranch = () => {
+    const draftIds = new Set(
+      persons.filter((person) => person.isDraft).map((person) => person.id),
+    );
+    if (draftIds.size === 0) return;
+    setPersons((currentPersons) =>
+      currentPersons.filter((person) => !draftIds.has(person.id)),
+    );
+    setRelationships((currentRelationships) =>
+      currentRelationships.filter(
+        (relationship) =>
+          !draftIds.has(relationship.fromPersonId) &&
+          !draftIds.has(relationship.toPersonId),
+      ),
+    );
+    setInspector(null);
+    notify('Draft branch discarded.', 'info');
+  };
+
+  const handleSubmitBranch = async () => {
+    if (!current) return;
+    const drafts = persons.filter((person) => person.isDraft);
+    if (drafts.length === 0) return;
+    if (drafts.some((person) => !person.name.trim())) {
+      notify('Add a name for every drafted relative before submitting.', 'error');
+      return;
+    }
+
+    const draftIds = new Set(drafts.map((person) => person.id));
+    const draftRelationships = relationships.filter(
+      (relationship) =>
+        draftIds.has(relationship.fromPersonId) ||
+        draftIds.has(relationship.toPersonId),
+    );
+    const directEdit =
+      demoMode ||
+      ((role === 'owner' || role === 'admin') && permissions.canEdit);
+
+    try {
+      if (directEdit) {
+        const idMap = new Map<string, string>();
+        const createdPersons: Person[] = [];
+
+        for (const draftPerson of drafts) {
+          if (demoMode) {
+            const created: Person = {
+              ...draftPerson,
+              id: crypto.randomUUID(),
+              isDraft: false,
+              draftLabel: undefined,
+              draftRelation: undefined,
+              draftAnchorId: undefined,
+            };
+            idMap.set(draftPerson.id, created.id);
+            createdPersons.push(created);
+          } else {
+            const result = await api.createPerson(
+              current.id,
+              personDraftFromPerson(draftPerson),
+            );
+            idMap.set(draftPerson.id, result.person.id);
+          }
+        }
+
+        const createdRelationships: Relationship[] = [];
+        for (const relationship of draftRelationships) {
+          const fromPersonId =
+            idMap.get(relationship.fromPersonId) ?? relationship.fromPersonId;
+          const toPersonId =
+            idMap.get(relationship.toPersonId) ?? relationship.toPersonId;
+          if (!fromPersonId || !toPersonId || fromPersonId === toPersonId) {
+            continue;
+          }
+          if (demoMode) {
+            createdRelationships.push({
+              ...relationship,
+              id: crypto.randomUUID(),
+              fromPersonId,
+              toPersonId,
+            });
+          } else {
+            await api.createRelationship(current.id, {
+              fromPersonId,
+              toPersonId,
+              type: relationship.type,
+            });
+          }
+        }
+
+        if (demoMode) {
+          const nextPersons = [
+            ...persons.filter((person) => !draftIds.has(person.id)),
+            ...createdPersons,
+          ];
+          const nextRelationships = [
+            ...relationships.filter(
+              (relationship) =>
+                !draftIds.has(relationship.fromPersonId) &&
+                !draftIds.has(relationship.toPersonId),
+            ),
+            ...createdRelationships,
+          ];
+          setPersons(layoutPersons(nextPersons, nextRelationships));
+          setRelationships(nextRelationships);
+        } else {
+          await loadTreeData(current.id);
+        }
+
+        setInspector(null);
+        notify(
+          `${drafts.length} relative${drafts.length === 1 ? '' : 's'} added to the tree.`,
+          'success',
+        );
+        return;
+      }
+
+      const tempIdOf = (id: string) => `temp:${id}`;
+      const changes: ProposalChange[] = [];
+
+      for (const draftPerson of drafts) {
+        const tempId = tempIdOf(draftPerson.id);
+        changes.push({
+          entity: 'person',
+          action: 'create',
+          entityId: tempId,
+          payload: {
+            ...personDraftFromPerson(draftPerson),
+            tempId,
+          },
+        });
+      }
+
+      for (const relationship of draftRelationships) {
+        changes.push({
+          entity: 'relationship',
+          action: 'create',
+          entityId: null,
+          payload: {
+            fromPersonId: draftIds.has(relationship.fromPersonId)
+              ? tempIdOf(relationship.fromPersonId)
+              : relationship.fromPersonId,
+            toPersonId: draftIds.has(relationship.toPersonId)
+              ? tempIdOf(relationship.toPersonId)
+              : relationship.toPersonId,
+            type: relationship.type,
+          },
+        });
+      }
+
+      const note = 'Proposed branch addition from the family tree canvas.';
+      const result = await api.submitProposal(current.id, {
+        changes,
+        submitterName: user?.name,
+        submitterEmail: user?.email,
+        note,
+      });
+
+      const createdProposal: Proposal = {
+        id: result.proposal.id,
+        lineageId: current.id,
+        userId: user?.id ?? null,
+        submitterName: user?.name ?? 'Anonymous contributor',
+        submitterEmail: user?.email ?? null,
+        note,
+        status: 'pending',
+        turnstileVerified: true,
+        reviewedBy: null,
+        reviewedAt: null,
+        rejectReason: null,
+        createdAt: result.proposal.createdAt || new Date().toISOString(),
+        updatedAt: result.proposal.updatedAt || new Date().toISOString(),
+        changes,
+      };
+
+      setMyProposals((prev) => {
+        const next = [
+          ...prev.filter((proposal) => proposal.id !== createdProposal.id),
+          createdProposal,
+        ];
+        persistStoredProposals(current.id, user?.id ?? null, next);
+        return next;
+      });
+
+      handleDiscardBranch();
+      notify(
+        `Branch proposal with ${drafts.length} relative${drafts.length === 1 ? '' : 's'} submitted for review.`,
+        'success',
+      );
+    } catch (caught) {
+      notify(
+        caught instanceof Error ? caught.message : 'Unable to submit this branch',
+        'error',
+      );
+    }
+  };
+
+  const handleStartCanvasPick = (
+    personId: string,
+    relation: 'parent' | 'child' | 'spouse' | 'sibling' | 'guardian',
+  ) => {
+    setCanvasPick({ personId, relation });
+    setInspector(null);
+  };
+
+  const handlePickPerson = async (targetPersonId: string) => {
+    if (!canvasPick) return;
+    const { personId, relation } = canvasPick;
+    setCanvasPick(null);
+    if (targetPersonId === personId) {
+      notify('Cannot connect a relative to themselves.', 'error');
+      return;
+    }
+
+    const targetPerson = persons.find((person) => person.id === targetPersonId);
+    if (targetPerson?.isDraft || targetPerson?.isProposedNew) {
+      notify('Choose an existing relative on the canvas.', 'info');
+      return;
+    }
+
+    let fromPersonId = personId;
+    let toPersonId = targetPersonId;
+    let type: RelationshipType =
+      relation === 'child' ? 'parent' : relation;
+    if (relation === 'parent') {
+      fromPersonId = targetPersonId;
+      toPersonId = personId;
+    } else if (relation === 'sibling') {
+      fromPersonId = targetPersonId;
+    }
+
+    await handleConnectRelative(fromPersonId, toPersonId, type);
   };
 
   const handleOpenPerson = (person: Person) => {
@@ -2185,6 +2481,11 @@ export function App() {
   const canDelete = Boolean(
     demoMode || (isAdminOrOwner && permissions.canDelete),
   );
+  const draftPersons = persons.filter((person) => person.isDraft);
+  const canvasPickName = canvasPick
+    ? persons.find((person) => person.id === canvasPick.personId)?.name ||
+      'this relative'
+    : '';
   const isCreator = Boolean(
     current && user && current.createdBy === user.id,
   );
@@ -2564,6 +2865,10 @@ export function App() {
               showRelationships={showRelationships}
               nameDisplayMode={nameDisplayMode}
               onAddRelation={handleAddRelation}
+              onAddIndependent={handleAddIndependent}
+              onConnectRelative={handleConnectRelative}
+              connectPickMode={Boolean(canvasPick)}
+              onPickPerson={handlePickPerson}
               onApproveProposal={canApprove ? handleApproveProposal : undefined}
               onRejectProposal={canApprove ? handleRejectProposal : undefined}
               onOpenPerson={handleOpenPerson}
@@ -2609,6 +2914,43 @@ export function App() {
           />
         )}
 
+        {canvasPick && (
+          <div className="fixed left-1/2 top-4 z-[60] flex -translate-x-1/2 items-center gap-3 rounded-full border border-ink/10 bg-white/95 px-4 py-2.5 shadow-xl backdrop-blur dark:border-zinc-700 dark:bg-zinc-900/95">
+            <p className="text-xs font-medium text-ink dark:text-zinc-100">
+              {t('canvas.pickTarget', { name: canvasPickName })}
+            </p>
+            <button
+              type="button"
+              onClick={() => setCanvasPick(null)}
+              className="rounded-full border border-ink/15 px-3 py-1 text-[11px] font-semibold text-ink/70 transition hover:bg-ink/5 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            >
+              {t('common.cancel')}
+            </button>
+          </div>
+        )}
+
+        {draftPersons.length > 0 && route === 'tree' && (
+          <div className="fixed bottom-6 left-1/2 z-[55] flex -translate-x-1/2 items-center gap-3 rounded-full border border-ink/10 bg-white/95 px-4 py-2.5 shadow-xl backdrop-blur dark:border-zinc-700 dark:bg-zinc-900/95">
+            <span className="text-xs font-semibold text-ink dark:text-zinc-100">
+              {t('canvas.draftingBranch', { count: draftPersons.length })}
+            </span>
+            <button
+              type="button"
+              onClick={handleDiscardBranch}
+              className="rounded-full border border-ink/15 px-3 py-1 text-[11px] font-medium text-ink/70 transition hover:bg-ink/5 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            >
+              {t('canvas.discardBranch')}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSubmitBranch()}
+              className="rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-semibold text-white transition hover:bg-emerald-800"
+            >
+              {canEdit ? t('canvas.saveBranch') : t('canvas.submitBranch')}
+            </button>
+          </div>
+        )}
+
         {notice && (
           <div
             className={
@@ -2648,8 +2990,9 @@ export function App() {
         onSaveEdits={handleSaveEdits}
         onDeletePerson={canDelete ? handleDeletePerson : undefined}
         onDiscardDraft={handleDiscardDraft}
-        onConnectRelative={canEdit ? handleConnectRelative : undefined}
+        onConnectRelative={handleConnectRelative}
         onUnlinkRelative={canEdit ? handleUnlinkRelative : undefined}
+        onSelectOnCanvas={handleStartCanvasPick}
       />
 
       <MyProposalsModal

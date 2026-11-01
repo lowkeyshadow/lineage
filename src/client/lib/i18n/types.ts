@@ -61,6 +61,14 @@ export interface TranslationDictionary {
     editRejected: string;
     proposedRelative: string;
     proposedEdit: string;
+    newBranch: string;
+    connectTitle: string;
+    chooseRelationship: string;
+    pickTarget: string;
+    draftingBranch: string;
+    discardBranch: string;
+    saveBranch: string;
+    submitBranch: string;
   };
   relations: {
     parent: string;
@@ -99,6 +107,10 @@ export interface TranslationDictionary {
     reject: string;
     resend: string;
     reviewNotePlaceholder: string;
+    selectOnCanvas: string;
+    connect: string;
+    proposeConnection: string;
+    connectRelative: string;
   };
   dashboard: {
     myLineages: string;

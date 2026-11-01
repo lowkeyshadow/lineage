@@ -274,7 +274,7 @@ lineagesRoute.delete('/:id', async (c) => {
   return c.json({ ok: true });
 });
 
-lineagesRoute.get('/:id/cover', async (c) => {
+const handleCoverImage = async (c: any) => {
   const { db } = c.var;
   const lineageId = c.req.param('id');
 
@@ -291,11 +291,32 @@ lineagesRoute.get('/:id/cover', async (c) => {
   if (!lineage) {
     throw new HTTPException(404, { message: 'Lineage not found' });
   }
-  if (lineage.visibility === 'private' || !lineage.coverImageKey) {
+  if (lineage.visibility === 'private') {
     throw new HTTPException(404, { message: 'Cover image not found' });
   }
 
-  const coverImageKey = lineage.coverImageKey;
+  let coverImageKey = lineage.coverImageKey;
+
+  // Fallback to first person with a photo if no cover photo was explicitly set
+  if (!coverImageKey) {
+    const personWithPhoto = await db
+      .select({ photoKey: persons.photoKey })
+      .from(persons)
+      .where(
+        and(
+          eq(persons.lineageId, lineageId),
+          isNull(persons.deletedAt),
+          isNotNull(persons.photoKey),
+        ),
+      )
+      .limit(1)
+      .get();
+    coverImageKey = personWithPhoto?.photoKey ?? null;
+  }
+
+  if (!coverImageKey) {
+    throw new HTTPException(404, { message: 'Cover image not found' });
+  }
 
   if (coverImageKey.startsWith('http://') || coverImageKey.startsWith('https://')) {
     return c.redirect(coverImageKey, 302);
@@ -307,15 +328,22 @@ lineagesRoute.get('/:id/cover', async (c) => {
       throw new HTTPException(404, { message: 'Cover image not found' });
     }
     const [, contentType, base64] = match;
-    const bytes = Uint8Array.from(atob(base64), (char) =>
-      char.charCodeAt(0),
-    );
+    const binary = atob(base64);
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    const headers = {
+      'content-type': contentType,
+      'content-length': String(bytes.length),
+      'cache-control': 'public, max-age=86400',
+      'cross-origin-resource-policy': 'cross-origin',
+      'access-control-allow-origin': '*',
+      'x-content-type-options': 'nosniff',
+    };
+    if (c.req.method === 'HEAD') {
+      return new Response(null, { status: 200, headers });
+    }
     return new Response(bytes, {
-      headers: {
-        'content-type': contentType,
-        'content-length': String(bytes.length),
-        'cache-control': 'public, max-age=86400',
-      },
+      status: 200,
+      headers,
     });
   }
 
@@ -337,11 +365,19 @@ lineagesRoute.get('/:id/cover', async (c) => {
     headers.set('cache-control', 'public, max-age=31536000, immutable');
     headers.set('content-length', String(object.size));
     headers.set('x-content-type-options', 'nosniff');
+    headers.set('cross-origin-resource-policy', 'cross-origin');
+    headers.set('access-control-allow-origin', '*');
+    if (c.req.method === 'HEAD') {
+      return new Response(null, { status: 200, headers });
+    }
     return new Response(object.body, { headers });
   }
 
   throw new HTTPException(404, { message: 'Cover image not found' });
-});
+};
+
+lineagesRoute.get('/:id/cover', handleCoverImage);
+lineagesRoute.get('/:id/cover.:ext', handleCoverImage);
 
 lineagesRoute.delete('/:id/history', async (c) => {
   const user = requireUser(c);
