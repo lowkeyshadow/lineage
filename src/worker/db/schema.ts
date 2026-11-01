@@ -138,6 +138,7 @@ export const persons = sqliteTable(
       .notNull()
       .default('unknown'),
     birthDate: text('birth_date'),
+    birthOrder: integer('birth_order'),
     deathDate: text('death_date'),
     birthPlace: text('birth_place'),
     deathPlace: text('death_place'),

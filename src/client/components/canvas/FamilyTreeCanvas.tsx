@@ -61,6 +61,7 @@ export interface FamilyTreeCanvasProps {
   onAddIndependent?: () => void;
   connectPickMode?: boolean;
   onPickPerson?: (personId: string) => void;
+  onOpenRelationshipProposal?: (proposal: Proposal) => void;
 }
 
 export function FamilyTreeCanvas({
@@ -83,6 +84,7 @@ export function FamilyTreeCanvas({
   onAddIndependent,
   connectPickMode = false,
   onPickPerson,
+  onOpenRelationshipProposal,
 }: FamilyTreeCanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<PersonNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<FamilyEdgeType>([]);
@@ -199,17 +201,32 @@ export function FamilyTreeCanvas({
                       : t('relations.parent')))
               : null,
             isProposed: relationship.isProposed,
+            isProposedRejected: relationship.isProposedRejected,
+            isProposedDeletion: relationship.isProposedDeletion,
             proposalId: relationship.proposalId,
+            proposal: relationship.proposal,
             canApprove,
             onApproveProposal,
             onRejectProposal,
+            onDismissProposal,
+            onOpenProposal: onOpenRelationshipProposal,
           },
           selectable: false,
           focusable: false,
         };
       });
     },
-    [persons, relationships, showRelationships, canApprove, onApproveProposal, onRejectProposal, t],
+    [
+      persons,
+      relationships,
+      showRelationships,
+      canApprove,
+      onApproveProposal,
+      onRejectProposal,
+      onDismissProposal,
+      onOpenRelationshipProposal,
+      t,
+    ],
   );
 
   useEffect(() => {

@@ -22,7 +22,7 @@ export interface FamilyEdgeData extends Record<string, unknown> {
   canApprove?: boolean;
   onApproveProposal?: (proposalId: string) => Promise<void>;
   onRejectProposal?: (proposalId: string) => Promise<void>;
-  onDismissProposal?: (proposalId: string) => Promise<void>;
+  onDismissProposal?: (proposalId: string) => void | Promise<void>;
   onOpenProposal?: (proposal: Proposal) => void;
 }
 

@@ -1615,6 +1615,41 @@ export function App() {
     });
   };
 
+  const handleOpenRelationshipProposal = (proposal: Proposal) => {
+    let targetPerson: Person | null = null;
+    for (const change of proposal.changes ?? []) {
+      if (change.entity === 'person' && change.entityId) {
+        targetPerson = canvasPersons.find((p) => p.id === change.entityId) ?? null;
+        if (targetPerson) break;
+      }
+      if (change.entity === 'relationship' && change.payload) {
+        const payload = change.payload as Record<string, unknown>;
+        const pId =
+          typeof payload.fromPersonId === 'string'
+            ? payload.fromPersonId
+            : typeof payload.toPersonId === 'string'
+              ? payload.toPersonId
+              : null;
+        if (pId) {
+          targetPerson = canvasPersons.find((p) => p.id === pId) ?? null;
+          if (targetPerson) break;
+        }
+      }
+    }
+    if (!targetPerson && canvasPersons.length > 0) {
+      targetPerson = canvasPersons.find((p) => p.id === proposal.id) ?? canvasPersons[0];
+    }
+    if (targetPerson) {
+      setInspector({
+        person: targetPerson,
+        isDraft: false,
+        relation: null,
+        anchorPersonId: null,
+        proposal,
+      });
+    }
+  };
+
   const handleSavePerson = async (
     draft: PersonDraft,
     anchorPersonId: string | null,
@@ -2737,7 +2772,9 @@ export function App() {
       createdAt: proposal.createdAt,
       updatedAt: proposal.updatedAt,
       isProposed: true,
+      isProposedRejected: proposal.status === 'rejected',
       proposalId: proposal.id,
+      proposal,
     });
   }
 
@@ -2773,6 +2810,7 @@ export function App() {
             updatedAt: proposal.updatedAt,
             isProposed: true,
             proposalId: proposal.id,
+            proposal,
           });
         }
       }
@@ -2944,6 +2982,7 @@ export function App() {
               onRejectProposal={canApprove ? handleRejectProposal : undefined}
               onOpenPerson={handleOpenPerson}
               onDismissProposal={handleDismissProposal}
+              onOpenRelationshipProposal={handleOpenRelationshipProposal}
               onPositionChange={(personId, x, y) =>
                 setPersons((currentPersons) =>
                   currentPersons.map((person) =>
