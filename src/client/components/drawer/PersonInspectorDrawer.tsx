@@ -1081,7 +1081,16 @@ export function PersonInspectorDrawer({
                     </Field>
                   </div>
                   <div>
-                    <Field label="Birth order">
+                    <Field
+                      label="Birth order"
+                      previousValue={
+                        isFieldModified('birthOrder')
+                          ? (getPreviousField('birthOrder') === 'Empty'
+                              ? 'Auto'
+                              : `${getPreviousField('birthOrder')}`)
+                          : undefined
+                      }
+                    >
                       <select
                         value={draft.birthOrder ?? ''}
                         disabled={isFieldReadOnly}
@@ -1091,17 +1100,26 @@ export function PersonInspectorDrawer({
                             e.target.value ? Number(e.target.value) : null,
                           )
                         }
-                        className={cn(inputClass, 'px-1.5')}
+                        className={cn(
+                          inputClass,
+                          'px-1.5',
+                          isFieldModified('birthOrder') &&
+                            'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
+                        )}
                       >
-                        <option value="">Auto</option>
-                        <option value="1">1st</option>
-                        <option value="2">2nd</option>
-                        <option value="3">3rd</option>
-                        <option value="4">4th</option>
-                        <option value="5">5th</option>
-                        <option value="6">6th</option>
-                        <option value="7">7th</option>
-                        <option value="8">8th</option>
+                        <option value="">Auto (by birth date)</option>
+                        <option value="1">1st born</option>
+                        <option value="2">2nd born</option>
+                        <option value="3">3rd born</option>
+                        <option value="4">4th born</option>
+                        <option value="5">5th born</option>
+                        <option value="6">6th born</option>
+                        <option value="7">7th born</option>
+                        <option value="8">8th born</option>
+                        <option value="9">9th born</option>
+                        <option value="10">10th born</option>
+                        <option value="11">11th born</option>
+                        <option value="12">12th born</option>
                       </select>
                     </Field>
                   </div>
@@ -1580,6 +1598,7 @@ const FIELD_LABELS: Record<string, string> = {
   maidenName: 'drawer.maidenName',
   gender: 'drawer.gender',
   birthDate: 'drawer.birthDate',
+  birthOrder: 'Birth order',
   deathDate: 'drawer.deathDate',
   birthPlace: 'drawer.birthPlace',
   deathPlace: 'drawer.deathPlace',

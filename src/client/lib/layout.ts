@@ -1,4 +1,4 @@
-import type { Person, Relationship } from './types';
+import type { Person, Relationship, RelationKind, RelationshipType } from './types';
 
 export const NODE_WIDTH = 236;
 export const NODE_HEIGHT = 352;
@@ -769,4 +769,184 @@ export function computeBirthOrderMap(
   }
 
   return result;
+}
+
+export function calculateRelationPosition(
+  anchor: Person,
+  relType: RelationKind | RelationshipType | string,
+  gender: Person['gender'] | undefined,
+  placedNodes: Person[],
+  relationships: Relationship[],
+): { x: number; y: number } | null {
+  if (anchor.positionX == null || anchor.positionY == null) {
+    return null;
+  }
+
+  const anchorX = anchor.positionX;
+  const anchorY = anchor.positionY;
+  const stepX = NODE_WIDTH + 56;
+  const stepY = NODE_HEIGHT + 112;
+
+  const validPlaced = placedNodes.filter(
+    (p) => p.positionX != null && p.positionY != null,
+  );
+
+  if (relType === 'parent' || relType === 'guardian') {
+    // 1. Check if anchor already has other parents/guardians with known positions
+    const parentIds = relationships
+      .filter(
+        (r) =>
+          (r.type === 'parent' || r.type === 'guardian') &&
+          r.toPersonId === anchor.id,
+      )
+      .map((r) => r.fromPersonId);
+    const existingParents = validPlaced.filter(
+      (p) => parentIds.includes(p.id) && p.id !== anchor.id,
+    );
+
+    if (existingParents.length > 0) {
+      const targetY = existingParents[0].positionY!;
+      const parentRowNodes = validPlaced.filter(
+        (p) => Math.abs(p.positionY! - targetY) < 80,
+      );
+
+      // Find closest existing parent to anchorX
+      const refParent = existingParents.reduce((closest, p) =>
+        Math.abs(p.positionX! - anchorX) < Math.abs(closest.positionX! - anchorX)
+          ? p
+          : closest,
+      );
+      const pAnchorX = refParent.positionX!;
+      const leftCandidate = pAnchorX - stepX;
+      const rightCandidate = pAnchorX + stepX;
+
+      const isLeftOccupied = parentRowNodes.some(
+        (p) => Math.abs(p.positionX! - leftCandidate) < 200,
+      );
+      const isRightOccupied = parentRowNodes.some(
+        (p) => Math.abs(p.positionX! - rightCandidate) < 200,
+      );
+
+      const closerCandidate =
+        Math.abs(leftCandidate - anchorX) < Math.abs(rightCandidate - anchorX)
+          ? leftCandidate
+          : rightCandidate;
+      const fartherCandidate =
+        closerCandidate === leftCandidate ? rightCandidate : leftCandidate;
+      const isCloserOccupied =
+        closerCandidate === leftCandidate ? isLeftOccupied : isRightOccupied;
+      const isFartherOccupied =
+        closerCandidate === leftCandidate ? isRightOccupied : isLeftOccupied;
+
+      let targetX: number;
+      if (!isCloserOccupied) {
+        targetX = closerCandidate;
+      } else if (!isFartherOccupied) {
+        targetX = fartherCandidate;
+      } else {
+        const maxX = Math.max(...parentRowNodes.map((p) => p.positionX!));
+        targetX = maxX + stepX;
+      }
+
+      return { x: targetX, y: targetY };
+    }
+
+    // 2. Check if anchor has siblings who have parents with known positions
+    const siblingIds = relationships
+      .filter(
+        (r) =>
+          r.type === 'sibling' &&
+          (r.fromPersonId === anchor.id || r.toPersonId === anchor.id),
+      )
+      .map((r) =>
+        r.fromPersonId === anchor.id ? r.toPersonId : r.fromPersonId,
+      );
+    const sibParentIds = relationships
+      .filter(
+        (r) =>
+          (r.type === 'parent' || r.type === 'guardian') &&
+          siblingIds.includes(r.toPersonId) &&
+          r.fromPersonId !== anchor.id,
+      )
+      .map((r) => r.fromPersonId);
+    const sibParents = validPlaced.filter((p) => sibParentIds.includes(p.id));
+
+    if (sibParents.length > 0) {
+      const targetY = sibParents[0].positionY!;
+      const parentRowNodes = validPlaced.filter(
+        (p) => Math.abs(p.positionY! - targetY) < 80,
+      );
+      const maxX = Math.max(...parentRowNodes.map((p) => p.positionX!));
+      return { x: maxX + stepX, y: targetY };
+    }
+
+    return { x: anchorX, y: anchorY - stepY };
+  }
+
+  if (relType === 'child') {
+    const childIds = relationships
+      .filter(
+        (r) =>
+          (r.type === 'parent' || r.type === 'guardian') &&
+          r.fromPersonId === anchor.id,
+      )
+      .map((r) => r.toPersonId);
+    const existingChildren = validPlaced.filter(
+      (p) => childIds.includes(p.id) && p.id !== anchor.id,
+    );
+
+    if (existingChildren.length > 0) {
+      const targetY = existingChildren[0].positionY!;
+      const childRowNodes = validPlaced.filter(
+        (p) => Math.abs(p.positionY! - targetY) < 80,
+      );
+      const maxChildX = Math.max(...existingChildren.map((p) => p.positionX!));
+      const rightCandidate = maxChildX + stepX;
+      const targetX = Math.max(
+        rightCandidate,
+        ...childRowNodes
+          .filter((p) => p.positionX! >= maxChildX)
+          .map((p) => p.positionX! + stepX),
+      );
+      return { x: targetX, y: targetY };
+    }
+
+    return { x: anchorX, y: anchorY + stepY };
+  }
+
+  if (relType === 'sibling') {
+    const rowNodes = validPlaced.filter(
+      (p) => Math.abs(p.positionY! - anchorY) < 80,
+    );
+    const maxX = rowNodes.reduce(
+      (max, p) => Math.max(max, p.positionX!),
+      anchorX,
+    );
+    return { x: maxX + stepX, y: anchorY };
+  }
+
+  if (relType === 'spouse') {
+    const rowNodes = validPlaced.filter(
+      (p) => Math.abs(p.positionY! - anchorY) < 80,
+    );
+    const leftCandidate = anchorX - stepX;
+    const rightCandidate = anchorX + stepX;
+    const isLeftOccupied = rowNodes.some(
+      (p) => Math.abs(p.positionX! - leftCandidate) < 200,
+    );
+    const isRightOccupied = rowNodes.some(
+      (p) => Math.abs(p.positionX! - rightCandidate) < 200,
+    );
+
+    if (!isRightOccupied) {
+      return { x: rightCandidate, y: anchorY };
+    }
+    if (!isLeftOccupied) {
+      return { x: leftCandidate, y: anchorY };
+    }
+    const maxX = Math.max(...rowNodes.map((p) => p.positionX!), anchorX);
+    return { x: maxX + stepX, y: anchorY };
+  }
+
+  return { x: anchorX, y: anchorY };
 }

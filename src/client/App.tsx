@@ -34,7 +34,12 @@ import {
   saveGuestHistory,
   type GuestHistoryEntry,
 } from './lib/guestHistory';
-import { NODE_HEIGHT, NODE_WIDTH, layoutPersons } from './lib/layout';
+import {
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  layoutPersons,
+  calculateRelationPosition,
+} from './lib/layout';
 import type {
   AdminPermissions,
   AppConfig,
@@ -441,6 +446,9 @@ export function App() {
   );
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [myProposals, setMyProposals] = useState<Proposal[]>([]);
+  const [proposalPositions, setProposalPositions] = useState<
+    Record<string, { x: number; y: number }>
+  >({});
   const [role, setRole] = useState<LineageRole>(() => cachedInitial?.role ?? null);
   const [permissions, setPermissions] = useState<AdminPermissions>(
     () => cachedInitial?.permissions ?? NO_PERMISSIONS,
@@ -651,6 +659,9 @@ export function App() {
   );
 
   const loadTreeData = useCallback(async (lineageId: string) => {
+    if (lastLoadedTreeIdRef.current !== lineageId) {
+      setProposalPositions({});
+    }
     lastLoadedTreeIdRef.current = lineageId;
     const data = await api.getTree(lineageId);
     setPersons(data.persons);
@@ -1234,63 +1245,16 @@ export function App() {
     const draftGender: Person['gender'] = gender ?? 'unknown';
     const anchorX = anchor.positionX ?? 0;
     const anchorY = anchor.positionY ?? 0;
-    const rowNodes = persons.filter(
-      (person) =>
-        person.id !== anchor.id &&
-        person.positionY != null &&
-        Math.abs(person.positionY - anchorY) < 1,
-    );
-    const rightmostX = rowNodes.reduce(
-      (rightmost, person) =>
-        Math.max(rightmost, person.positionX ?? anchorX),
-      anchorX,
-    );
 
-    let draftX = anchorX;
-    let draftY = anchorY;
-
-    if (relation === 'sibling') {
-      draftY = anchorY;
-      draftX = rightmostX + NODE_WIDTH + 56;
-    } else if (relation === 'spouse') {
-      draftY = anchorY;
-      const hasNodeOnRight = rowNodes.some(
-        (person) => (person.positionX ?? 0) > anchorX,
-      );
-      draftX = hasNodeOnRight
-        ? anchorX - (NODE_WIDTH + 56)
-        : anchorX + (NODE_WIDTH + 56);
-    } else if (relation === 'child') {
-      draftY = anchorY + NODE_HEIGHT + 112;
-      const childIds = relationships
-        .filter(
-          (relationship) =>
-            relationship.type === 'parent' &&
-            relationship.fromPersonId === anchor.id,
-        )
-        .map((relationship) => relationship.toPersonId);
-      const childrenOnRow = persons.filter(
-        (person) =>
-          childIds.includes(person.id) &&
-          person.positionY != null &&
-          Math.abs(person.positionY - draftY) < 1,
-      );
-      if (childrenOnRow.length > 0) {
-        const rightmostChildX = childrenOnRow.reduce(
-          (rightmost, person) =>
-            Math.max(rightmost, person.positionX ?? anchorX),
-          anchorX,
-        );
-        draftX = rightmostChildX + NODE_WIDTH + 56;
-      } else {
-        draftX = anchorX;
-      }
-    } else if (relation === 'parent') {
-      draftY = anchorY - (NODE_HEIGHT + 112);
-      const offset =
-        draftGender === 'male' ? -100 : draftGender === 'female' ? 100 : 0;
-      draftX = anchorX + offset;
-    }
+    const calculatedPos = calculateRelationPosition(
+      anchor,
+      relation,
+      draftGender,
+      persons,
+      relationships,
+    );
+    const draftX = calculatedPos?.x ?? anchorX;
+    const draftY = calculatedPos?.y ?? anchorY;
 
     const draftPerson: Person = {
       id: `draft-${crypto.randomUUID()}`,
@@ -1687,6 +1651,7 @@ export function App() {
         deathPlace: draft.deathPlace || null,
         bio: draft.bio || null,
         photoKey: draft.photoKey,
+        birthOrder: draft.birthOrder ?? null,
         positionX: null,
         positionY: null,
         createdBy: user?.id ?? 'demo-user',
@@ -1844,6 +1809,7 @@ export function App() {
                 deathPlace: draft.deathPlace || null,
                 bio: draft.bio || null,
                 photoKey: draft.photoKey,
+                birthOrder: draft.birthOrder ?? null,
                 updatedAt: now,
               }
             : existing,
@@ -1867,6 +1833,7 @@ export function App() {
       'maidenNameAlt',
       'gender',
       'birthDate',
+      'birthOrder',
       'deathDate',
       'birthPlace',
       'deathPlace',
@@ -2880,33 +2847,28 @@ export function App() {
         isRecord(relation) && typeof relation.type === 'string'
           ? relation.type
           : 'child';
-      let posX: number | null = null;
-      let posY: number | null = null;
-      if (
-        anchor &&
-        anchor.positionX != null &&
-        anchor.positionY != null
-      ) {
-        const anchorX = anchor.positionX;
-        const anchorY = anchor.positionY;
-        if (relType === 'sibling' || relType === 'spouse') {
-          posY = anchorY;
-          const rowNodes = persons.filter(
-            (person) =>
-              person.positionY != null &&
-              Math.abs(person.positionY - anchorY) < 100,
-          );
-          const maxX = rowNodes.reduce(
-            (max, person) => Math.max(max, person.positionX ?? anchorX),
-            anchorX,
-          );
-          posX = maxX + 236 + 56;
-        } else if (relType === 'child') {
-          posY = anchorY + 352 + 112;
-          posX = anchorX;
-        } else if (relType === 'parent') {
-          posY = anchorY - (352 + 112);
-          posX = anchorX;
+      const savedPos = proposalPositions[proposal.id];
+      let posX: number | null = savedPos?.x ?? null;
+      let posY: number | null = savedPos?.y ?? null;
+
+      if (posX == null && typeof payload.positionX === 'number') {
+        posX = payload.positionX;
+      }
+      if (posY == null && typeof payload.positionY === 'number') {
+        posY = payload.positionY;
+      }
+
+      if ((posX == null || posY == null) && anchor) {
+        const calculated = calculateRelationPosition(
+          anchor,
+          relType,
+          genderOf(payload.gender),
+          persons,
+          relationships,
+        );
+        if (calculated) {
+          if (posX == null) posX = calculated.x;
+          if (posY == null) posY = calculated.y;
         }
       }
       return {
@@ -2983,12 +2945,30 @@ export function App() {
     for (const change of proposal.changes ?? []) {
       if (change.entity === 'relationship' && change.action === 'create') {
         const payload = (change.payload ?? {}) as Record<string, unknown>;
-        const fromPersonId =
+        let fromPersonId =
           typeof payload.fromPersonId === 'string'
             ? payload.fromPersonId
             : null;
-        const toPersonId =
+        let toPersonId =
           typeof payload.toPersonId === 'string' ? payload.toPersonId : null;
+        if (fromPersonId && fromPersonId.startsWith('temp:')) {
+          const match = proposal.changes?.find(
+            (c) =>
+              c.entity === 'person' &&
+              (c.entityId === fromPersonId ||
+                (c.payload as Record<string, unknown>)?.tempId === fromPersonId),
+          );
+          if (match) fromPersonId = proposal.id;
+        }
+        if (toPersonId && toPersonId.startsWith('temp:')) {
+          const match = proposal.changes?.find(
+            (c) =>
+              c.entity === 'person' &&
+              (c.entityId === toPersonId ||
+                (c.payload as Record<string, unknown>)?.tempId === toPersonId),
+          );
+          if (match) toPersonId = proposal.id;
+        }
         const type = (typeof payload.type === 'string'
           ? payload.type
           : 'parent') as RelationshipType;
@@ -3026,12 +3006,30 @@ export function App() {
     for (const change of proposal.changes ?? []) {
       if (change.entity === 'relationship' && change.action === 'create') {
         const payload = (change.payload ?? {}) as Record<string, unknown>;
-        const fromPersonId =
+        let fromPersonId =
           typeof payload.fromPersonId === 'string'
             ? payload.fromPersonId
             : null;
-        const toPersonId =
+        let toPersonId =
           typeof payload.toPersonId === 'string' ? payload.toPersonId : null;
+        if (fromPersonId && fromPersonId.startsWith('temp:')) {
+          const match = proposal.changes?.find(
+            (c) =>
+              c.entity === 'person' &&
+              (c.entityId === fromPersonId ||
+                (c.payload as Record<string, unknown>)?.tempId === fromPersonId),
+          );
+          if (match) fromPersonId = proposal.id;
+        }
+        if (toPersonId && toPersonId.startsWith('temp:')) {
+          const match = proposal.changes?.find(
+            (c) =>
+              c.entity === 'person' &&
+              (c.entityId === toPersonId ||
+                (c.payload as Record<string, unknown>)?.tempId === toPersonId),
+          );
+          if (match) toPersonId = proposal.id;
+        }
         const type = (typeof payload.type === 'string'
           ? payload.type
           : 'parent') as RelationshipType;
@@ -3293,8 +3291,6 @@ export function App() {
         onAutoAlign={() => setAutoAlignSignal((value) => value + 1)}
         showRelationships={showRelationships}
         onToggleRelationships={() => setShowRelationships((value) => !value)}
-        showBirthOrder={showBirthOrder}
-        onToggleBirthOrder={() => setShowBirthOrder((value) => !value)}
         nameDisplayMode={nameDisplayMode}
         onNameDisplayChange={setNameDisplayMode}
         onShare={() => setShareOpen(true)}
@@ -3385,16 +3381,18 @@ export function App() {
               onDismissProposal={handleDismissProposal}
               onOpenRelationshipProposal={handleOpenRelationshipProposal}
               onUpdateBirthOrder={handleUpdateBirthOrder}
-              onPositionChange={(personId, x, y) =>
+              onPositionChange={(personId, x, y) => {
+                setProposalPositions((prev) => ({ ...prev, [personId]: { x, y } }));
                 setPersons((currentPersons) =>
                   currentPersons.map((person) =>
                     person.id === personId
                       ? { ...person, positionX: x, positionY: y }
                       : person,
                   ),
-                )
-              }
-              onPositionsChange={(positions) =>
+                );
+              }}
+              onPositionsChange={(positions) => {
+                setProposalPositions((prev) => ({ ...prev, ...positions }));
                 setPersons((currentPersons) =>
                   currentPersons.map((person) => {
                     const position = positions[person.id];
@@ -3406,8 +3404,8 @@ export function App() {
                         }
                       : person;
                   }),
-                )
-              }
+                );
+              }}
             />
           )
         ) : (

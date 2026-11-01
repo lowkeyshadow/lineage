@@ -23,7 +23,19 @@ const LINEAGE_PATH_PREFIXES = ['/l/', '/tree/', '/p/'];
 const app = new Hono<AppEnv>();
 
 app.use('*', logger());
-app.use('*', secureHeaders({ crossOriginResourcePolicy: 'cross-origin' }));
+app.use('*', async (c, next) => {
+  const url = new URL(c.req.url);
+  const isPublicMedia =
+    url.pathname.startsWith('/api/media/') ||
+    /^\/api\/lineages\/[^/]+\/cover/.test(url.pathname);
+
+  if (isPublicMedia) {
+    return next();
+  }
+  return secureHeaders({
+    crossOriginResourcePolicy: 'cross-origin',
+  })(c, next);
+});
 app.use('*', async (c, next) => {
   const url = new URL(c.req.url);
   const isApi = url.pathname.startsWith('/api/');

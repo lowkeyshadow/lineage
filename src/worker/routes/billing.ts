@@ -32,17 +32,25 @@ billing.post('/user/plan', async (c) => {
     });
   }
 
+  // Gating invariant: self-service direct upgrades without payment gateway are disabled
+  if (plan === 'pro' || plan === 'patron') {
+    throw new HTTPException(403, {
+      message: 'Direct paid upgrades are disabled. Payment checkout integration is in progress.',
+    });
+  }
+
   const planLimits = getPlanLimits(plan);
 
   const now = Date.now();
   let planExpiresAt: Date | null = null;
-  if (plan === 'patron') {
+  const targetPlan = plan as string;
+  if (targetPlan === 'patron') {
     const base =
       user.planExpiresAt && user.planExpiresAt.getTime() > now
         ? user.planExpiresAt.getTime()
         : now;
     planExpiresAt = new Date(base + 10 * 365.25 * 24 * 60 * 60 * 1000);
-  } else if (plan === 'pro') {
+  } else if (targetPlan === 'pro') {
     const base =
       user.planExpiresAt && user.planExpiresAt.getTime() > now
         ? user.planExpiresAt.getTime()

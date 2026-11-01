@@ -59,6 +59,13 @@ export function PricingPage({
 
   const handleUpgrade = async (tier: PlanTier) => {
     if (tier === currentPlan) return;
+    if (tier === 'pro' || tier === 'patron') {
+      setMessage({
+        type: 'error',
+        text: 'Payment checkout integration is currently in progress. Direct plan upgrades are disabled.',
+      });
+      return;
+    }
     if (!user) {
       onSignIn?.();
       return;
@@ -261,6 +268,15 @@ export function PricingPage({
                     >
                       Current plan
                     </button>
+                  ) : isPatron || isPro ? (
+                    <button
+                      type="button"
+                      disabled
+                      className="w-full rounded-full border border-ink/15 bg-ink/5 py-2.5 text-sm font-medium text-ink/40 dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-zinc-500 cursor-not-allowed"
+                      title="Payment checkout integration is in progress"
+                    >
+                      Checkout Coming Soon
+                    </button>
                   ) : (
                     <button
                       type="button"
@@ -268,20 +284,9 @@ export function PricingPage({
                       data-ml-goal="pricing_cta"
                       data-ml-goal-plan={tier}
                       disabled={loading === tier}
-                      className={cn(
-                        'w-full rounded-full py-2.5 text-sm font-semibold transition',
-                        isHighlighted
-                          ? 'bg-sepia text-parchment shadow-lg shadow-sepia/20 hover:bg-sepia/90 dark:bg-sepia dark:shadow-black/40'
-                          : 'border border-ink/15 bg-white text-ink hover:bg-ink/5 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700',
-                      )}
+                      className="w-full rounded-full py-2.5 text-sm font-semibold transition border border-ink/15 bg-white text-ink hover:bg-ink/5 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700"
                     >
-                      {loading === tier
-                        ? 'Updating…'
-                        : isPatron
-                          ? 'Get 10-Year Archival ($40)'
-                          : isPro
-                            ? 'Upgrade to Pro ($5/year)'
-                            : 'Downgrade to Free'}
+                      {loading === tier ? 'Updating…' : 'Switch to Free'}
                     </button>
                   )}
                 </div>
