@@ -29,6 +29,7 @@ import { cn, initials } from '../lib/utils';
 
 interface NavbarProps {
   user: User | null;
+  authChecking?: boolean;
   lineages: Lineage[];
   current: Lineage | null;
   route?: 'landing' | 'home' | 'tree' | 'pricing';
@@ -65,6 +66,7 @@ interface NavbarProps {
 
 export function Navbar({
   user,
+  authChecking = false,
   lineages,
   current,
   route,
@@ -737,6 +739,8 @@ export function Navbar({
                   </span>
                 )}
               </button>
+            ) : authChecking ? (
+              <div className="h-8 w-20 rounded-full bg-ink/5 dark:bg-zinc-800/60 animate-pulse" />
             ) : (
               <div className="flex items-center gap-1.5">
                 {onGoPricing && (
@@ -855,6 +859,8 @@ export function Navbar({
                 </div>
               )}
             </div>
+          ) : authChecking ? (
+            <div className="h-8 w-16 rounded-full bg-ink/5 dark:bg-zinc-800/60 animate-pulse" />
           ) : (
             <button
               type="button"
@@ -1255,6 +1261,8 @@ export function Navbar({
                       <span>{t('common.signOut')}</span>
                     </button>
                   </div>
+                ) : authChecking ? (
+                  <div className="h-10 w-full rounded-xl bg-ink/5 dark:bg-zinc-800/60 animate-pulse" />
                 ) : (
                   <div className="space-y-1.5 pt-1">
                     <button

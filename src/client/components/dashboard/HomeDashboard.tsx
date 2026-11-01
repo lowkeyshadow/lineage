@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   LayoutGrid,
+  Loader2,
   LogIn,
   Plus,
   Share2,
@@ -14,6 +15,7 @@ import { getPhotoUrl } from '../../lib/utils';
 
 interface HomeDashboardProps {
   user: User | null;
+  authChecking?: boolean;
   lineages: Lineage[];
   guestHistory: GuestHistoryEntry[];
   onStartLineage: () => void;
@@ -203,6 +205,7 @@ function GuestHistoryCard({
 
 export function HomeDashboard({
   user,
+  authChecking = false,
   lineages,
   guestHistory,
   onStartLineage,
@@ -285,6 +288,23 @@ export function HomeDashboard({
                 </div>
               )}
             </section>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (authChecking) {
+    return (
+      <div className="flex h-full flex-col overflow-hidden bg-parchment text-ink dark:bg-[#090909] dark:text-zinc-100">
+        <main className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-5xl px-4 py-10">
+            <div className="flex h-64 items-center justify-center">
+              <div className="flex flex-col items-center gap-3 text-ink/50 dark:text-zinc-400">
+                <Loader2 className="h-6 w-6 animate-spin text-sepia" />
+                <p className="text-xs uppercase tracking-[0.24em]">{t('common.loading')}</p>
+              </div>
+            </div>
           </div>
         </main>
       </div>

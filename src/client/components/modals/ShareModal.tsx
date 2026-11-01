@@ -85,9 +85,13 @@ export function ShareModal({
     return null;
   }
 
+  const shareTimestamp = lineage.updatedAt
+    ? new Date(lineage.updatedAt).getTime()
+    : Date.now();
+
   const publicUrl =
     typeof window !== 'undefined'
-      ? `${window.location.origin}/l/${lineage.id}`
+      ? `${window.location.origin}/l/${lineage.id}?v=${shareTimestamp}`
       : '';
 
   const cover = localCoverPreview ?? getPhotoUrl(lineage.coverImageKey);

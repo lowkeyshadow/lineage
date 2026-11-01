@@ -294,6 +294,51 @@ function setTreeInCache(
   }
 }
 
+const USER_CACHE_KEY = 'lineage_user_cache';
+const LINEAGES_CACHE_KEY = 'lineage_list_cache';
+
+function getCachedUser(): User | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(USER_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as User) : null;
+  } catch {
+    return null;
+  }
+}
+
+function setCachedUser(user: User | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (user) {
+      localStorage.setItem(USER_CACHE_KEY, JSON.stringify(user));
+    } else {
+      localStorage.removeItem(USER_CACHE_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function getCachedLineages(): Lineage[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = sessionStorage.getItem(LINEAGES_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as Lineage[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function setCachedLineages(lineages: Lineage[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    sessionStorage.setItem(LINEAGES_CACHE_KEY, JSON.stringify(lineages));
+  } catch {
+    // ignore
+  }
+}
+
 function getMyProposalsKey(
   lineageId: string,
   userId: string | null,
@@ -384,8 +429,9 @@ export function App() {
   const [route, setRoute] = useState<AppRoute>(initialRouteInfo.current.route);
   const [guestHistory, setGuestHistory] = useState<GuestHistoryEntry[]>(() => getGuestHistory());
   const [config, setConfig] = useState<AppConfig | null>(null);
-  const [user, setUser] = useState<User | null>(null);
-  const [lineages, setLineages] = useState<Lineage[]>([]);
+  const [user, setUser] = useState<User | null>(() => getCachedUser());
+  const [authChecking, setAuthChecking] = useState<boolean>(true);
+  const [lineages, setLineages] = useState<Lineage[]>(() => getCachedLineages());
   const [current, setCurrent] = useState<Lineage | null>(() => cachedInitial?.lineage ?? null);
   const [persons, setPersons] = useState<Person[]>(() => cachedInitial?.persons ?? []);
   const [relationships, setRelationships] = useState<Relationship[]>(
@@ -436,12 +482,19 @@ export function App() {
   const [planComparisonOpen, setPlanComparisonOpen] = useState(false);
 
   const handlePlanChange = useCallback(async (updatedUser?: User) => {
-    if (updatedUser) setUser(updatedUser);
+    if (updatedUser) {
+      setUser(updatedUser);
+      setCachedUser(updatedUser);
+    }
     try {
       const me = await api.getMe();
-      if (me.user) setUser(me.user);
+      if (me.user) {
+        setUser(me.user);
+        setCachedUser(me.user);
+      }
       const list = await api.listLineages();
       setLineages(list.lineages);
+      setCachedLineages(list.lineages);
       if (current) {
         const updatedCurrent = list.lineages.find((l) => l.id === current.id);
         if (updatedCurrent) setCurrent(updatedCurrent);
@@ -702,7 +755,10 @@ export function App() {
         if (cancelled) return;
         setConfig(configResult);
         setUser(meResult.user);
+        setCachedUser(meResult.user);
         setLineages(meResult.user ? listResult.lineages : []);
+        setCachedLineages(meResult.user ? listResult.lineages : []);
+        setAuthChecking(false);
 
         const signupParam = new URLSearchParams(window.location.search).get(
           'signup',
@@ -836,7 +892,10 @@ export function App() {
           setNotice({ kind: 'error', text: errorMessage(error) });
         }
       } finally {
-        if (!cancelled) setBooting(false);
+        if (!cancelled) {
+          setBooting(false);
+          setAuthChecking(false);
+        }
       }
     })();
     return () => {
@@ -1043,6 +1102,8 @@ export function App() {
     try {
       const result = await api.devLogin();
       setUser(result.user);
+      setCachedUser(result.user);
+      setAuthChecking(false);
       window.minilytics?.('identify', {
         user_id: result.user.id,
         email: result.user.email,
@@ -1051,12 +1112,14 @@ export function App() {
       window.minilytics?.('goal', 'signup_completed');
       const list = await api.listLineages();
       setLineages(list.lineages);
+      setCachedLineages(list.lineages);
 
       if (getGuestHistory().length > 0) {
         const guestItems = getGuestHistory();
         await Promise.all(guestItems.map(item => api.getTree(item.id).catch(() => null)));
         const refreshed = await api.listLineages().catch(() => ({ lineages: [] }));
         setLineages(refreshed.lineages);
+        setCachedLineages(refreshed.lineages);
         clearGuestHistory();
         setGuestHistory([]);
       }
@@ -1076,7 +1139,10 @@ export function App() {
     try {
       await api.logout();
       setUser(null);
+      setCachedUser(null);
       setLineages([]);
+      setCachedLineages([]);
+      setAuthChecking(false);
       if (!demoMode) {
         setCurrent(null);
         lastLoadedTreeIdRef.current = null;
@@ -2753,6 +2819,7 @@ export function App() {
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-parchment text-ink dark:bg-[#090909] dark:text-zinc-100">
       <Navbar
         user={user}
+        authChecking={authChecking}
         lineages={lineages}
         current={current}
         route={route}
@@ -2827,6 +2894,7 @@ export function App() {
         ) : route === 'home' ? (
           <HomeDashboard
             user={user}
+            authChecking={authChecking}
             lineages={lineages}
             guestHistory={guestHistory}
             onStartLineage={() => {
@@ -2904,6 +2972,7 @@ export function App() {
         ) : (
           <Landing
             signedIn={Boolean(user)}
+            authChecking={authChecking}
             guestHistoryCount={guestHistory.length}
             canDevSignIn={(config?.environment ?? 'production') !== 'production'}
             onCreateLineage={() => {
@@ -3109,6 +3178,7 @@ function EmptyTree({
 
 function Landing({
   signedIn,
+  authChecking = false,
   guestHistoryCount = 0,
   canDevSignIn,
   onCreateLineage,
@@ -3118,6 +3188,7 @@ function Landing({
   onDevSignIn,
 }: {
   signedIn: boolean;
+  authChecking?: boolean;
   guestHistoryCount?: number;
   canDevSignIn: boolean;
   onCreateLineage: () => void;
@@ -3165,7 +3236,7 @@ function Landing({
                     : t('landing.goToDashboard')}
               </button>
             )}
-            {!signedIn && (
+            {!signedIn && !authChecking && (
               <button
                 type="button"
                 onClick={onSignIn}
@@ -3177,7 +3248,7 @@ function Landing({
               </button>
             )}
           </div>
-          {!signedIn && (
+          {!signedIn && !authChecking && (
             <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-ink/45 dark:text-zinc-500">
               <span>{t('landing.wantToSave')}</span>
               <button
