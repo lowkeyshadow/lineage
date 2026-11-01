@@ -99,12 +99,13 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 
 ### Lineage Export Architecture & Formats
 - **Canonical Trigger in Profile Bar**: Export is accessible via the user profile menu dropdown (`Export lineage` with `GEDCOM / SVG` badge) whenever viewing an active tree (`current`). For unauthenticated visitors viewing a tree, an Export button is surfaced directly in the canvas toolbar.
-- **Export Modal (`ExportModal.tsx`)**: Provides 4 instant download formats:
-  1. **Standard GEDCOM 5.5.1 (`.ged`)**: Universal genealogy interchange format for Ancestry, MyHeritage, FamilySearch, Gramps, and RootsMagic with full individuals (`INDI`), family structures (`FAM`), vital events, and notes.
-  2. **High-Res Vector SVG (`.svg`)**: Full vector graphic representation of the tree layout for 4K prints and archival viewing.
-  3. **Lineage JSON Backup (`.json`)**: Portable structured backup containing lineage metadata, relatives with canvas coordinates, and family relationships.
-  4. **Spreadsheet CSV (`.csv`)**: Tabular export of all relatives, dates, birth/death places, and biographies.
-- **Plan Equality**: Included for both Free and Pro plans without quotas or locks.
+- **Export Modal (`ExportModal.tsx`)**: Provides 5 instant download formats:
+  1. **Standard GEDCOM 5.5.1 (`.ged`)**: Universal genealogy interchange format for Ancestry, MyHeritage, FamilySearch, Gramps, and RootsMagic with full individuals (`INDI`), family structures (`FAM`), vital events, and notes. (Free & Pro)
+  2. **High-Res Vector SVG (`.svg`)**: Full vector graphic representation of the tree layout for 4K prints and archival viewing without watermarks. (Free & Pro)
+  3. **Lineage JSON Backup (`.json`)**: Portable structured backup containing lineage metadata, relatives with canvas coordinates, and family relationships. (Free & Pro)
+  4. **Spreadsheet CSV (`.csv`)**: Tabular export of all relatives, dates, birth/death places, and biographies. (Free & Pro)
+  5. **Bulk Media & Photo Archive (`.zip`)**: Packaged archive of all original high-resolution ancestor portraits and metadata. Gated strictly to **Pro** to preserve edge media storage and egress bandwidth.
+- **Export Gating Policy**: Pure data portability (GEDCOM, SVG, JSON, CSV) is completely free without watermarks; only resource-intensive bulk media packaging (.zip) is gated to Pro ($5/year).
 
 ---
 
@@ -299,7 +300,8 @@ To guarantee sustainable edge compute, prevent resource depletion, and provide t
 | **Max Relatives per Lineage** | **500 relatives** | **10,000 relatives** |
 | **Max Collaborators per Lineage** | **5 collaborators** | **50 collaborators** |
 | **Max Pending Proposals Cap** | **50 proposals** | **300 proposals** |
-| **Export Formats** | High-Res 4K Vector PDF + GEDCOM | High-Res 4K Vector PDF + GEDCOM |
+| **Export Formats (Data Portability)** | GEDCOM 5.5.1, 4K Vector SVG, JSON, CSV (Watermark-free) | GEDCOM 5.5.1, 4K Vector SVG, JSON, CSV (Watermark-free) |
+| **Bulk Media Archive Export (.zip)** | Pro only | **✓ Included** (Original photos + manifest zip) |
 | **Dual-Language & Multi-Script** | Included | Included |
 | **Audit Log & Revisions** | Lifetime immutable revision log | Lifetime immutable revision log |
 

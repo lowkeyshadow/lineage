@@ -14,6 +14,7 @@ export interface PlanLimits {
   maxPendingProposals: number;
   gedcomExport: boolean;
   highResExport: boolean;
+  bulkMediaExport: boolean;
 }
 
 export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
@@ -31,6 +32,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     maxPendingProposals: 50, // generous backlog
     gedcomExport: true,
     highResExport: true,
+    bulkMediaExport: false,
   },
   pro: {
     tier: 'pro',
@@ -46,6 +48,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     maxPendingProposals: 300,
     gedcomExport: true,
     highResExport: true,
+    bulkMediaExport: true,
   },
   patron: {
     tier: 'patron',
@@ -61,6 +64,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     maxPendingProposals: 500,
     gedcomExport: true,
     highResExport: true,
+    bulkMediaExport: true,
   },
 };
 

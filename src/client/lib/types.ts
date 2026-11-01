@@ -18,6 +18,7 @@ export interface PlanLimits {
   maxPendingProposals: number;
   gedcomExport: boolean;
   highResExport: boolean;
+  bulkMediaExport: boolean;
 }
 
 export interface User {

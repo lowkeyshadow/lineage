@@ -94,12 +94,13 @@ export function PricingPage({
       maxPendingProposals: 50,
       gedcomExport: true,
       highResExport: true,
+      bulkMediaExport: false,
     },
     pro: {
       tier: 'pro',
       name: 'Pro',
       badge: 'Best Value',
-      tagline: '5 GB archival media storage, expanded trees, and high-resolution exports.',
+      tagline: '5 GB archival media storage, expanded trees, and bulk photo zip exports.',
       priceYearly: 5,
       maxLineages: 25,
       storageLimitBytes: 5368709120, // 5 GB
@@ -108,6 +109,7 @@ export function PricingPage({
       maxPendingProposals: 300,
       gedcomExport: true,
       highResExport: true,
+      bulkMediaExport: true,
     },
   };
 
@@ -219,6 +221,7 @@ export function PricingPage({
                   <FeatureItem label="GEDCOM export" supported={plan.gedcomExport} />
                   <FeatureItem label="High-res 4K vector PDF export" supported={plan.highResExport} />
                   <FeatureItem label="Lifetime revision log & rollback" supported={true} />
+                  <FeatureItem label="Bulk media & photo archive (.zip)" supported={plan.bulkMediaExport} highlight={isPro} />
                 </div>
 
                 <div className="mt-auto pt-8">
@@ -288,6 +291,7 @@ export function PricingPage({
                 <ComparisonRow label="Cloudflare R2 & D1 Edge" values={['✓ Included', '✓ Included']} />
                 <ComparisonRow label="GEDCOM import / export" values={['✓ Included', '✓ Included']} />
                 <ComparisonRow label="High-res 4K vector export" values={['✓ Included', '✓ Included']} />
+                <ComparisonRow label="Bulk media archive (.zip)" values={['✕', '✓ Included']} positive={[false, true]} />
                 <ComparisonRow label="Revision log & rollback" values={['Lifetime full history', 'Lifetime full history']} />
               </tbody>
             </table>
@@ -372,7 +376,7 @@ function FaqSection() {
     },
     {
       q: 'What do I get with Pro for $5/year?',
-      a: 'Pro unlocks 5 GB of media storage (enough for ~25,000 photos), up to 25 lineages, 10,000 relatives per tree, 50 collaborators, 300 pending proposals, and lifetime immutable revision logs.',
+      a: 'Pro unlocks 5 GB of media storage (enough for ~25,000 photos), up to 25 lineages, 10,000 relatives per tree, 50 collaborators, 300 pending proposals, and bulk media photo archive (.zip) exports.',
     },
     {
       q: 'How does the storage quota work?',

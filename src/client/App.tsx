@@ -2688,6 +2688,11 @@ export function App() {
         lineage={current}
         persons={canvasPersons}
         relationships={canvasRelationships}
+        user={user}
+        onUpgradePlan={() => {
+          setExportOpen(false);
+          setPlanComparisonOpen(true);
+        }}
       />
 
       {showAdmins && (

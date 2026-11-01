@@ -271,7 +271,7 @@ export function Navbar({
                     className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-ink/70 hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    <span>Create new lineage</span>
+                    <span>{t('navbar.createLineage')}</span>
                   </button>
 
                   <button
@@ -283,7 +283,7 @@ export function Navbar({
                     className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-ink/70 hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                   >
                     <Home className="h-3.5 w-3.5" />
-                    <span>All lineages (Dashboard)</span>
+                    <span>{t('navbar.dashboard')}</span>
                   </button>
                 </div>
               )}
@@ -655,7 +655,7 @@ export function Navbar({
                     }}
                     className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 sm:hidden"
                   >
-                    <ShieldCheck className="h-3.5 w-3.5" /> Manage members & roles
+                    <ShieldCheck className="h-3.5 w-3.5" /> {t('navbar.manageMembers')}
                   </button>
                 )}
                 {onGoPricing && (
@@ -670,7 +670,7 @@ export function Navbar({
                   >
                     <span className="flex items-center gap-2">
                       <Sparkles className="h-3.5 w-3.5 text-sepia" />
-                      <span>Plans & pricing</span>
+                      <span>{t('navbar.plansAndPricing')}</span>
                     </span>
                     <span className="rounded-full bg-sepia/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-sepia dark:text-sepia-300">
                       {user.plan ?? 'free'}
@@ -685,7 +685,7 @@ export function Navbar({
                   }}
                   className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
                 >
-                  <LogOut className="h-3.5 w-3.5" /> Sign out
+                  <LogOut className="h-3.5 w-3.5" /> {t('common.signOut')}
                 </button>
               </div>
             </div>

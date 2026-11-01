@@ -188,6 +188,10 @@ export function PlanComparisonModal({
                     <span className="font-medium text-ink dark:text-zinc-200">{plan.gedcomExport ? '✓ Included' : '✕'}</span>
                   </div>
                   <div className="flex items-center justify-between">
+                    <span className="text-ink/60 dark:text-zinc-400">Photo archive (.zip)</span>
+                    <span className="font-medium text-ink dark:text-zinc-200">{plan.bulkMediaExport ? '✓ Included' : '✕ Pro only'}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
                     <span className="text-ink/60 dark:text-zinc-400">Audit log & history</span>
                     <span className="font-medium text-ink dark:text-zinc-200">Lifetime</span>
                   </div>
@@ -248,6 +252,7 @@ function buildFallbackPlan(tier: PlanTier): PlanLimits {
       maxPendingProposals: 50,
       gedcomExport: true,
       highResExport: true,
+      bulkMediaExport: false,
     },
     pro: {
       tier: 'pro',
@@ -262,6 +267,7 @@ function buildFallbackPlan(tier: PlanTier): PlanLimits {
       maxPendingProposals: 300,
       gedcomExport: true,
       highResExport: true,
+      bulkMediaExport: true,
     },
   };
   return fallback[tier];

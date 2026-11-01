@@ -1,5 +1,7 @@
+import JSZip from 'jszip';
 import { layoutFamilyTree } from './layout';
 import type { Lineage, Person, Relationship } from './types';
+import { getPhotoUrl } from './utils';
 
 const MONTHS = [
   'JAN',
@@ -458,7 +460,6 @@ export function generateSvg(
   <g id="persons">
     ${nodes.join('\n    ')}
   </g>
-  <text x="${width - 32}" y="${height - 20}" text-anchor="end" font-family="Georgia, serif" font-size="11" fill="#a08c6b">Exported by Lineage</text>
 </svg>`;
 }
 
@@ -469,6 +470,11 @@ export function downloadFile(
 ): void {
   if (typeof document === 'undefined') return;
   const blob = new Blob([content], { type: mimeType });
+  downloadBlob(blob, filename);
+}
+
+export function downloadBlob(blob: Blob, filename: string): void {
+  if (typeof document === 'undefined') return;
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -477,5 +483,77 @@ export function downloadFile(
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function generateMediaArchiveZip(
+  lineage: Lineage,
+  persons: Person[],
+  relationships: Relationship[],
+  onProgress?: (status: string) => void,
+): Promise<Blob> {
+  const zip = new JSZip();
+
+  // 1. Add core data exports
+  onProgress?.('Generating genealogical records…');
+  zip.file(`${lineage.name.replace(/[^a-z0-9_-]+/gi, '_')}.ged`, generateGedcom(lineage, persons, relationships));
+  zip.file('lineage.json', generateJson(lineage, persons, relationships));
+  zip.file('relatives.csv', generateCsv(persons));
+  zip.file('tree.svg', generateSvg(lineage, persons, relationships));
+
+  // 2. Collect photos
+  const photosFolder = zip.folder('photos');
+  const personsWithPhotos = persons.filter((p) => Boolean(p.photoKey));
+  const photoManifest: Array<{ personId: string; name: string; filename: string }> = [];
+
+  let count = 0;
+  for (const person of personsWithPhotos) {
+    count++;
+    onProgress?.(`Archiving portraits (${count}/${personsWithPhotos.length})…`);
+    const photoUrl = getPhotoUrl(person.photoKey);
+    if (!photoUrl) continue;
+
+    const safeName = person.name.replace(/[^a-z0-9_-]+/gi, '_') || 'person';
+    const filename = `${safeName}_${person.id.slice(0, 8)}.webp`;
+
+    try {
+      if (photoUrl.startsWith('data:')) {
+        // Base64 data URL
+        const commaIndex = photoUrl.indexOf(',');
+        if (commaIndex > -1) {
+          const base64Data = photoUrl.slice(commaIndex + 1);
+          photosFolder?.file(filename, base64Data, { base64: true });
+          photoManifest.push({ personId: person.id, name: person.name, filename });
+        }
+      } else {
+        // Remote URL (R2)
+        const response = await fetch(photoUrl);
+        if (response.ok) {
+          const arrayBuffer = await response.arrayBuffer();
+          photosFolder?.file(filename, arrayBuffer);
+          photoManifest.push({ personId: person.id, name: person.name, filename });
+        }
+      }
+    } catch (err) {
+      console.warn(`Failed to package photo for ${person.name}`, err);
+    }
+  }
+
+  // 3. Add manifest
+  zip.file('manifest.json', JSON.stringify({
+    lineageId: lineage.id,
+    lineageName: lineage.name,
+    exportedAt: new Date().toISOString(),
+    photoCount: photoManifest.length,
+    photos: photoManifest,
+  }, null, 2));
+
+  onProgress?.('Compressing media archive…');
+  const blob = await zip.generateAsync({
+    type: 'blob',
+    compression: 'DEFLATE',
+    compressionOptions: { level: 6 },
+  });
+
+  return blob;
 }
