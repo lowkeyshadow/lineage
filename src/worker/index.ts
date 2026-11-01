@@ -25,8 +25,8 @@ const app = new Hono<AppEnv>();
 app.use('*', logger());
 app.use('*', secureHeaders({ crossOriginResourcePolicy: 'cross-origin' }));
 app.use('*', async (c, next) => {
-  const origin = c.req.header('Origin') || '';
   const url = new URL(c.req.url);
+  const isApi = url.pathname.startsWith('/api/');
   const isPublicResource =
     url.pathname.startsWith('/api/media/') ||
     /^\/api\/lineages\/[^/]+\/cover/.test(url.pathname) ||
@@ -42,6 +42,12 @@ app.use('*', async (c, next) => {
     return next();
   }
 
+  // Non-API requests (HTML pages, client assets) do not need cross-origin headers
+  if (!isApi) {
+    return next();
+  }
+
+  const origin = c.req.header('Origin') || '';
   const appUrl = c.env.APP_URL;
   let allowedOrigin: string | null = null;
   if (!origin) {
@@ -308,31 +314,29 @@ app.notFound(async (c) => {
   // Handle root icon/manifest assets with explicit browser caching
   if (ROOT_ICON_ASSETS.has(url.pathname)) {
     const asset = await c.env.ASSETS.fetch(c.req.raw);
+    const headers = new Headers(asset.headers);
     if (asset.status !== 404) {
-      const headers = new Headers(asset.headers);
       headers.set('Cache-Control', 'public, max-age=86400');
-      return new Response(asset.body, {
-        status: asset.status,
-        statusText: asset.statusText,
-        headers,
-      });
     }
-    return asset;
+    return new Response(asset.body, {
+      status: asset.status,
+      statusText: asset.statusText,
+      headers,
+    });
   }
 
   // Handle static assets (/assets/*)
   if (url.pathname.startsWith('/assets/')) {
     const asset = await c.env.ASSETS.fetch(c.req.raw);
+    const headers = new Headers(asset.headers);
     if (asset.status !== 404) {
-      const headers = new Headers(asset.headers);
       headers.set('Cache-Control', 'public, max-age=31536000, immutable');
-      return new Response(asset.body, {
-        status: asset.status,
-        statusText: asset.statusText,
-        headers,
-      });
     }
-    return asset;
+    return new Response(asset.body, {
+      status: asset.status,
+      statusText: asset.statusText,
+      headers,
+    });
   }
 
   // Handle lineage routes with query params or subpaths
@@ -349,7 +353,23 @@ app.notFound(async (c) => {
   }
 
   const asset = await c.env.ASSETS.fetch(c.req.raw);
-  return asset;
+  if (asset.status === 404) {
+    // Single-Page Application (SPA) fallback: serve index.html for client routes like /pricing, /home, etc.
+    const indexUrl = new URL('/index.html', url.origin);
+    const indexResp = await c.env.ASSETS.fetch(new Request(indexUrl.toString()));
+    const headers = new Headers(indexResp.headers);
+    headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+    return new Response(indexResp.body, {
+      status: 200,
+      headers,
+    });
+  }
+
+  return new Response(asset.body, {
+    status: asset.status,
+    statusText: asset.statusText,
+    headers: new Headers(asset.headers),
+  });
 });
 
 app.onError((error, c) => {

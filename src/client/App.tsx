@@ -17,6 +17,7 @@ import { LineageModal } from './components/modals/LineageModal';
 import { RecycleBinModal } from './components/modals/RecycleBinModal';
 import { ShareModal } from './components/modals/ShareModal';
 import { MyProposalsModal } from './components/proposals/MyProposalsModal';
+import { RelationshipProposalModal } from './components/proposals/RelationshipProposalModal';
 import { ManageAdminsModal } from './components/admin/ManageAdminsModal';
 import { HomeDashboard } from './components/dashboard/HomeDashboard';
 import { PricingPage } from './components/pricing/PricingPage';
@@ -448,6 +449,9 @@ export function App() {
   const [loadingTree, setLoadingTree] = useState(false);
   const [autoAlignSignal, setAutoAlignSignal] = useState(0);
   const [showRelationships, setShowRelationships] = useState(false);
+  const [showBirthOrder, setShowBirthOrder] = useState(true);
+  const [viewingRelationshipProposal, setViewingRelationshipProposal] =
+    useState<Proposal | null>(null);
   const [nameDisplayMode, setNameDisplayMode] = useState<
     'primary' | 'both' | 'secondary'
   >('primary');
@@ -1616,6 +1620,11 @@ export function App() {
   };
 
   const handleOpenRelationshipProposal = (proposal: Proposal) => {
+    const hasPerson = proposal.changes?.some((c) => c.entity === 'person');
+    if (!hasPerson) {
+      setViewingRelationshipProposal(proposal);
+      return;
+    }
     let targetPerson: Person | null = null;
     for (const change of proposal.changes ?? []) {
       if (change.entity === 'person' && change.entityId) {
@@ -1647,6 +1656,8 @@ export function App() {
         anchorPersonId: null,
         proposal,
       });
+    } else {
+      setViewingRelationshipProposal(proposal);
     }
   };
 
@@ -2167,10 +2178,92 @@ export function App() {
       return;
     }
 
+    // Infer parent-child connections automatically for siblings or parents
+    const inferredLinks: Array<{
+      fromPersonId: string;
+      toPersonId: string;
+      type: RelationshipType;
+    }> = [];
+
+    if (type === 'sibling') {
+      const parentsOfFrom = relationships
+        .filter((r) => r.type === 'parent' && r.toPersonId === fromPersonId)
+        .map((r) => r.fromPersonId);
+      for (const pId of parentsOfFrom) {
+        if (
+          pId !== toPersonId &&
+          !relationships.some(
+            (r) =>
+              r.type === 'parent' &&
+              r.fromPersonId === pId &&
+              r.toPersonId === toPersonId,
+          ) &&
+          !inferredLinks.some(
+            (l) => l.fromPersonId === pId && l.toPersonId === toPersonId,
+          )
+        ) {
+          inferredLinks.push({ fromPersonId: pId, toPersonId, type: 'parent' });
+        }
+      }
+
+      const parentsOfTo = relationships
+        .filter((r) => r.type === 'parent' && r.toPersonId === toPersonId)
+        .map((r) => r.fromPersonId);
+      for (const pId of parentsOfTo) {
+        if (
+          pId !== fromPersonId &&
+          !relationships.some(
+            (r) =>
+              r.type === 'parent' &&
+              r.fromPersonId === pId &&
+              r.toPersonId === fromPersonId,
+          ) &&
+          !inferredLinks.some(
+            (l) => l.fromPersonId === pId && l.toPersonId === fromPersonId,
+          )
+        ) {
+          inferredLinks.push({
+            fromPersonId: pId,
+            toPersonId: fromPersonId,
+            type: 'parent',
+          });
+        }
+      }
+    } else if (type === 'parent') {
+      const siblings = relationships
+        .filter(
+          (r) =>
+            r.type === 'sibling' &&
+            (r.fromPersonId === toPersonId || r.toPersonId === toPersonId),
+        )
+        .map((r) =>
+          r.fromPersonId === toPersonId ? r.toPersonId : r.fromPersonId,
+        );
+      for (const sibId of siblings) {
+        if (
+          sibId !== fromPersonId &&
+          !relationships.some(
+            (r) =>
+              r.type === 'parent' &&
+              r.fromPersonId === fromPersonId &&
+              r.toPersonId === sibId,
+          ) &&
+          !inferredLinks.some(
+            (l) => l.fromPersonId === fromPersonId && l.toPersonId === sibId,
+          )
+        ) {
+          inferredLinks.push({
+            fromPersonId,
+            toPersonId: sibId,
+            type: 'parent',
+          });
+        }
+      }
+    }
+
     if (demoMode) {
       const now = new Date().toISOString();
-      setRelationships((currentRelationships) => [
-        ...currentRelationships,
+      const newRels: Relationship[] = [
         {
           id: crypto.randomUUID(),
           lineageId: current.id,
@@ -2181,6 +2274,20 @@ export function App() {
           createdAt: now,
           updatedAt: now,
         },
+        ...inferredLinks.map((link) => ({
+          id: crypto.randomUUID(),
+          lineageId: current.id,
+          fromPersonId: link.fromPersonId,
+          toPersonId: link.toPersonId,
+          type: link.type,
+          label: null,
+          createdAt: now,
+          updatedAt: now,
+        })),
+      ];
+      setRelationships((currentRelationships) => [
+        ...currentRelationships,
+        ...newRels,
       ]);
       notify(`Connected as ${label.toLowerCase()}.`, 'success');
       return;
@@ -2207,26 +2314,48 @@ export function App() {
       }
     } else {
       try {
-        const result = await api.submitProposal(current.id, {
-          changes: [
-            {
-              entity: 'relationship',
-              action: 'create',
-              payload: {
-                fromPersonId,
-                toPersonId,
-                type,
-              },
+        const changes = [
+          {
+            entity: 'relationship' as const,
+            action: 'create' as const,
+            payload: {
+              fromPersonId,
+              toPersonId,
+              type,
             },
-          ],
+          },
+          ...inferredLinks.map((link) => ({
+            entity: 'relationship' as const,
+            action: 'create' as const,
+            payload: link,
+          })),
+        ];
+
+        const result = await api.submitProposal(current.id, {
+          changes,
           submitterName: user?.name,
           submitterEmail: user?.email,
         });
 
+        const proposalWithChanges: Proposal = {
+          ...result.proposal,
+          changes:
+            result.proposal.changes ??
+            changes.map((ch, idx) => ({
+              id: `temp-ch-${idx}`,
+              proposalId: result.proposal.id,
+              entity: ch.entity,
+              action: ch.action,
+              entityId: null,
+              payload: ch.payload,
+              createdAt: new Date().toISOString(),
+            })),
+        };
+
         setMyProposals((prev) => {
           const next = [
             ...prev.filter((p) => p.id !== result.proposal.id),
-            result.proposal,
+            proposalWithChanges,
           ];
           if (current) {
             persistStoredProposals(current.id, user?.id ?? null, next);
@@ -2260,9 +2389,77 @@ export function App() {
       notify('Relatives unlinked.', 'success');
       return;
     }
-    await api.deleteRelationship(current.id, relationshipId);
-    await loadTreeData(current.id);
-    notify('Relatives unlinked.', 'success');
+
+    const canDirectEdit = isAdminOrOwner && permissions.canEdit;
+    if (canDirectEdit) {
+      await api.deleteRelationship(current.id, relationshipId);
+      await loadTreeData(current.id);
+      notify('Relatives unlinked.', 'success');
+    } else {
+      const targetRel = relationships.find((r) => r.id === relationshipId);
+      try {
+        const result = await api.submitProposal(current.id, {
+          changes: [
+            {
+              entity: 'relationship',
+              action: 'delete',
+              entityId: relationshipId,
+              payload: targetRel
+                ? {
+                    fromPersonId: targetRel.fromPersonId,
+                    toPersonId: targetRel.toPersonId,
+                    type: targetRel.type,
+                  }
+                : null,
+            },
+          ],
+          submitterName: user?.name,
+          submitterEmail: user?.email,
+          note: 'Proposed removal of relationship.',
+        });
+
+        const proposalWithChanges: Proposal = {
+          ...result.proposal,
+          changes: result.proposal.changes ?? [
+            {
+              id: crypto.randomUUID(),
+              proposalId: result.proposal.id,
+              entity: 'relationship',
+              action: 'delete',
+              entityId: relationshipId,
+              payload: targetRel
+                ? {
+                    fromPersonId: targetRel.fromPersonId,
+                    toPersonId: targetRel.toPersonId,
+                    type: targetRel.type,
+                  }
+                : null,
+              createdAt: new Date().toISOString(),
+            },
+          ],
+        };
+
+        setMyProposals((prev) => {
+          const next = [
+            ...prev.filter((p) => p.id !== result.proposal.id),
+            proposalWithChanges,
+          ];
+          if (current) {
+            persistStoredProposals(current.id, user?.id ?? null, next);
+          }
+          return next;
+        });
+
+        notify('Proposed unlinking submitted for admin review.', 'success');
+      } catch (caught) {
+        notify(
+          caught instanceof Error
+            ? caught.message
+            : 'Unable to submit unlinking proposal',
+          'error',
+        );
+      }
+    }
   };
 
   const handleApproveProposal = async (proposalId: string, note?: string) => {
@@ -2414,6 +2611,9 @@ export function App() {
       });
       if (inspector?.proposal?.id === proposalId) {
         setInspector(null);
+      }
+      if (viewingRelationshipProposal?.id === proposalId) {
+        setViewingRelationshipProposal(null);
       }
       notify('Proposal dismissed.', 'success');
     } finally {
@@ -2771,7 +2971,7 @@ export function App() {
               : 'Parent',
       createdAt: proposal.createdAt,
       updatedAt: proposal.updatedAt,
-      isProposed: true,
+      isProposed: proposal.status !== 'rejected',
       isProposedRejected: proposal.status === 'rejected',
       proposalId: proposal.id,
       proposal,
@@ -2817,15 +3017,98 @@ export function App() {
     }
   }
 
+  const rejectedRelationshipProposals = myProposals.filter(
+    (proposal) => proposal.status === 'rejected',
+  );
+
+  for (const proposal of rejectedRelationshipProposals) {
+    for (const change of proposal.changes ?? []) {
+      if (change.entity === 'relationship' && change.action === 'create') {
+        const payload = (change.payload ?? {}) as Record<string, unknown>;
+        const fromPersonId =
+          typeof payload.fromPersonId === 'string'
+            ? payload.fromPersonId
+            : null;
+        const toPersonId =
+          typeof payload.toPersonId === 'string' ? payload.toPersonId : null;
+        const type = (typeof payload.type === 'string'
+          ? payload.type
+          : 'parent') as RelationshipType;
+        if (fromPersonId && toPersonId) {
+          proposedRelationships.push({
+            id: `proposal-rel-${proposal.id}-${change.id ?? 'standalone'}`,
+            lineageId: current?.id ?? '',
+            fromPersonId,
+            toPersonId,
+            type,
+            label:
+              type === 'spouse'
+                ? 'Spouse'
+                : type === 'sibling'
+                  ? 'Sibling'
+                  : type === 'guardian'
+                    ? 'Guardian'
+                    : 'Parent',
+            createdAt: proposal.createdAt,
+            updatedAt: proposal.updatedAt,
+            isProposed: false,
+            isProposedRejected: true,
+            proposalId: proposal.id,
+            proposal,
+          });
+        }
+      }
+    }
+  }
+
+  const deletionProposalByRelId = new Map<string, Proposal>();
+  for (const proposal of [
+    ...pendingProposals,
+    ...rejectedRelationshipProposals,
+  ]) {
+    for (const change of proposal.changes ?? []) {
+      if (
+        change.entity === 'relationship' &&
+        change.action === 'delete' &&
+        change.entityId
+      ) {
+        deletionProposalByRelId.set(change.entityId, proposal);
+      }
+    }
+  }
+
   const canvasRelationships: Relationship[] = [
-    ...relationships,
+    ...relationships.map((rel) => {
+      const delProposal = deletionProposalByRelId.get(rel.id);
+      if (delProposal) {
+        return {
+          ...rel,
+          isProposedDeletion: true,
+          isProposed: delProposal.status === 'pending',
+          isProposedRejected: delProposal.status === 'rejected',
+          proposalId: delProposal.id,
+          proposal: delProposal,
+        };
+      }
+      return rel;
+    }),
     ...proposedRelationships,
   ];
 
   const handleViewProposal = (proposal: Proposal) => {
+    const relChange = proposal.changes?.find(
+      (change) => change.entity === 'relationship',
+    );
     const personChange = proposal.changes?.find(
       (change) => change.entity === 'person',
     );
+
+    if (relChange && !personChange) {
+      setViewingRelationshipProposal(proposal);
+      setMyProposalsOpen(false);
+      return;
+    }
+
     const targetId =
       personChange?.action === 'create'
         ? proposal.id
@@ -2844,6 +3127,120 @@ export function App() {
       });
     }
     setMyProposalsOpen(false);
+  };
+
+  const handleUpdateBirthOrder = async (personId: string, newOrder: number) => {
+    if (demoMode) {
+      setPersons((prev) =>
+        prev.map((p) =>
+          p.id === personId ? { ...p, birthOrder: newOrder } : p,
+        ),
+      );
+      setAutoAlignSignal((s) => s + 1);
+      notify('Birth order updated.', 'success');
+      return;
+    }
+    if (!current) return;
+    try {
+      await api.updatePerson(current.id, personId, { birthOrder: newOrder });
+      setPersons((prev) =>
+        prev.map((p) =>
+          p.id === personId ? { ...p, birthOrder: newOrder } : p,
+        ),
+      );
+      setAutoAlignSignal((s) => s + 1);
+      notify('Birth order updated.', 'success');
+    } catch (e) {
+      notify(errorMessage(e), 'error');
+    }
+  };
+
+  const handleResendRelationshipProposal = async (
+    targetProposal: Proposal,
+    newType: RelationshipType,
+    note?: string,
+  ) => {
+    if (!current) return;
+    const relChange = targetProposal.changes?.find(
+      (c) => c.entity === 'relationship',
+    );
+    const payload = (relChange?.payload ?? {}) as Record<string, unknown>;
+
+    const changes = [
+      {
+        entity: 'relationship' as const,
+        action: (relChange?.action ?? 'create') as
+          | 'create'
+          | 'update'
+          | 'delete',
+        entityId: relChange?.entityId ?? null,
+        payload: {
+          ...payload,
+          type: newType,
+        },
+      },
+    ];
+
+    if (demoMode) {
+      const updated: Proposal = {
+        ...targetProposal,
+        status: 'pending',
+        rejectReason: null,
+        reviewNote: null,
+        reviewedBy: null,
+        reviewedAt: null,
+        note: note ?? targetProposal.note,
+        updatedAt: new Date().toISOString(),
+        changes: changes.map((ch, idx) => ({
+          id: `demo-ch-${idx}`,
+          proposalId: targetProposal.id,
+          entity: ch.entity,
+          action: ch.action,
+          entityId: ch.entityId ?? null,
+          payload: ch.payload ?? {},
+          createdAt: new Date().toISOString(),
+        })),
+      };
+      setMyProposals((prev) =>
+        prev.map((p) => (p.id === targetProposal.id ? updated : p)),
+      );
+      setViewingRelationshipProposal(null);
+      notify('Relationship proposal resubmitted.', 'success');
+      return;
+    }
+
+    const result = await api.resubmitProposal(current.id, targetProposal.id, {
+      changes,
+      note,
+    });
+
+    const updatedProposal: Proposal = {
+      ...result.proposal,
+      changes:
+        result.proposal.changes ??
+        changes.map((ch, idx) => ({
+          id: `change-${idx}`,
+          proposalId: targetProposal.id,
+          entity: ch.entity,
+          action: ch.action,
+          entityId: ch.entityId ?? null,
+          payload: ch.payload ?? null,
+          createdAt: new Date().toISOString(),
+        })),
+    };
+
+    setMyProposals((prev) => {
+      const next = prev.map((p) =>
+        p.id === targetProposal.id ? updatedProposal : p,
+      );
+      if (current) {
+        persistStoredProposals(current.id, user?.id ?? null, next);
+      }
+      return next;
+    });
+
+    setViewingRelationshipProposal(null);
+    notify('Relationship proposal resubmitted.', 'success');
   };
 
   const myProposalPendingCount = myProposals.filter(
@@ -2895,6 +3292,8 @@ export function App() {
         onAutoAlign={() => setAutoAlignSignal((value) => value + 1)}
         showRelationships={showRelationships}
         onToggleRelationships={() => setShowRelationships((value) => !value)}
+        showBirthOrder={showBirthOrder}
+        onToggleBirthOrder={() => setShowBirthOrder((value) => !value)}
         nameDisplayMode={nameDisplayMode}
         onNameDisplayChange={setNameDisplayMode}
         onShare={() => setShareOpen(true)}
@@ -2972,6 +3371,7 @@ export function App() {
               canApprove={canApprove}
               autoAlignSignal={autoAlignSignal}
               showRelationships={showRelationships}
+              showBirthOrder={showBirthOrder}
               nameDisplayMode={nameDisplayMode}
               onAddRelation={handleAddRelation}
               onAddIndependent={handleAddIndependent}
@@ -2983,6 +3383,7 @@ export function App() {
               onOpenPerson={handleOpenPerson}
               onDismissProposal={handleDismissProposal}
               onOpenRelationshipProposal={handleOpenRelationshipProposal}
+              onUpdateBirthOrder={handleUpdateBirthOrder}
               onPositionChange={(personId, x, y) =>
                 setPersons((currentPersons) =>
                   currentPersons.map((person) =>
@@ -3081,8 +3482,20 @@ export function App() {
         onDeletePerson={canDelete ? handleDeletePerson : undefined}
         onDiscardDraft={handleDiscardDraft}
         onConnectRelative={handleConnectRelative}
-        onUnlinkRelative={canEdit ? handleUnlinkRelative : undefined}
+        onUnlinkRelative={handleUnlinkRelative}
         onSelectOnCanvas={handleStartCanvasPick}
+      />
+
+      <RelationshipProposalModal
+        open={Boolean(viewingRelationshipProposal)}
+        onClose={() => setViewingRelationshipProposal(null)}
+        proposal={viewingRelationshipProposal}
+        persons={canvasPersons}
+        canApprove={canApprove}
+        onApprove={handleApproveProposal}
+        onReject={handleRejectProposal}
+        onDismiss={handleDismissProposal}
+        onResubmit={handleResendRelationshipProposal}
       />
 
       <MyProposalsModal

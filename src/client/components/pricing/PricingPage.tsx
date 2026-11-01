@@ -152,8 +152,7 @@ export function PricingPage({
             Preserve your roots with living history.
           </h1>
           <p className="mt-4 max-w-2xl mx-auto text-base text-ink/60 dark:text-zinc-400">
-            Build your family tree for free or upgrade to Pro for $5/year to unlock 5 GB storage,
-            high-resolution 4K exports, and expanded collaboration.
+            Build your family tree for free, upgrade to Pro for $5/year, or secure the 10-Year Decade Vault for $40 with 10 GB archival storage and guaranteed preservation.
           </p>
         </div>
 
@@ -303,27 +302,31 @@ export function PricingPage({
                   <th className="text-left font-medium pb-3 text-ink/50 dark:text-zinc-400">
                     Feature
                   </th>
-                  <th className="text-center font-semibold pb-3 text-ink dark:text-zinc-200 w-36">
+                  <th className="text-center font-semibold pb-3 text-ink dark:text-zinc-200 w-32">
                     Free ($0)
                   </th>
-                  <th className="text-center font-semibold pb-3 text-sepia dark:text-sepia-300 w-44">
-                    Pro ($5/year)
+                  <th className="text-center font-semibold pb-3 text-ink/80 dark:text-zinc-300 w-36">
+                    Pro ($5/yr)
+                  </th>
+                  <th className="text-center font-semibold pb-3 text-sepia dark:text-sepia-300 w-48">
+                    Decade Vault ($40/10 yrs)
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink/5 dark:divide-zinc-800">
-                <ComparisonRow label="Price" values={['$0', '$5 / year']} />
-                <ComparisonRow label="Storage per lineage" values={['100 MB (~500 photos)', '5 GB (~25,000 photos)']} highlightPro />
-                <ComparisonRow label="Owned lineages" values={['3 lineages', '25 lineages']} />
-                <ComparisonRow label="Relatives capacity" values={['500 relatives', '10,000 relatives']} />
-                <ComparisonRow label="Collaborator invites" values={['5 collaborators', '50 collaborators']} />
-                <ComparisonRow label="Pending proposal queue" values={['50 proposals', '300 proposals']} />
-                <ComparisonRow label="Dual-language scripts" values={['✓ Included', '✓ Included']} />
-                <ComparisonRow label="Cloudflare R2 & D1 Edge" values={['✓ Included', '✓ Included']} />
-                <ComparisonRow label="GEDCOM import / export" values={['✓ Included', '✓ Included']} />
-                <ComparisonRow label="High-res 4K vector export" values={['✓ Included', '✓ Included']} />
-                <ComparisonRow label="Bulk media archive (.zip)" values={['✕', '✓ Included']} positive={[false, true]} />
-                <ComparisonRow label="Revision log & rollback" values={['Lifetime full history', 'Lifetime full history']} />
+                <ComparisonRow label="Price" values={['$0', '$5 / year', '$40 for 10 years ($4/yr)']} />
+                <ComparisonRow label="Archival Lifespan" values={['Active', '1 year renewable', '10 years guaranteed']} highlightVault />
+                <ComparisonRow label="Storage per lineage" values={['100 MB (~500 photos)', '5 GB (~25,000 photos)', '10 GB (~50,000 photos)']} highlightVault />
+                <ComparisonRow label="Owned lineages" values={['3 lineages', '25 lineages', '100 lineages']} />
+                <ComparisonRow label="Relatives capacity" values={['500 relatives', '10,000 relatives', '50,000 relatives']} />
+                <ComparisonRow label="Collaborator invites" values={['5 collaborators', '50 collaborators', '250 collaborators']} />
+                <ComparisonRow label="Pending proposal queue" values={['50 proposals', '300 proposals', '500 proposals']} />
+                <ComparisonRow label="Dual-language scripts" values={['✓ Included', '✓ Included', '✓ Included']} />
+                <ComparisonRow label="Cloudflare R2 & D1 Edge" values={['✓ Included', '✓ Included', '✓ Included']} />
+                <ComparisonRow label="GEDCOM import / export" values={['✓ Included', '✓ Included', '✓ Included']} />
+                <ComparisonRow label="High-res 4K vector export" values={['✓ Included', '✓ Included', '✓ Included']} />
+                <ComparisonRow label="Bulk media archive (.zip)" values={['✕', '✓ Included', '✓ Included']} positive={[false, true, true]} />
+                <ComparisonRow label="Revision log & rollback" values={['Lifetime full history', 'Lifetime full history', 'Lifetime full history']} />
               </tbody>
             </table>
           </div>
@@ -367,12 +370,12 @@ function ComparisonRow({
   label,
   values,
   positive,
-  highlightPro = false,
+  highlightVault = false,
 }: {
   label: string;
-  values: [string, string];
-  positive?: [boolean, boolean];
-  highlightPro?: boolean;
+  values: [string, string, string];
+  positive?: [boolean, boolean, boolean];
+  highlightVault?: boolean;
 }) {
   return (
     <tr>
@@ -387,13 +390,21 @@ function ComparisonRow({
       </td>
       <td
         className={cn(
+          'py-3 text-center text-xs sm:text-sm',
+          positive && !positive[1] ? 'text-ink/40 dark:text-zinc-500' : 'text-ink dark:text-zinc-200',
+        )}
+      >
+        {values[1]}
+      </td>
+      <td
+        className={cn(
           'py-3 text-center text-xs sm:text-sm font-medium',
-          highlightPro || (positive && positive[1])
+          highlightVault || (positive && positive[2])
             ? 'text-sepia dark:text-sepia-300 font-semibold'
             : 'text-ink dark:text-zinc-100',
         )}
       >
-        {values[1]}
+        {values[2]}
       </td>
     </tr>
   );
@@ -401,6 +412,10 @@ function ComparisonRow({
 
 function FaqSection() {
   const faqs = [
+    {
+      q: 'What is the Decade Vault ($40 for 10 years)?',
+      a: 'The Decade Vault is an archival pass designed for families who want guaranteed long-term preservation without worrying about annual renewals. You get 10 GB of high-speed R2 archival media storage (~50,000 ancestor photos), up to 100 lineages, 50,000 relatives per tree, 250 collaborators, all Pro features (including bulk photo archive .zip packaging), and 10 full years of guaranteed edge hosting for just $40 (equivalent to $4.00/year).',
+    },
     {
       q: 'What is included in the Free plan?',
       a: 'The Free plan is completely free forever. You get 3 lineages, up to 500 relatives per tree, 100 MB of storage (~500 optimized WebP photos), 5 collaborators, full role-based permissions, GEDCOM file exchange, and 4K vector exports.',
@@ -415,7 +430,7 @@ function FaqSection() {
     },
     {
       q: 'Can collaborators propose edits for free?',
-      a: 'Yes! Anyone invited to your lineage can view the tree and propose corrections or additions without needing a paid plan. Pending proposals are capped at 50 on Free and 300 on Pro.',
+      a: 'Yes! Anyone invited to your lineage can view the tree and propose corrections or additions without needing a paid plan. Pending proposals are capped at 50 on Free, 300 on Pro, and 500 on Decade Vault.',
     },
   ];
 
