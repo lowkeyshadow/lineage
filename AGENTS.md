@@ -57,13 +57,15 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
      - `canApprove`: Review proposals on canvas & avatar inspector.
      - `canEdit`: Directly edit tree relatives, add relatives via canvas handles (`+`).
      - `canDelete`: Soft-delete relatives and access the Recycle Bin.
+     - `canAddAdmin`: Invite other admins and members to the lineage (delegable invitation authority).
    - Any combination of permissions can be granted or revoked by the owner at any time.
+   - **Delegated Invitation Rules**: An admin with `canAddAdmin` may invite new collaborators, but may only grant `canApprove` and `canEdit` (defaults to true). `canDelete` and `canAddAdmin` are forcibly set to `false` for invitations created by non-owner admins, preventing privilege escalation.
    - Cannot modify member roles or other collaborators' permissions.
 3. **`member` (Registered User)**:
    - Invited to private or shared lineages.
    - Can view the tree and propose additions/modifications.
    - **STRICT PROPOSAL ISOLATION**: Members can NEVER view other people's pending proposals or access the review drawer.
-   - Elevated permissions are permanently disabled (`canApprove: false, canEdit: false, canDelete: false`).
+   - Elevated permissions are permanently disabled (`canApprove: false, canEdit: false, canDelete: false, canAddAdmin: false`).
 4. **`guest` (Non-signed-in Visitor)**:
    - Anonymous visitor without an authenticated account (`user === null`).
    - **Lineage Access**: Can view public and unlisted lineages (`/l/:id`). Strictly barred from private lineages (returns HTTP 403 Forbidden).
@@ -74,13 +76,14 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 
 ### Role & Permission Management (Role Revocation & Demotion)
 - **Dynamic Role Management (`PATCH /api/lineages/:id/admins/:userId`)**:
-  - The lineage owner (Creator) can modify collaborator roles (`role: 'admin' | 'member'`) and granular permissions (`canApprove`, `canEdit`, `canDelete`) directly.
-  - **Editing Admin Permissions**: The owner can customize every admin's permissions to any combination (`canApprove`, `canEdit`, `canDelete`) with immediate real-time effect.
+  - The lineage owner (Creator) can modify collaborator roles (`role: 'admin' | 'member'`) and granular permissions (`canApprove`, `canEdit`, `canDelete`, `canAddAdmin`) directly.
+  - **Editing Admin Permissions**: The owner can customize every admin's permissions to any combination (`canApprove`, `canEdit`, `canDelete`, `canAddAdmin`) with immediate real-time effect.
   - **Taking Away Roles & Demotions**:
-    - **Demoting Admins to Members**: The owner can demote any `admin` to a `member`, immediately stripping all elevated privileges (`canApprove = false, canEdit = false, canDelete = false`).
+    - **Demoting Admins to Members**: The owner can demote any `admin` to a `member`, immediately stripping all elevated privileges (`canApprove = false, canEdit = false, canDelete = false, canAddAdmin = false`).
     - **Promoting Members to Admins**: The owner can promote any `member` to an `admin` and customize their permissions.
-    - **Granular Permission Stripping**: The owner can selectively strip specific permissions (`canApprove`, `canEdit`, `canDelete`) from an admin without demoting them.
+    - **Granular Permission Stripping**: The owner can selectively strip specific permissions (`canApprove`, `canEdit`, `canDelete`, `canAddAdmin`) from an admin without demoting them.
     - **Complete Access Revocation (`DELETE /api/lineages/:id/admins/:userId`)**: The owner can completely remove any collaborator from the lineage. The lineage creator is immutable and cannot be demoted or removed.
+  - **Owner-Exclusive Authority**: Only the owner may grant or revoke `canDelete` and `canAddAdmin`. Admins with `canAddAdmin` may invite collaborators but can never confer those two elevated permissions, guaranteeing that administrative delegation cannot escalate into delete or re-delegation authority.
 
 ### The Proposal Isolation Invariant
 - **Canvas-Native Single Action**: To eliminate redundant UI triggers and clutter, the top navbar Proposals button is eliminated. All pending proposals are surfaced directly on the canvas nodes where they belong (green for edits, blue for additions).
@@ -127,7 +130,7 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
   - When reviewing pending proposals, the right-side inspector provides an optional *"Message to submitter (optional)"* text field.
   - The reviewer's note is attached atomically upon clicking **Approve** or **Reject** and persisted in `proposals.review_note` and `proposals.reject_reason`.
 - **"My Proposals" Modal & History Interface**:
-  - Contributors (both authenticated and guests with submitted proposals) access a dedicated **"My proposals"** button in the top navbar and user profile dropdown.
+  - Contributors access a dedicated **"My proposals"** item directly in the user profile dropdown (with canvas cards providing direct in-place access for active proposals).
   - Features real-time status badge indicators (rose badge if rejected proposals exist, amber if pending).
   - Provides filter tabs (*All*, *Pending*, *Approved*, *Rejected*), submission timestamps, reviewer messages, "View on canvas" navigation, and "Dismiss" for rejected proposals.
   - Backed by `GET /api/lineages/:id/my-proposals` for signed-in users and `POST /api/lineages/:id/guest-proposals/status` for anonymous guests.
@@ -194,7 +197,7 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 - **Dual-Language & Multi-Script Names**:
   - Person records support both primary names (`name`, `maidenName`) and secondary/native script names (`nameAlt`, `maidenNameAlt`).
   - Lineages can configure custom language labels (`primaryLanguage`, `secondaryLanguage`, e.g. English + Hindi, Spanish + Mandarin).
-  - The top navbar provides a canonical 3-mode segmented language control (`Languages` icon):
+  - The top navbar provides a canonical language selector popover toggle (`Languages` icon + current mode + `ChevronDown`), matching the lineage switcher popover:
     - **Primary**: displays standard primary name (`person.name`).
     - **Both**: displays primary name prominently with secondary native name subtitled beneath in muted text (`(person.nameAlt)`).
     - **Secondary**: displays secondary native name (`person.nameAlt || person.name`), falling back cleanly if omitted.
