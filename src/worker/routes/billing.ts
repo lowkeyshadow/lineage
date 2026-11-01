@@ -33,36 +33,19 @@ billing.post('/user/plan', async (c) => {
   }
 
   // Gating invariant: self-service direct upgrades without payment gateway are disabled
-  if (plan === 'pro' || plan === 'patron') {
+  if (plan !== 'free') {
     throw new HTTPException(403, {
       message: 'Direct paid upgrades are disabled. Payment checkout integration is in progress.',
     });
   }
 
-  const planLimits = getPlanLimits(plan);
-
-  const now = Date.now();
-  let planExpiresAt: Date | null = null;
-  const targetPlan = plan as string;
-  if (targetPlan === 'patron') {
-    const base =
-      user.planExpiresAt && user.planExpiresAt.getTime() > now
-        ? user.planExpiresAt.getTime()
-        : now;
-    planExpiresAt = new Date(base + 10 * 365.25 * 24 * 60 * 60 * 1000);
-  } else if (targetPlan === 'pro') {
-    const base =
-      user.planExpiresAt && user.planExpiresAt.getTime() > now
-        ? user.planExpiresAt.getTime()
-        : now;
-    planExpiresAt = new Date(base + 365.25 * 24 * 60 * 60 * 1000);
-  }
+  const planLimits = getPlanLimits('free');
 
   const updated = await db
     .update(users)
     .set({
-      plan: plan as PlanTier,
-      planExpiresAt,
+      plan: 'free',
+      planExpiresAt: null,
       updatedAt: new Date(),
     })
     .where(eq(users.id, user.id))
@@ -72,7 +55,7 @@ billing.post('/user/plan', async (c) => {
   await db
     .update(lineages)
     .set({
-      tier: plan as PlanTier,
+      tier: 'free',
       storageLimitBytes: planLimits.storageLimitBytes,
       maxPersons: planLimits.maxPersonsPerLineage,
       maxCollaborators: planLimits.maxCollaboratorsPerLineage,
