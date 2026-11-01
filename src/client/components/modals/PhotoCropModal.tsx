@@ -15,6 +15,7 @@ interface PhotoCropModalProps {
   outputWidth?: number;
   outputHeight?: number;
   mimeType?: 'image/webp' | 'image/jpeg';
+  quality?: number;
 }
 
 export function PhotoCropModal({
@@ -25,9 +26,10 @@ export function PhotoCropModal({
   aspect = 3 / 4,
   title = 'Crop portrait',
   description = 'Frame a crisp 3:4 portrait. This is how the person appears in the tree.',
-  outputWidth = 1200,
-  outputHeight = 1600,
-  mimeType = 'image/webp',
+  outputWidth = 600,
+  outputHeight = 800,
+  mimeType = 'image/jpeg',
+  quality = 0.82,
 }: PhotoCropModalProps) {
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
@@ -49,7 +51,7 @@ export function PhotoCropModal({
     setBusy(true);
     setError(null);
     try {
-      const cropped = await cropImage(imageSrc, area, outputWidth, outputHeight, mimeType);
+      const cropped = await cropImage(imageSrc, area, outputWidth, outputHeight, mimeType, quality);
       onSave(cropped);
       onClose();
     } catch (caught) {

@@ -25,6 +25,14 @@ app.use(
   '*',
   cors({
     origin: (origin, c) => {
+      const url = new URL(c.req.url);
+      // Public media assets and social cover images must be accessible from any web client (e.g. WhatsApp Web, Telegram Web)
+      if (
+        url.pathname.startsWith('/api/media/') ||
+        /^\/api\/lineages\/[^/]+\/cover/.test(url.pathname)
+      ) {
+        return '*';
+      }
       const appUrl = c.env.APP_URL;
       if (!origin) return appUrl;
       if (origin === appUrl) return origin;
@@ -60,7 +68,17 @@ app.use('*', async (c, next) => {
   await next();
 });
 
-app.use('/api/*', globalApiLimiter);
+// Exempt media and cover image endpoints from JSON API rate limits
+app.use('/api/*', async (c, next) => {
+  const path = new URL(c.req.url).pathname;
+  if (
+    path.startsWith('/api/media/') ||
+    /^\/api\/lineages\/[^/]+\/cover/.test(path)
+  ) {
+    return next();
+  }
+  return globalApiLimiter(c, next);
+});
 
 app.get('/api/health', (c) =>
   c.json({ ok: true, service: 'lineage', environment: c.env.ENVIRONMENT }),
@@ -117,6 +135,7 @@ async function renderLineageHtml(c: any, lineageId: string): Promise<Response> {
       description: lineages.description,
       coverImageKey: lineages.coverImageKey,
       visibility: lineages.visibility,
+      updatedAt: lineages.updatedAt,
     })
     .from(lineages)
     .where(eq(lineages.id, lineageId))
@@ -160,49 +179,27 @@ async function renderLineageHtml(c: any, lineageId: string): Promise<Response> {
     : lineage.description?.trim() ||
       'A collaborative family tree, preserved one story at a time.';
 
-  let imageUrl: string | null = null;
+  const updatedAtMs = lineage.updatedAt ? new Date(lineage.updatedAt).getTime() : Date.now();
+  let imageUrl: string = `${origin}/api/lineages/${lineageId}/cover.jpg?v=${updatedAtMs}`;
   let imageMime = 'image/jpeg';
 
-  if (!isPrivate) {
-    if (lineage.coverImageKey) {
-      if (
-        lineage.coverImageKey.startsWith('http://') ||
-        lineage.coverImageKey.startsWith('https://')
-      ) {
-        imageUrl = lineage.coverImageKey;
-      } else {
-        imageUrl = `${origin}/api/lineages/${lineageId}/cover.jpg`;
-      }
-      if (lineage.coverImageKey.startsWith('data:image/png')) {
-        imageMime = 'image/png';
-      } else if (lineage.coverImageKey.startsWith('data:image/webp')) {
-        imageMime = 'image/webp';
-      }
-    } else {
-      // Check if any person in this lineage has a photo
-      const personWithPhoto = await c.var.db
-        .select({ photoKey: persons.photoKey })
-        .from(persons)
-        .where(
-          and(
-            eq(persons.lineageId, lineageId),
-            isNull(persons.deletedAt),
-            isNotNull(persons.photoKey),
-          ),
-        )
-        .limit(1)
-        .get();
-
-      if (personWithPhoto?.photoKey) {
-        imageUrl = `${origin}/api/lineages/${lineageId}/cover.jpg`;
-      }
+  if (!isPrivate && lineage.coverImageKey) {
+    if (
+      lineage.coverImageKey.startsWith('http://') ||
+      lineage.coverImageKey.startsWith('https://')
+    ) {
+      imageUrl = lineage.coverImageKey;
+    }
+    if (lineage.coverImageKey.startsWith('data:image/png')) {
+      imageMime = 'image/png';
+    } else if (lineage.coverImageKey.startsWith('data:image/webp')) {
+      imageMime = 'image/webp';
     }
   }
 
   const canonicalUrl = `${origin}/l/${lineageId}`;
 
-  const ogImageTags = imageUrl
-    ? `<meta property="og:image" content="${escapeHtml(imageUrl)}" />
+  const ogImageTags = `<meta property="og:image" content="${escapeHtml(imageUrl)}" />
 <meta property="og:image:secure_url" content="${escapeHtml(imageUrl)}" />
 <meta property="og:image:type" content="${imageMime}" />
 <meta property="og:image:alt" content="${escapeHtml(title)}" />
@@ -211,10 +208,7 @@ async function renderLineageHtml(c: any, lineageId: string): Promise<Response> {
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="${escapeHtml(title)}" />
 <meta name="twitter:description" content="${escapeHtml(description)}" />
-<meta name="twitter:image" content="${escapeHtml(imageUrl)}" />`
-    : `<meta name="twitter:card" content="summary" />
-<meta name="twitter:title" content="${escapeHtml(title)}" />
-<meta name="twitter:description" content="${escapeHtml(description)}" />`;
+<meta name="twitter:image" content="${escapeHtml(imageUrl)}" />`;
 
   const rewriter = new HTMLRewriter()
     .on('title', {
@@ -225,6 +219,15 @@ async function renderLineageHtml(c: any, lineageId: string): Promise<Response> {
     .on('meta[name="description"]', {
       element(element) {
         element.setAttribute('content', description);
+        element.after(
+          `\n<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Lineage" />
+<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
+<meta property="og:title" content="${escapeHtml(title)}" />
+<meta property="og:description" content="${escapeHtml(description)}" />
+${ogImageTags}`,
+          { html: true },
+        );
       },
     })
     .on('meta[property^="og:"]', {
@@ -235,19 +238,6 @@ async function renderLineageHtml(c: any, lineageId: string): Promise<Response> {
     .on('meta[name^="twitter:"]', {
       element(element) {
         element.remove();
-      },
-    })
-    .on('head', {
-      element(element) {
-        element.append(
-          `\n<meta property="og:type" content="website" />
-<meta property="og:site_name" content="Lineage" />
-<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
-<meta property="og:title" content="${escapeHtml(title)}" />
-<meta property="og:description" content="${escapeHtml(description)}" />
-${ogImageTags}`,
-          { html: true },
-        );
       },
     });
 

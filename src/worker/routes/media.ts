@@ -78,14 +78,10 @@ media.post('/', mediaUploadLimiter, async (c) => {
   const key = `${scope}/${crypto.randomUUID()}.${extension}`;
 
   if (!c.env.MEDIA_BUCKET) {
-    // Graceful fallback to data URI when R2 is not yet enabled on the CF dashboard
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    let binary = '';
-    const len = bytes.byteLength;
-    for (let i = 0; i < len; i++) {
-      binary += String.fromCharCode(bytes[i]);
-    }
-    const dataUrl = `data:${file.type};base64,${btoa(binary)}`;
+    // Blazing-fast fallback to data URI when R2 is not yet enabled on the CF dashboard
+    const arrayBuffer = await file.arrayBuffer();
+    const base64 = Buffer.from(arrayBuffer).toString('base64');
+    const dataUrl = `data:${file.type};base64,${base64}`;
     if (lineageId) {
       const updated = await c.var.db
         .update(lineages)

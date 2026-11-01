@@ -1,8 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Image as ImageIcon, Loader2, Trash2, Upload } from 'lucide-react';
 import type { Lineage, Visibility } from '../../lib/types';
+import { api } from '../../lib/api';
+import { checkImageNsfw } from '../../lib/nsfwCheck';
+import { getPhotoUrl } from '../../lib/utils';
+import type { CroppedImage } from '../../lib/crop';
 import { Modal, ModalButton } from '../ui/Modal';
 import { GoogleButton } from '../ui/GoogleButton';
+import { PhotoCropModal } from './PhotoCropModal';
 import { inputClass } from './AddPersonModal';
 
 function formatBytes(bytes: number): string {
@@ -26,6 +31,7 @@ interface LineageModalProps {
     visibility: Visibility;
     primaryLanguage: string;
     secondaryLanguage: string;
+    coverImageKey?: string | null;
   }) => Promise<void>;
   onUpdate?: (input: {
     name: string;
@@ -33,6 +39,7 @@ interface LineageModalProps {
     visibility: Visibility;
     primaryLanguage: string;
     secondaryLanguage: string;
+    coverImageKey?: string | null;
   }) => Promise<void>;
   lineageToEdit?: Lineage | null;
   signedIn: boolean;
@@ -55,8 +62,13 @@ export function LineageModal({
   const [visibility, setVisibility] = useState<Visibility>('private');
   const [primaryLanguage, setPrimaryLanguage] = useState('Primary');
   const [secondaryLanguage, setSecondaryLanguage] = useState('');
+  const [coverImageKey, setCoverImageKey] = useState<string | null>(null);
+  const [cropOpen, setCropOpen] = useState(false);
+  const [cropSrc, setCropSrc] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isEditing = Boolean(lineageToEdit);
 
@@ -68,16 +80,66 @@ export function LineageModal({
       setVisibility(lineageToEdit.visibility);
       setPrimaryLanguage(lineageToEdit.primaryLanguage || 'Primary');
       setSecondaryLanguage(lineageToEdit.secondaryLanguage || '');
+      setCoverImageKey(lineageToEdit.coverImageKey ?? null);
     } else {
       setName('');
       setDescription('');
       setVisibility('private');
       setPrimaryLanguage('Primary');
       setSecondaryLanguage('');
+      setCoverImageKey(null);
     }
+    setCropOpen(false);
+    setCropSrc(null);
+    setUploadingImage(false);
     setBusy(false);
     setError(null);
   }, [open, lineageToEdit]);
+
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setError('Please choose an image file (JPEG, PNG, WebP).');
+      return;
+    }
+    setError(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      setCropSrc(String(reader.result));
+      setCropOpen(true);
+    };
+    reader.onerror = () => setError('Unable to read selected image.');
+    reader.readAsDataURL(file);
+    event.target.value = '';
+  };
+
+  const handleCropSave = async (cropped: CroppedImage) => {
+    setCoverImageKey(cropped.dataUrl);
+    setCropOpen(false);
+    setCropSrc(null);
+    setUploadingImage(true);
+    setError(null);
+    try {
+      const nsfw = await checkImageNsfw(cropped.dataUrl);
+      if (nsfw.isNsfw) {
+        setCoverImageKey(lineageToEdit?.coverImageKey ?? null);
+        setError('Image could not be uploaded. Please choose a different photo.');
+        return;
+      }
+      const uploaded = await api.uploadMedia(
+        cropped.blob,
+        'lineage-cover.jpg',
+        lineageToEdit?.id,
+      );
+      setCoverImageKey(uploaded.key);
+    } catch (caught) {
+      console.warn('Backend media upload error, using local dataUrl', caught);
+      // Keep cropped.dataUrl as fallback
+    } finally {
+      setUploadingImage(false);
+    }
+  };
 
   const submit = async () => {
     if (!name.trim()) {
@@ -94,6 +156,7 @@ export function LineageModal({
           visibility,
           primaryLanguage: primaryLanguage.trim() || 'Primary',
           secondaryLanguage: secondaryLanguage.trim(),
+          coverImageKey,
         });
       } else {
         await onCreate({
@@ -102,6 +165,7 @@ export function LineageModal({
           visibility,
           primaryLanguage: primaryLanguage.trim() || 'Primary',
           secondaryLanguage: secondaryLanguage.trim(),
+          coverImageKey,
         });
       }
       onClose();
@@ -111,6 +175,8 @@ export function LineageModal({
       setBusy(false);
     }
   };
+
+  const coverUrl = getPhotoUrl(coverImageKey);
 
   return (
     <Modal
@@ -181,6 +247,70 @@ export function LineageModal({
               className={inputClass}
             />
           </label>
+
+          {/* Lineage Cover & Social Preview Image */}
+          <div className="space-y-1.5">
+            <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
+              Lineage preview &amp; cover photo
+            </span>
+            <div className="flex items-center gap-3 rounded-2xl border border-ink/10 bg-white/70 p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-800/50">
+              <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-xl border border-ink/10 bg-gradient-to-br from-[#e7ddca] via-[#d9cbb4] to-[#c4b395] dark:border-zinc-700 dark:from-zinc-800 dark:to-zinc-900">
+                {coverUrl ? (
+                  <img
+                    src={coverUrl}
+                    alt=""
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-ink/30 dark:text-zinc-600">
+                    <ImageIcon className="h-5 w-5" />
+                  </div>
+                )}
+              </div>
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="text-xs font-semibold text-ink dark:text-zinc-100">
+                  {coverUrl ? 'Custom preview photo' : 'No photo uploaded'}
+                </p>
+                <p className="line-clamp-1 text-[11px] text-ink/50 dark:text-zinc-400">
+                  Shown on home dashboard and when sharing on WhatsApp or Twitter.
+                </p>
+                <div className="flex items-center gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadingImage}
+                    className="inline-flex items-center gap-1 rounded-lg border border-ink/15 bg-white px-2.5 py-1 text-[11px] font-medium text-ink transition hover:bg-ink/5 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                  >
+                    {uploadingImage ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Upload className="h-3 w-3" />
+                    )}
+                    {coverUrl ? 'Change photo' : 'Upload photo'}
+                  </button>
+                  {coverUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setCoverImageKey(null)}
+                      disabled={uploadingImage}
+                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-rose-600 transition hover:bg-rose-50 disabled:opacity-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+              onChange={handleFileSelect}
+            />
+          </div>
+
           <label className="block space-y-1">
             <span className="text-[11px] font-medium uppercase tracking-wide text-ink/50 dark:text-zinc-400">
               Visibility
@@ -234,6 +364,25 @@ export function LineageModal({
             </p>
           )}
         </div>
+      )}
+
+      {cropOpen && (
+        <PhotoCropModal
+          open={cropOpen}
+          imageSrc={cropSrc}
+          onClose={() => {
+            setCropOpen(false);
+            setCropSrc(null);
+          }}
+          onSave={handleCropSave}
+          aspect={1200 / 630}
+          outputWidth={1200}
+          outputHeight={630}
+          quality={0.80}
+          mimeType="image/jpeg"
+          title="Crop lineage cover image"
+          description="Frame a landscape cover image. This will appear as the lineage profile preview on dashboard and when sharing."
+        />
       )}
     </Modal>
   );

@@ -74,6 +74,7 @@ export const api = {
     visibility?: Visibility;
     primaryLanguage?: string;
     secondaryLanguage?: string | null;
+    coverImageKey?: string | null;
   }) =>
     request<{ lineage: Lineage }>('/api/lineages', {
       method: 'POST',

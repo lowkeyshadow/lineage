@@ -1100,6 +1100,7 @@ export function App() {
     visibility: Visibility;
     primaryLanguage: string;
     secondaryLanguage: string;
+    coverImageKey?: string | null;
   }) => {
     const result = await api.createLineage(input);
     const created = { ...result.lineage, role: 'owner' as const };
@@ -1123,6 +1124,7 @@ export function App() {
     visibility: Visibility;
     primaryLanguage: string;
     secondaryLanguage: string;
+    coverImageKey?: string | null;
   }) => {
     if (!current) return;
     const result = await api.updateLineage(current.id, input);

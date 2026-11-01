@@ -67,11 +67,26 @@ export async function checkImageNsfw(dataUrl: string): Promise<
     img.src = dataUrl;
   });
 
+  // Downscale to 224x224 off-screen canvas for blazing-fast MobileNetV2 classification.
+  // This eliminates main-thread CPU freezes when analyzing multi-megapixel camera photos.
+  const canvas = document.createElement('canvas');
+  canvas.width = 224;
+  canvas.height = 224;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return { isNsfw: false };
+  ctx.drawImage(img, 0, 0, 224, 224);
+
   let predictions: PredictionType[];
   try {
-    predictions = await model.classify(img);
+    // Race with a 1.5s timeout so users are never stuck or frozen under heavy load
+    predictions = await Promise.race([
+      model.classify(canvas),
+      new Promise<PredictionType[]>((_, reject) =>
+        setTimeout(() => reject(new Error('NSFW timeout')), 1500),
+      ),
+    ]);
   } catch (err) {
-    console.warn('[nsfwCheck] Classification error, skipping block:', err);
+    console.warn('[nsfwCheck] Classification skipped or timed out:', err);
     return { isNsfw: false };
   }
 

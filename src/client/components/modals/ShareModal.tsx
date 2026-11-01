@@ -66,6 +66,7 @@ export function ShareModal({
   const [error, setError] = useState<string | null>(null);
   const [cropOpen, setCropOpen] = useState(false);
   const [cropSrc, setCropSrc] = useState<string | null>(null);
+  const [localCoverPreview, setLocalCoverPreview] = useState<string | null>(null);
   const [uploadingCover, setUploadingCover] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -76,6 +77,7 @@ export function ShareModal({
       setUpdating(null);
       setCropOpen(false);
       setCropSrc(null);
+      setLocalCoverPreview(null);
     }
   }, [open]);
 
@@ -88,7 +90,7 @@ export function ShareModal({
       ? `${window.location.origin}/l/${lineage.id}`
       : '';
 
-  const cover = getPhotoUrl(lineage.coverImageKey);
+  const cover = localCoverPreview ?? getPhotoUrl(lineage.coverImageKey);
   const hasCover = Boolean(cover);
 
   const copy = async () => {
@@ -116,43 +118,45 @@ export function ShareModal({
     }
   };
 
-  const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = () => reject(new Error('Failed to read image'));
-      reader.readAsDataURL(file);
-    });
-    setError(null);
-    try {
-      const result = await checkImageNsfw(dataUrl);
-      if (result.isNsfw) {
-        setError('Image could not be uploaded. Please choose a different photo.');
-        return;
-      }
-    } catch {
-      // graceful pass-through if the NSFW model is unavailable
+    if (!file.type.startsWith('image/')) {
+      setError('Please choose an image file (JPEG, PNG, WebP).');
+      return;
     }
-    setCropSrc(dataUrl);
-    setCropOpen(true);
+    setError(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      setCropSrc(String(reader.result));
+      setCropOpen(true);
+    };
+    reader.onerror = () => setError('Unable to read selected image.');
+    reader.readAsDataURL(file);
     event.target.value = '';
   };
 
   const handleCropSave = async (cropped: CroppedImage) => {
+    setLocalCoverPreview(cropped.dataUrl);
+    setCropOpen(false);
+    setCropSrc(null);
     setUploadingCover(true);
     setError(null);
     try {
+      const nsfw = await checkImageNsfw(cropped.dataUrl);
+      if (nsfw.isNsfw) {
+        setLocalCoverPreview(null);
+        setError('Image could not be uploaded. Please choose a different photo.');
+        return;
+      }
       const uploaded = await api.uploadMedia(
         cropped.blob,
         'share-cover.jpg',
         lineage.id,
       );
       await onCoverImageChange?.(uploaded.key);
-      setCropSrc(null);
-      setCropOpen(false);
     } catch (caught) {
+      setLocalCoverPreview(null);
       setError(
         caught instanceof Error ? caught.message : 'Unable to upload cover image',
       );
@@ -163,12 +167,16 @@ export function ShareModal({
 
   const handleRemoveCover = async () => {
     setError(null);
+    setLocalCoverPreview(null);
+    setUploadingCover(true);
     try {
       await onCoverImageChange?.(null);
     } catch (caught) {
       setError(
         caught instanceof Error ? caught.message : 'Unable to remove cover image',
       );
+    } finally {
+      setUploadingCover(false);
     }
   };
 
@@ -368,11 +376,15 @@ export function ShareModal({
         <PhotoCropModal
           open={cropOpen}
           imageSrc={cropSrc}
-          onClose={() => setCropOpen(false)}
+          onClose={() => {
+            setCropOpen(false);
+            setCropSrc(null);
+          }}
           onSave={handleCropSave}
           aspect={1200 / 630}
           outputWidth={1200}
           outputHeight={630}
+          quality={0.80}
           mimeType="image/jpeg"
           title="Crop share preview image"
           description="Frame a landscape cover image. This is shown when sharing this lineage on WhatsApp, Twitter, and messages."

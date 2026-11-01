@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   LayoutGrid,
   LogIn,
@@ -75,15 +76,19 @@ function LineageCard({
   showRemove: boolean;
 }) {
   const role = lineage.role ?? 'shared';
-  const coverUrl = getPhotoUrl(lineage.coverImageKey);
+  const [coverFailed, setCoverFailed] = useState(false);
+  const coverUrl = !coverFailed
+    ? getPhotoUrl(lineage.coverImageKey) || `/api/lineages/${lineage.id}/cover.jpg`
+    : null;
 
   return (
     <div className="group flex flex-col gap-3 rounded-2xl border border-ink/10 bg-white p-4 shadow-sm transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/80 overflow-hidden">
       {coverUrl && (
-        <div className="relative -mx-4 -mt-4 mb-1 h-32 overflow-hidden border-b border-ink/10 dark:border-zinc-800">
+        <div className="relative -mx-4 -mt-4 mb-1 h-32 overflow-hidden border-b border-ink/10 dark:border-zinc-800 bg-stone-100 dark:bg-zinc-800">
           <img
             src={coverUrl}
             alt={lineage.name}
+            onError={() => setCoverFailed(true)}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />

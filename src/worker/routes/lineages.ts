@@ -274,6 +274,15 @@ lineagesRoute.delete('/:id', async (c) => {
   return c.json({ ok: true });
 });
 
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
 const handleCoverImage = async (c: any) => {
   const { db } = c.var;
   const lineageId = c.req.param('id');
@@ -281,6 +290,8 @@ const handleCoverImage = async (c: any) => {
   const lineage = await db
     .select({
       id: lineages.id,
+      name: lineages.name,
+      description: lineages.description,
       coverImageKey: lineages.coverImageKey,
       visibility: lineages.visibility,
     })
@@ -314,8 +325,69 @@ const handleCoverImage = async (c: any) => {
     coverImageKey = personWithPhoto?.photoKey ?? null;
   }
 
+  // If no cover photo or ancestor photo exists, return a high-res branded lineage vector card
   if (!coverImageKey) {
-    throw new HTTPException(404, { message: 'Cover image not found' });
+    const title = lineage.name || 'Lineage';
+    const subtitle = lineage.description
+      ? lineage.description.trim().slice(0, 110) + (lineage.description.trim().length > 110 ? '…' : '')
+      : 'A collaborative family tree, preserved one story at a time.';
+
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+      <defs>
+        <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#1c1917" />
+          <stop offset="45%" stop-color="#26221f" />
+          <stop offset="100%" stop-color="#141210" />
+        </linearGradient>
+        <radialGradient id="goldGlow" cx="50%" cy="15%" r="65%">
+          <stop offset="0%" stop-color="#d4af37" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+      <rect width="1200" height="630" fill="url(#bgGrad)" />
+      <rect width="1200" height="630" fill="url(#goldGlow)" />
+      
+      <!-- Framing Borders -->
+      <rect x="32" y="32" width="1136" height="566" rx="20" fill="none" stroke="#d4af37" stroke-width="2" stroke-opacity="0.3" />
+      <rect x="42" y="42" width="1116" height="546" rx="14" fill="none" stroke="#d4af37" stroke-width="1" stroke-opacity="0.15" stroke-dasharray="10 6" />
+
+      <!-- Tree Pine Logo / Header -->
+      <g transform="translate(90, 105)">
+        <path d="M26 4 L14 18 L21 18 L10 32 L19 32 L8 46 L44 46 L33 32 L42 32 L31 18 L38 18 Z M23 46 L23 54 L29 54 L29 46 Z" fill="#d4af37" />
+        <text x="60" y="38" font-family="Georgia, serif" font-size="30" font-weight="700" fill="#f5f5f4" letter-spacing="4">LINEAGE</text>
+        <text x="235" y="38" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" fill="#a8a29e" letter-spacing="2">/ FAMILY TREE</text>
+      </g>
+
+      <!-- Lineage Name -->
+      <text x="90" y="310" font-family="Georgia, serif" font-size="62" font-weight="700" fill="#ffffff" letter-spacing="-0.5">
+        ${escapeXml(title)}
+      </text>
+
+      <!-- Tagline / Description -->
+      <text x="90" y="375" font-family="system-ui, -apple-system, sans-serif" font-size="24" fill="#d6d3d1" font-weight="400">
+        ${escapeXml(subtitle)}
+      </text>
+
+      <!-- Callout Badge -->
+      <g transform="translate(90, 475)">
+        <rect width="210" height="44" rx="22" fill="#d4af37" fill-opacity="0.18" stroke="#d4af37" stroke-opacity="0.4" stroke-width="1" />
+        <circle cx="24" cy="22" r="5" fill="#22c55e" />
+        <text x="38" y="28" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="600" fill="#fef08a">Explore lineage</text>
+      </g>
+      <text x="1110" y="504" text-anchor="end" font-family="system-ui, -apple-system, sans-serif" font-size="17" fill="#78716c">lineage.touchwood.workers.dev</text>
+    </svg>`;
+
+    const headers = {
+      'content-type': 'image/svg+xml; charset=utf-8',
+      'cache-control': 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400',
+      'cross-origin-resource-policy': 'cross-origin',
+      'access-control-allow-origin': '*',
+      'x-content-type-options': 'nosniff',
+    };
+    if (c.req.method === 'HEAD') {
+      return new Response(null, { status: 200, headers });
+    }
+    return new Response(svg, { status: 200, headers });
   }
 
   if (coverImageKey.startsWith('http://') || coverImageKey.startsWith('https://')) {
@@ -328,12 +400,11 @@ const handleCoverImage = async (c: any) => {
       throw new HTTPException(404, { message: 'Cover image not found' });
     }
     const [, contentType, base64] = match;
-    const binary = atob(base64);
-    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    const bytes = Buffer.from(base64, 'base64');
     const headers = {
       'content-type': contentType,
       'content-length': String(bytes.length),
-      'cache-control': 'public, max-age=86400',
+      'cache-control': 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400',
       'cross-origin-resource-policy': 'cross-origin',
       'access-control-allow-origin': '*',
       'x-content-type-options': 'nosniff',

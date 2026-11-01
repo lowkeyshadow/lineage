@@ -5,6 +5,7 @@ import {
   Controls,
   MiniMap,
   Panel,
+  PanOnScrollMode,
   ReactFlow,
   useEdgesState,
   useNodesState,
@@ -313,7 +314,7 @@ export function FamilyTreeCanvas({
   };
 
   return (
-    <div className="h-full w-full">
+    <div className="relative h-full w-full select-none touch-none overscroll-none">
       <ReactFlow<PersonNode, FamilyEdgeType>
         nodes={nodes}
         edges={edges}
@@ -323,7 +324,10 @@ export function FamilyTreeCanvas({
         onEdgesChange={onEdgesChange}
         onInit={(instance) => {
           flowRef.current = instance;
-          window.setTimeout(() => instance.fitView({ padding: 0.22 }), 80);
+          window.setTimeout(
+            () => instance.fitView({ padding: 0.22, minZoom: 0.02 }),
+            80,
+          );
         }}
         onNodeDragStop={(_event, node) => {
           onPositionChange?.(node.id, node.position.x, node.position.y);
@@ -352,15 +356,25 @@ export function FamilyTreeCanvas({
           }
         }}
         fitView
-        fitViewOptions={{ padding: 0.22 }}
-        minZoom={0.15}
-        maxZoom={2}
-        panOnScroll
-        zoomOnPinch
+        fitViewOptions={{ padding: 0.22, minZoom: 0.02, maxZoom: 1.2 }}
+        minZoom={0.02}
+        maxZoom={2.5}
+        panOnDrag={true}
+        panOnScroll={true}
+        panOnScrollMode={PanOnScrollMode.Free}
+        panOnScrollSpeed={0.8}
+        zoomOnPinch={true}
+        zoomOnScroll={true}
         zoomOnDoubleClick={false}
+        preventScrolling={true}
+        nodeDragThreshold={4}
+        selectNodesOnDrag={false}
+        autoPanOnNodeDrag={true}
+        autoPanOnConnect={true}
         nodesConnectable={true}
         elementsSelectable
         proOptions={{ hideAttribution: true }}
+        style={{ width: '100%', height: '100%', touchAction: 'none' }}
         className="bg-[#f6f1e7] dark:bg-[#090909]"
       >
         <Background
