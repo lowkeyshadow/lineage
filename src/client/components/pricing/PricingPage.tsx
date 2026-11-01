@@ -218,7 +218,7 @@ export function PricingPage({
                   <FeatureItem label="Interactive collaborative canvas" supported={true} />
                   <FeatureItem label="GEDCOM export" supported={plan.gedcomExport} />
                   <FeatureItem label="High-res 4K vector PDF export" supported={plan.highResExport} />
-                  <FeatureItem label="Lifetime revision log & rollback" supported={isPro} />
+                  <FeatureItem label="Lifetime revision log & rollback" supported={true} />
                 </div>
 
                 <div className="mt-auto pt-8">
@@ -288,7 +288,7 @@ export function PricingPage({
                 <ComparisonRow label="Cloudflare R2 & D1 Edge" values={['✓ Included', '✓ Included']} />
                 <ComparisonRow label="GEDCOM import / export" values={['✓ Included', '✓ Included']} />
                 <ComparisonRow label="High-res 4K vector export" values={['✓ Included', '✓ Included']} />
-                <ComparisonRow label="Revision log & rollback" values={['30 days', 'Lifetime full history']} />
+                <ComparisonRow label="Revision log & rollback" values={['Lifetime full history', 'Lifetime full history']} />
               </tbody>
             </table>
           </div>

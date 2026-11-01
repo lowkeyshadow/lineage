@@ -280,9 +280,9 @@ When any client breaches a threshold:
 
 To guarantee sustainable edge compute, prevent resource depletion, and provide transparent genealogical scaling, Lineage enforces server-side hard quotas across two canonical plans:
 
-### Canonical Plan Matrix
+### Canonical Plan Comparison
 
-| Feature / Limit | **Free (Standard)** | **Pro** |
+| Feature / Limit | **Free (Standard)** 🌱 | **Pro** 🌿 *(Best Value)* |
 | :--- | :--- | :--- |
 | **Pricing** | **$0** (Free Forever) | **$5 / year** |
 | **Owned Lineages Cap** | **3 lineages** | **25 lineages** |
@@ -292,7 +292,7 @@ To guarantee sustainable edge compute, prevent resource depletion, and provide t
 | **Max Pending Proposals Cap** | **50 proposals** | **300 proposals** |
 | **Export Formats** | High-Res 4K Vector PDF + GEDCOM | High-Res 4K Vector PDF + GEDCOM |
 | **Dual-Language & Multi-Script** | Included | Included |
-| **Audit Log & Revisions** | 30 days history | Lifetime immutable revision log |
+| **Audit Log & Revisions** | Lifetime immutable revision log | Lifetime immutable revision log |
 
 ### Hard Quota & Anti-Loophole Invariants
 
@@ -312,8 +312,9 @@ To guarantee sustainable edge compute, prevent resource depletion, and provide t
    - `POST /api/lineages/:id/admins` verifies collaborator count against `lineage.maxCollaborators`. Returns **HTTP 403** if reached.
    - `POST /api/lineages/:id/proposals` verifies pending proposal queue against `maxPendingProposals`. Returns **HTTP 429** if pending proposal backlog is saturated.
 5. **Canonical Routing & Plan Comparison**:
-   - `/pricing`: Dedicated route with monthly/annual interval toggle, 3 plan cards, full feature matrix, and FAQ.
+   - `/pricing`: Dedicated route with 2 canonical plan cards (Free & Pro), full feature comparison matrix, and FAQ.
    - Plan comparison is accessible on-demand from the navbar, lineage settings storage meter, and quota notices.
+   - **Zero-Drift SSOT Protocol**: Whenever pricing, tier limits, architectural patterns, or quotas are modified or specified by the user, this section must be updated in the same atomic commit.
 
 
 
