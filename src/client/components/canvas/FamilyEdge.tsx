@@ -6,18 +6,24 @@ import {
   type Edge,
   type EdgeProps,
 } from '@xyflow/react';
-import { Check, X } from 'lucide-react';
+import { Check, Eye, X } from 'lucide-react';
 import { useTheme } from '../../hooks/useTheme';
 import { useLocale } from '../../hooks/useLocale';
+import type { Proposal } from '../../lib/types';
 
 export interface FamilyEdgeData extends Record<string, unknown> {
   kind: 'parent' | 'spouse' | 'sibling' | 'guardian';
   label?: string | null;
   isProposed?: boolean;
+  isProposedRejected?: boolean;
+  isProposedDeletion?: boolean;
   proposalId?: string;
+  proposal?: Proposal;
   canApprove?: boolean;
   onApproveProposal?: (proposalId: string) => Promise<void>;
   onRejectProposal?: (proposalId: string) => Promise<void>;
+  onDismissProposal?: (proposalId: string) => Promise<void>;
+  onOpenProposal?: (proposal: Proposal) => void;
 }
 
 export type FamilyEdgeType = Edge<FamilyEdgeData, 'family'>;
@@ -60,15 +66,39 @@ export function FamilyEdge({
   const { theme } = useTheme();
   const { t } = useLocale();
   const kind = data?.kind ?? 'parent';
-  const style = data?.isProposed
+  const isRejected = Boolean(data?.isProposedRejected);
+  const isDeletion = Boolean(data?.isProposedDeletion);
+  const isProposed = Boolean(data?.isProposed);
+  const isProposal = isProposed || isRejected || isDeletion;
+
+  const style: CSSProperties = isRejected
     ? {
-        stroke: theme === 'dark' ? '#38bdf8' : '#0ea5e9',
-        strokeWidth: 2,
-        strokeDasharray: '5 4',
+        stroke: theme === 'dark' ? '#fb7185' : '#e11d48',
+        strokeWidth: 2.5,
+        strokeDasharray: '4 4',
       }
-    : theme === 'dark'
-      ? DARK_STYLES[kind]
-      : STYLES[kind];
+    : isDeletion
+      ? {
+          stroke: theme === 'dark' ? '#fbbf24' : '#d97706',
+          strokeWidth: 2.5,
+          strokeDasharray: '4 4',
+        }
+      : isProposed
+        ? {
+            stroke: theme === 'dark' ? '#38bdf8' : '#0ea5e9',
+            strokeWidth: 2,
+            strokeDasharray: '6 4',
+          }
+        : theme === 'dark'
+          ? DARK_STYLES[kind]
+          : STYLES[kind];
+
+  const handlePillClick = (event: React.MouseEvent) => {
+    if (isProposal && data?.proposal && data.onOpenProposal) {
+      event.stopPropagation();
+      data.onOpenProposal(data.proposal);
+    }
+  };
 
   return (
     <>
@@ -77,33 +107,78 @@ export function FamilyEdge({
         path={path}
         style={{
           ...style,
-          strokeWidth: selected ? 3 : style.strokeWidth,
-          opacity: 0.85,
+          strokeWidth: selected ? 3.5 : style.strokeWidth,
+          opacity: 0.88,
+          cursor: isProposal ? 'pointer' : undefined,
         }}
+        interactionWidth={isProposal ? 20 : 10}
       />
       {data?.label && (
         <EdgeLabelRenderer>
           <div
+            onClick={handlePillClick}
             className={
-              data?.isProposed
-                ? 'pointer-events-auto absolute flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-50/95 px-2.5 py-0.5 text-[10px] font-medium text-sky-800 shadow-md backdrop-blur-sm dark:border-sky-600/50 dark:bg-sky-950/95 dark:text-sky-200'
-                : 'pointer-events-none absolute rounded-full border border-ink/10 bg-parchment/80 px-2 py-0.5 text-[9px] font-medium uppercase tracking-wide text-ink/60 shadow-sm backdrop-blur-sm dark:border-zinc-700/80 dark:bg-zinc-900/80 dark:text-zinc-400'
+              isRejected
+                ? 'pointer-events-auto absolute flex items-center gap-1.5 rounded-full border border-rose-400/60 bg-rose-50/95 px-2.5 py-0.5 text-[10px] font-medium text-rose-800 shadow-md backdrop-blur-sm cursor-pointer hover:bg-rose-100 transition dark:border-rose-700/60 dark:bg-rose-950/95 dark:text-rose-200 dark:hover:bg-rose-900/80'
+                : isDeletion
+                  ? 'pointer-events-auto absolute flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-50/95 px-2.5 py-0.5 text-[10px] font-medium text-amber-800 shadow-md backdrop-blur-sm cursor-pointer hover:bg-amber-100 transition dark:border-amber-600/50 dark:bg-amber-950/95 dark:text-amber-200 dark:hover:bg-amber-900/80'
+                  : isProposed
+                    ? 'pointer-events-auto absolute flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-50/95 px-2.5 py-0.5 text-[10px] font-medium text-sky-800 shadow-md backdrop-blur-sm cursor-pointer hover:bg-sky-100 transition dark:border-sky-600/50 dark:bg-sky-950/95 dark:text-sky-200 dark:hover:bg-sky-900/80'
+                    : 'pointer-events-none absolute rounded-full border border-ink/10 bg-parchment/80 px-2 py-0.5 text-[9px] font-medium uppercase tracking-wide text-ink/60 shadow-sm backdrop-blur-sm dark:border-zinc-700/80 dark:bg-zinc-900/80 dark:text-zinc-400'
             }
             style={{
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
             }}
           >
             <span>{data.label}</span>
-            {data.isProposed && (
-              <span className="text-[9px] text-sky-600 dark:text-sky-400 font-normal">
+            {isRejected && (
+              <span className="text-[9px] font-normal text-rose-600 dark:text-rose-400">
+                ({t('canvas.proposalRejected')})
+              </span>
+            )}
+            {isDeletion && !isRejected && (
+              <span className="text-[9px] font-normal text-amber-600 dark:text-amber-400">
+                (proposed removal)
+              </span>
+            )}
+            {isProposed && !isDeletion && !isRejected && (
+              <span className="text-[9px] font-normal text-sky-600 dark:text-sky-400">
                 ({t('canvas.proposed')})
               </span>
             )}
-            {data.isProposed &&
+
+            {isRejected && data.proposalId && data.onDismissProposal && (
+              <button
+                type="button"
+                title="Dismiss rejected proposal"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  data.onDismissProposal?.(data.proposalId!);
+                }}
+                className="ml-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-600 text-white shadow hover:bg-rose-700 transition"
+              >
+                <X className="h-2.5 w-2.5" />
+              </button>
+            )}
+
+            {isProposed &&
               data.proposalId &&
               data.canApprove &&
               data.onApproveProposal && (
                 <span className="ml-1 flex items-center gap-1">
+                  {data.proposal && data.onOpenProposal && (
+                    <button
+                      type="button"
+                      title="Review relationship proposal"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        data.onOpenProposal?.(data.proposal!);
+                      }}
+                      className="flex h-4 w-4 items-center justify-center rounded-full bg-sky-600 text-white shadow hover:bg-sky-700 transition"
+                    >
+                      <Eye className="h-2.5 w-2.5" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     title="Approve relationship proposal"

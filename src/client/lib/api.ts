@@ -10,6 +10,7 @@ import type {
   PlanLimits,
   PlanTier,
   Proposal,
+  ProposalChange,
   Relationship,
   RelationshipType,
   RelationKind,
@@ -238,10 +239,13 @@ export const api = {
       turnstileToken?: string;
     },
   ) =>
-    request<{ proposal: Proposal }>(`/api/lineages/${lineageId}/proposals`, {
-      method: 'POST',
-      body: JSON.stringify(input),
-    }),
+    request<{ proposal: Proposal; changes?: ProposalChange[] }>(
+      `/api/lineages/${lineageId}/proposals`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      },
+    ),
 
   resubmitProposal: (
     lineageId: string,

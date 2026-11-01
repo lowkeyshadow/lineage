@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Check,
   ChevronDown,
@@ -678,7 +679,7 @@ export function Navbar({
               type="button"
               onClick={onOpenBin}
               title={unseenBinCount > 0 ? `Recycle bin (${unseenBinCount} new)` : 'Recycle bin'}
-              className="relative inline-flex h-8 w-8 touch-manipulation items-center justify-center rounded-lg border border-ink/10 bg-white/70 text-ink/70 transition hover:bg-white hover:text-ink dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+              className="relative hidden sm:inline-flex h-8 w-8 touch-manipulation items-center justify-center rounded-lg border border-ink/10 bg-white/70 text-ink/70 transition hover:bg-white hover:text-ink dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
             >
               <Trash2 className="h-4 w-4" />
               {unseenBinCount > 0 && (
@@ -875,419 +876,424 @@ export function Navbar({
       </div>
 
       {/* Mobile slide-over sidebar */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 sm:hidden">
-          <div
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-            onClick={() => setMobileOpen(false)}
-            aria-hidden
-          />
-          <aside className="absolute inset-y-0 left-0 flex w-[85%] max-w-xs flex-col border-r border-ink/10 bg-parchment shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
-            <div className="flex items-center justify-between border-b border-ink/10 px-4 py-3 dark:border-zinc-800">
-              <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-ink/5 bg-ink/5 text-ink dark:border-zinc-700/60 dark:bg-zinc-800 dark:text-zinc-100">
-                  <Trees className="h-4 w-4" />
-                </span>
-                <span className="font-display text-base font-semibold tracking-tight text-ink dark:text-zinc-100">
-                  Lineage
-                </span>
+      {mobileOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 z-[100] sm:hidden">
+            {/* Backdrop */}
+            <div
+              className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
+              onClick={() => setMobileOpen(false)}
+              aria-hidden
+            />
+            {/* Slide-over Aside */}
+            <aside className="fixed inset-y-0 left-0 z-[101] flex h-[100dvh] w-[85%] max-w-xs flex-col border-r border-ink/10 bg-[#f6f1e7] shadow-2xl dark:border-zinc-800 dark:bg-[#0c0c0e]">
+              <div className="flex items-center justify-between border-b border-ink/10 px-4 py-3 dark:border-zinc-800">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-ink/5 bg-ink/5 text-ink dark:border-zinc-700/60 dark:bg-zinc-800 dark:text-zinc-100">
+                    <Trees className="h-4 w-4" />
+                  </span>
+                  <span className="font-display text-base font-semibold tracking-tight text-ink dark:text-zinc-100">
+                    Lineage
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(false)}
+                  aria-label="Close menu"
+                  className="inline-flex h-8 w-8 touch-manipulation items-center justify-center rounded-lg text-ink/60 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setMobileOpen(false)}
-                aria-label="Close menu"
-                className="inline-flex h-8 w-8 touch-manipulation items-center justify-center rounded-lg text-ink/60 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
 
-            <div className="flex-1 space-y-4 overflow-y-auto px-3 py-4">
-              {/* Current Lineage Card */}
-              {current && (
-                <section className="space-y-1.5">
-                  <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-ink/40 dark:text-zinc-500">
-                    Current lineage
-                  </p>
-                  <div className="flex items-center justify-between gap-2 rounded-xl border border-ink/10 bg-white/70 px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900/70">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-ink dark:text-zinc-100">
-                        {current.name}
-                      </p>
-                      {current.description && (
-                        <p className="truncate text-[11px] text-ink/50 dark:text-zinc-400">
-                          {current.description}
+              <div className="flex-1 min-h-0 space-y-4 overflow-y-auto px-3.5 py-4 overscroll-contain custom-scrollbar">
+                {/* Current Lineage Card */}
+                {current && (
+                  <section className="space-y-1.5">
+                    <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-ink/40 dark:text-zinc-500">
+                      Current lineage
+                    </p>
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-ink/10 bg-white px-3 py-2.5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-ink dark:text-zinc-100">
+                          {current.name}
                         </p>
-                      )}
+                        {current.description && (
+                          <p className="truncate text-[11px] text-ink/50 dark:text-zinc-400">
+                            {current.description}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <span
+                          className={cn(
+                            'rounded-full border px-2 py-0.5 text-[10px] font-medium capitalize',
+                            visibility === 'public'
+                              ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                              : visibility === 'unlisted'
+                                ? 'border-sky-500/20 bg-sky-500/10 text-sky-700 dark:text-sky-400'
+                                : 'border-ink/10 bg-ink/5 text-ink/60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400',
+                          )}
+                        >
+                          {visibility}
+                        </span>
+                        {canEdit && onEditLineage && (
+                          <button
+                            type="button"
+                            onClick={() => runAndCloseSidebar(onEditLineage)}
+                            title="Edit lineage name & settings"
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-ink/60 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <span
+                  </section>
+                )}
+
+                {/* Tree Actions (Priority section when viewing a tree) */}
+                {(current || route === 'tree') && (
+                  <section className="space-y-1.5">
+                    <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-ink/40 dark:text-zinc-500">
+                      Tree actions
+                    </p>
+                    <div className="space-y-1">
+                      {/* Auto-align */}
+                      <button
+                        type="button"
+                        onClick={() => runAndCloseSidebar(onAutoAlign)}
+                        className="flex min-h-[42px] w-full touch-manipulation items-center gap-2.5 rounded-xl border border-ink/10 bg-white px-3 py-2 text-left text-sm font-medium text-ink shadow-sm transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                      >
+                        <Wand2 className="h-4 w-4 text-sepia dark:text-sepia-300" />
+                        <span>{t('navbar.autoAlign')}</span>
+                      </button>
+
+                      {/* Relationships Toggle */}
+                      <button
+                        type="button"
+                        onClick={onToggleRelationships}
+                        aria-pressed={showRelationships}
                         className={cn(
-                          'rounded-full border px-2 py-0.5 text-[10px] font-medium capitalize',
-                          visibility === 'public'
-                            ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                            : visibility === 'unlisted'
-                              ? 'border-sky-500/20 bg-sky-500/10 text-sky-700 dark:text-sky-400'
-                              : 'border-ink/10 bg-ink/5 text-ink/60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400',
+                          'flex min-h-[42px] w-full touch-manipulation items-center justify-between rounded-xl border px-3 py-2 text-left text-sm font-medium shadow-sm transition',
+                          showRelationships
+                            ? 'border-sepia/30 bg-sepia/15 text-sepia dark:border-sepia/40 dark:bg-sepia/25 dark:text-sepia-200'
+                            : 'border-ink/10 bg-white text-ink hover:border-ink/20 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800',
                         )}
                       >
-                        {visibility}
-                      </span>
-                      {canEdit && onEditLineage && (
+                        <span className="flex items-center gap-2.5">
+                          <Waypoints className="h-4 w-4" />
+                          <span>{t('navbar.relationships')}</span>
+                        </span>
+                        <span
+                          className={cn(
+                            'rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider',
+                            showRelationships
+                              ? 'bg-sepia/20 text-sepia dark:bg-sepia/30 dark:text-sepia-200'
+                              : 'bg-ink/10 text-ink/60 dark:bg-zinc-800 dark:text-zinc-400',
+                          )}
+                        >
+                          {showRelationships ? 'On' : 'Off'}
+                        </span>
+                      </button>
+
+                      {/* Share */}
+                      <button
+                        type="button"
+                        onClick={() => runAndCloseSidebar(onShare)}
+                        className="flex min-h-[42px] w-full touch-manipulation items-center gap-2.5 rounded-xl border border-ink/10 bg-white px-3 py-2 text-left text-sm font-medium text-ink shadow-sm transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                      >
+                        <Share2 className="h-4 w-4 text-sepia dark:text-sepia-300" />
+                        <span>{t('navbar.share')}</span>
+                      </button>
+
+                      {/* Manage Members */}
+                      {showAdmins && (
                         <button
                           type="button"
-                          onClick={() => runAndCloseSidebar(onEditLineage)}
-                          title="Edit lineage name & settings"
-                          className="flex h-7 w-7 items-center justify-center rounded-lg text-ink/60 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                          onClick={() => runAndCloseSidebar(onOpenAdmins)}
+                          className="flex min-h-[42px] w-full touch-manipulation items-center gap-2.5 rounded-xl border border-ink/10 bg-white px-3 py-2 text-left text-sm font-medium text-ink shadow-sm transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
                         >
-                          <Pencil className="h-3.5 w-3.5" />
+                          <ShieldCheck className="h-4 w-4 text-sepia dark:text-sepia-300" />
+                          <span>{t('navbar.members')}</span>
+                        </button>
+                      )}
+
+                      {/* Export */}
+                      {onExport && (
+                        <button
+                          type="button"
+                          onClick={() => runAndCloseSidebar(onExport)}
+                          className="flex min-h-[42px] w-full touch-manipulation items-center gap-2.5 rounded-xl border border-ink/10 bg-white px-3 py-2 text-left text-sm font-medium text-ink shadow-sm transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                        >
+                          <Download className="h-4 w-4 text-sepia dark:text-sepia-300" />
+                          <span>{t('navbar.exportLineage')}</span>
+                        </button>
+                      )}
+
+                      {/* Recycle Bin */}
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => runAndCloseSidebar(onOpenBin)}
+                          className="flex min-h-[42px] w-full touch-manipulation items-center justify-between rounded-xl border border-ink/10 bg-white px-3 py-2 text-left text-sm font-medium text-ink shadow-sm transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <Trash2 className="h-4 w-4 text-red-500" />
+                            <span>{t('navbar.recycleBin')}</span>
+                          </span>
+                          {unseenBinCount > 0 && (
+                            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold leading-none text-white">
+                              {unseenBinCount > 99 ? '99+' : unseenBinCount}
+                            </span>
+                          )}
+                        </button>
+                      )}
+
+                      {/* My Proposals */}
+                      {onOpenMyProposals && (
+                        <button
+                          type="button"
+                          onClick={() => runAndCloseSidebar(onOpenMyProposals)}
+                          className="flex min-h-[42px] w-full touch-manipulation items-center justify-between rounded-xl border border-ink/10 bg-white px-3 py-2 text-left text-sm font-medium text-ink shadow-sm transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <ClipboardList className="h-4 w-4 text-sepia dark:text-sepia-300" />
+                            <span>{t('navbar.myProposals')}</span>
+                          </span>
+                          {(myProposalRejectedCount > 0 || myProposalPendingCount > 0) && (
+                            <span
+                              className={cn(
+                                'flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none text-white',
+                                myProposalRejectedCount > 0 ? 'bg-rose-600' : 'bg-amber-500',
+                              )}
+                            >
+                              {myProposalRejectedCount > 0
+                                ? myProposalRejectedCount
+                                : myProposalPendingCount}
+                            </span>
+                          )}
                         </button>
                       )}
                     </div>
-                  </div>
-                </section>
-              )}
 
-              {/* Tree Actions (Priority section when viewing a tree) */}
-              {(current || route === 'tree') && (
+                    {/* Canvas Names selector */}
+                    {current && (
+                      <div className="mt-2 rounded-xl border border-ink/10 bg-white/80 p-2 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/80">
+                        <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink/50 dark:text-zinc-400">
+                          Canvas names
+                        </p>
+                        <div className="grid grid-cols-3 gap-1">
+                          {(
+                            [
+                              {
+                                value: 'primary' as const,
+                                label: current.primaryLanguage || 'Primary',
+                              },
+                              { value: 'both' as const, label: 'Both' },
+                              {
+                                value: 'secondary' as const,
+                                label: current.secondaryLanguage || 'Native',
+                              },
+                            ] as const
+                          ).map((opt) => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => {
+                                onNameDisplayChange(opt.value);
+                                setMobileOpen(false);
+                              }}
+                              className={cn(
+                                'rounded-lg py-1.5 text-center text-xs font-medium transition',
+                                nameDisplayMode === opt.value
+                                  ? 'bg-sepia text-parchment shadow-sm dark:bg-sepia-600'
+                                  : 'bg-white text-ink/70 hover:bg-ink/5 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700',
+                              )}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {/* Navigation & Lineage Switcher */}
                 <section className="space-y-1.5">
                   <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-ink/40 dark:text-zinc-500">
-                    Tree actions
+                    Navigation
                   </p>
                   <div className="space-y-1">
-                    {/* Auto-align */}
                     <button
                       type="button"
-                      onClick={() => runAndCloseSidebar(onAutoAlign)}
-                      className="flex min-h-[42px] w-full touch-manipulation items-center gap-2.5 rounded-xl border border-ink/10 bg-white/70 px-3 py-2 text-left text-sm font-medium text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                      onClick={() => runAndCloseSidebar(onGoHome)}
+                      className="flex min-h-[40px] w-full touch-manipulation items-center gap-2.5 rounded-xl border border-ink/10 bg-white px-3 py-2 text-left text-xs font-medium text-ink shadow-sm transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
                     >
-                      <Wand2 className="h-4 w-4 text-sepia dark:text-sepia-300" />
-                      <span>{t('navbar.autoAlign')}</span>
+                      <LayoutGrid className="h-4 w-4 text-ink/60 dark:text-zinc-400" />
+                      <span>{t('navbar.dashboard')}</span>
                     </button>
-
-                    {/* Relationships Toggle */}
                     <button
                       type="button"
-                      onClick={onToggleRelationships}
-                      aria-pressed={showRelationships}
-                      className={cn(
-                        'flex min-h-[42px] w-full touch-manipulation items-center justify-between rounded-xl border px-3 py-2 text-left text-sm font-medium transition',
-                        showRelationships
-                          ? 'border-sepia/30 bg-sepia/15 text-sepia dark:border-sepia/40 dark:bg-sepia/25 dark:text-sepia-200'
-                          : 'border-ink/10 bg-white/70 text-ink hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:bg-zinc-800',
-                      )}
+                      onClick={() => runAndCloseSidebar(onCreateLineage)}
+                      className="flex min-h-[40px] w-full touch-manipulation items-center gap-2.5 rounded-xl border border-ink/10 bg-white px-3 py-2 text-left text-xs font-medium text-ink shadow-sm transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
                     >
-                      <span className="flex items-center gap-2.5">
-                        <Waypoints className="h-4 w-4" />
-                        <span>{t('navbar.relationships')}</span>
-                      </span>
-                      <span
-                        className={cn(
-                          'rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider',
-                          showRelationships
-                            ? 'bg-sepia/20 text-sepia dark:bg-sepia/30 dark:text-sepia-200'
-                            : 'bg-ink/10 text-ink/60 dark:bg-zinc-800 dark:text-zinc-400',
-                        )}
-                      >
-                        {showRelationships ? 'On' : 'Off'}
-                      </span>
+                      <Plus className="h-4 w-4 text-ink/60 dark:text-zinc-400" />
+                      <span>{t('navbar.createLineage')}</span>
                     </button>
-
-                    {/* Share */}
-                    <button
-                      type="button"
-                      onClick={() => runAndCloseSidebar(onShare)}
-                      className="flex min-h-[42px] w-full touch-manipulation items-center gap-2.5 rounded-xl border border-ink/10 bg-white/70 px-3 py-2 text-left text-sm font-medium text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:bg-zinc-800"
-                    >
-                      <Share2 className="h-4 w-4 text-sepia dark:text-sepia-300" />
-                      <span>{t('navbar.share')}</span>
-                    </button>
-
-                    {/* Manage Members */}
-                    {showAdmins && (
-                      <button
-                        type="button"
-                        onClick={() => runAndCloseSidebar(onOpenAdmins)}
-                        className="flex min-h-[42px] w-full touch-manipulation items-center gap-2.5 rounded-xl border border-ink/10 bg-white/70 px-3 py-2 text-left text-sm font-medium text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:bg-zinc-800"
-                      >
-                        <ShieldCheck className="h-4 w-4 text-sepia dark:text-sepia-300" />
-                        <span>{t('navbar.members')}</span>
-                      </button>
-                    )}
-
-                    {/* Export */}
-                    {onExport && (
-                      <button
-                        type="button"
-                        onClick={() => runAndCloseSidebar(onExport)}
-                        className="flex min-h-[42px] w-full touch-manipulation items-center gap-2.5 rounded-xl border border-ink/10 bg-white/70 px-3 py-2 text-left text-sm font-medium text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:bg-zinc-800"
-                      >
-                        <Download className="h-4 w-4 text-sepia dark:text-sepia-300" />
-                        <span>{t('navbar.exportLineage')}</span>
-                      </button>
-                    )}
-
-                    {/* Recycle Bin */}
-                    {canDelete && (
-                      <button
-                        type="button"
-                        onClick={() => runAndCloseSidebar(onOpenBin)}
-                        className="flex min-h-[42px] w-full touch-manipulation items-center justify-between rounded-xl border border-ink/10 bg-white/70 px-3 py-2 text-left text-sm font-medium text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:bg-zinc-800"
-                      >
-                        <span className="flex items-center gap-2.5">
-                          <Trash2 className="h-4 w-4 text-red-500" />
-                          <span>{t('navbar.recycleBin')}</span>
-                        </span>
-                        {unseenBinCount > 0 && (
-                          <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold leading-none text-white">
-                            {unseenBinCount > 99 ? '99+' : unseenBinCount}
-                          </span>
-                        )}
-                      </button>
-                    )}
-
-                    {/* My Proposals */}
-                    {onOpenMyProposals && (
-                      <button
-                        type="button"
-                        onClick={() => runAndCloseSidebar(onOpenMyProposals)}
-                        className="flex min-h-[42px] w-full touch-manipulation items-center justify-between rounded-xl border border-ink/10 bg-white/70 px-3 py-2 text-left text-sm font-medium text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:bg-zinc-800"
-                      >
-                        <span className="flex items-center gap-2.5">
-                          <ClipboardList className="h-4 w-4 text-sepia dark:text-sepia-300" />
-                          <span>{t('navbar.myProposals')}</span>
-                        </span>
-                        {(myProposalRejectedCount > 0 || myProposalPendingCount > 0) && (
-                          <span
-                            className={cn(
-                              'flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none text-white',
-                              myProposalRejectedCount > 0 ? 'bg-rose-600' : 'bg-amber-500',
-                            )}
-                          >
-                            {myProposalRejectedCount > 0
-                              ? myProposalRejectedCount
-                              : myProposalPendingCount}
-                          </span>
-                        )}
-                      </button>
-                    )}
                   </div>
 
-                  {/* Canvas Names selector */}
-                  {current && (
-                    <div className="mt-2 rounded-xl border border-ink/10 bg-white/50 p-2 dark:border-zinc-800 dark:bg-zinc-900/50">
-                      <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink/50 dark:text-zinc-400">
-                        Canvas names
+                  {lineages.length > 1 && (
+                    <div className="space-y-1 pt-1.5">
+                      <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-ink/40 dark:text-zinc-500">
+                        {t('navbar.switchLineage')}
                       </p>
-                      <div className="grid grid-cols-3 gap-1">
-                        {(
-                          [
-                            {
-                              value: 'primary' as const,
-                              label: current.primaryLanguage || 'Primary',
-                            },
-                            { value: 'both' as const, label: 'Both' },
-                            {
-                              value: 'secondary' as const,
-                              label: current.secondaryLanguage || 'Native',
-                            },
-                          ] as const
-                        ).map((opt) => (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            onClick={() => {
-                              onNameDisplayChange(opt.value);
-                              setMobileOpen(false);
-                            }}
-                            className={cn(
-                              'rounded-lg py-1.5 text-center text-xs font-medium transition',
-                              nameDisplayMode === opt.value
-                                ? 'bg-sepia text-parchment shadow-sm dark:bg-sepia-600'
-                                : 'bg-white/70 text-ink/70 hover:bg-white dark:bg-zinc-800/80 dark:text-zinc-300',
-                            )}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
+                      <div className="max-h-36 space-y-1 overflow-y-auto custom-scrollbar">
+                        {lineages.map((lineage) => {
+                          const isActive = current && lineage.id === current.id;
+                          return (
+                            <button
+                              key={lineage.id}
+                              type="button"
+                              onClick={() =>
+                                runAndCloseSidebar(() => onSelectLineage(lineage.id))
+                              }
+                              className={cn(
+                                'flex w-full touch-manipulation items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition',
+                                isActive
+                                  ? 'bg-sepia/15 font-semibold text-sepia dark:bg-sepia/25 dark:text-sepia-200'
+                                  : 'text-ink/70 hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
+                              )}
+                            >
+                              <span className="truncate">{lineage.name}</span>
+                              {isActive && <Check className="h-3.5 w-3.5 shrink-0" />}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
                 </section>
-              )}
 
-              {/* Navigation & Lineage Switcher */}
-              <section className="space-y-1.5">
-                <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-ink/40 dark:text-zinc-500">
-                  Navigation
-                </p>
-                <div className="space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => runAndCloseSidebar(onGoHome)}
-                    className="flex min-h-[40px] w-full touch-manipulation items-center gap-2.5 rounded-xl border border-ink/10 bg-white/70 px-3 py-2 text-left text-xs font-medium text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    <LayoutGrid className="h-4 w-4 text-ink/60 dark:text-zinc-400" />
-                    <span>{t('navbar.dashboard')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => runAndCloseSidebar(onCreateLineage)}
-                    className="flex min-h-[40px] w-full touch-manipulation items-center gap-2.5 rounded-xl border border-ink/10 bg-white/70 px-3 py-2 text-left text-xs font-medium text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    <Plus className="h-4 w-4 text-ink/60 dark:text-zinc-400" />
-                    <span>{t('navbar.createLineage')}</span>
-                  </button>
-                </div>
+                {/* Preferences & Account */}
+                <section className="space-y-2 border-t border-ink/10 pt-3 dark:border-zinc-800">
+                  <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-ink/40 dark:text-zinc-500">
+                    Preferences
+                  </p>
 
-                {lineages.length > 1 && (
-                  <div className="space-y-1 pt-1.5">
-                    <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-ink/40 dark:text-zinc-500">
-                      {t('navbar.switchLineage')}
-                    </p>
-                    <div className="max-h-36 space-y-1 overflow-y-auto">
-                      {lineages.map((lineage) => {
-                        const isActive = current && lineage.id === current.id;
-                        return (
-                          <button
-                            key={lineage.id}
-                            type="button"
-                            onClick={() =>
-                              runAndCloseSidebar(() => onSelectLineage(lineage.id))
-                            }
-                            className={cn(
-                              'flex w-full touch-manipulation items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition',
-                              isActive
-                                ? 'bg-sepia/15 font-semibold text-sepia dark:bg-sepia/25 dark:text-sepia-200'
-                                : 'text-ink/70 hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
-                            )}
-                          >
-                            <span className="truncate">{lineage.name}</span>
-                            {isActive && <Check className="h-3.5 w-3.5 shrink-0" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </section>
-
-              {/* Preferences & Account */}
-              <section className="space-y-2 border-t border-ink/10 pt-3 dark:border-zinc-800">
-                <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-ink/40 dark:text-zinc-500">
-                  Preferences
-                </p>
-
-                {onGoPricing && (
-                  <button
-                    type="button"
-                    onClick={() => runAndCloseSidebar(onGoPricing)}
-                    data-ml-goal="pricing_view_click"
-                    className={cn(
-                      'flex min-h-[40px] w-full touch-manipulation items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-xs font-medium transition',
-                      route === 'pricing'
-                        ? 'border-sepia/40 bg-sepia/10 font-semibold text-sepia dark:border-sepia/50 dark:bg-sepia/20'
-                        : 'border-ink/10 bg-white/70 text-ink/75 hover:border-ink/20 hover:bg-white hover:text-ink dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
-                    )}
-                  >
-                    <Sparkles className="h-4 w-4 text-sepia" />
-                    <span>{t('navbar.plansAndPricing')}</span>
-                  </button>
-                )}
-
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setLocale(locale === 'hi' ? 'en' : 'hi')}
-                    className="flex min-h-[38px] touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-ink/10 bg-white/70 py-2 text-xs font-semibold text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    <Languages className="h-3.5 w-3.5 text-ink/60 dark:text-zinc-400" />
-                    <span>{isHindi ? 'हिन्दी' : 'English'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={toggleTheme}
-                    className="flex min-h-[38px] touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-ink/10 bg-white/70 py-2 text-xs font-semibold text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    {theme === 'dark' ? (
-                      <>
-                        <Sun className="h-3.5 w-3.5 text-amber-500" />
-                        <span>Light</span>
-                      </>
-                    ) : (
-                      <>
-                        <Moon className="h-3.5 w-3.5 text-indigo-500" />
-                        <span>Dark</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                {/* Account Section */}
-                {user ? (
-                  <div className="rounded-xl border border-ink/10 bg-white/70 p-2.5 dark:border-zinc-800 dark:bg-zinc-900/70">
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-sepia/15 text-xs font-semibold text-sepia">
-                        {user.avatarUrl ? (
-                          <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" />
-                        ) : (
-                          initials(user.name)
-                        )}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-semibold text-ink dark:text-zinc-100">
-                          {user.name}
-                        </p>
-                        <p className="truncate text-[10px] text-ink/50 dark:text-zinc-400">
-                          {user.email}
-                        </p>
-                      </div>
-                      {user.plan && user.plan !== 'free' && (
-                        <span className="rounded-full bg-sepia/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-sepia dark:text-sepia-300">
-                          {user.plan}
-                        </span>
+                  {onGoPricing && (
+                    <button
+                      type="button"
+                      onClick={() => runAndCloseSidebar(onGoPricing)}
+                      data-ml-goal="pricing_view_click"
+                      className={cn(
+                        'flex min-h-[40px] w-full touch-manipulation items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-xs font-medium shadow-sm transition',
+                        route === 'pricing'
+                          ? 'border-sepia/40 bg-sepia/10 font-semibold text-sepia dark:border-sepia/50 dark:bg-sepia/20'
+                          : 'border-ink/10 bg-white text-ink/75 hover:border-ink/20 hover:text-ink dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
                       )}
-                    </div>
+                    >
+                      <Sparkles className="h-4 w-4 text-sepia" />
+                      <span>{t('navbar.plansAndPricing')}</span>
+                    </button>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      onClick={() => {
-                        setMobileOpen(false);
-                        onLogout();
-                      }}
-                      className="mt-2.5 flex min-h-[36px] w-full touch-manipulation items-center justify-center gap-1.5 rounded-lg border border-red-200 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-50 dark:border-red-900/40 dark:text-red-400 dark:hover:bg-red-950/40"
+                      onClick={() => setLocale(locale === 'hi' ? 'en' : 'hi')}
+                      className="flex min-h-[38px] touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-ink/10 bg-white py-2 text-xs font-semibold text-ink shadow-sm transition hover:border-ink/20 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
                     >
-                      <LogOut className="h-3.5 w-3.5" />
-                      <span>{t('common.signOut')}</span>
+                      <Languages className="h-3.5 w-3.5 text-ink/60 dark:text-zinc-400" />
+                      <span>{isHindi ? 'हिन्दी' : 'English'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={toggleTheme}
+                      className="flex min-h-[38px] touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-ink/10 bg-white py-2 text-xs font-semibold text-ink shadow-sm transition hover:border-ink/20 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                    >
+                      {theme === 'dark' ? (
+                        <>
+                          <Sun className="h-3.5 w-3.5 text-amber-500" />
+                          <span>Light</span>
+                        </>
+                      ) : (
+                        <>
+                          <Moon className="h-3.5 w-3.5 text-indigo-500" />
+                          <span>Dark</span>
+                        </>
+                      )}
                     </button>
                   </div>
-                ) : authChecking ? (
-                  <div className="h-10 w-full rounded-xl bg-ink/5 dark:bg-zinc-800/60 animate-pulse" />
-                ) : (
-                  <div className="space-y-1.5 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => runAndCloseSidebar(onSignIn)}
-                      className="flex min-h-[40px] w-full touch-manipulation items-center justify-center gap-2 rounded-xl bg-ink py-2.5 text-xs font-semibold text-parchment transition hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-900"
-                    >
-                      <span>Sign in</span>
-                    </button>
-                    {!user && environment !== 'production' && (
+
+                  {/* Account Section */}
+                  {user ? (
+                    <div className="rounded-xl border border-ink/10 bg-white p-2.5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-sepia/15 text-xs font-semibold text-sepia">
+                          {user.avatarUrl ? (
+                            <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" />
+                          ) : (
+                            initials(user.name)
+                          )}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-semibold text-ink dark:text-zinc-100">
+                            {user.name}
+                          </p>
+                          <p className="truncate text-[10px] text-ink/50 dark:text-zinc-400">
+                            {user.email}
+                          </p>
+                        </div>
+                        {user.plan && user.plan !== 'free' && (
+                          <span className="rounded-full bg-sepia/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-sepia dark:text-sepia-300">
+                            {user.plan}
+                          </span>
+                        )}
+                      </div>
                       <button
                         type="button"
-                        onClick={() => runAndCloseSidebar(onDevSignIn)}
-                        className="flex min-h-[36px] w-full touch-manipulation items-center justify-center gap-1.5 rounded-lg border border-dashed border-ink/20 py-1.5 text-xs font-medium text-ink/60 transition hover:border-ink/40 hover:text-ink dark:border-zinc-700 dark:text-zinc-400"
+                        onClick={() => {
+                          setMobileOpen(false);
+                          onLogout();
+                        }}
+                        className="mt-2.5 flex min-h-[36px] w-full touch-manipulation items-center justify-center gap-1.5 rounded-lg border border-red-200 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-50 dark:border-red-900/40 dark:text-red-400 dark:hover:bg-red-950/40"
                       >
-                        Dev login
+                        <LogOut className="h-3.5 w-3.5" />
+                        <span>{t('common.signOut')}</span>
                       </button>
-                    )}
-                  </div>
-                )}
-              </section>
-            </div>
-          </aside>
-        </div>
-      )}
+                    </div>
+                  ) : authChecking ? (
+                    <div className="h-10 w-full rounded-xl bg-ink/5 dark:bg-zinc-800/60 animate-pulse" />
+                  ) : (
+                    <div className="space-y-1.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => runAndCloseSidebar(onSignIn)}
+                        className="flex min-h-[40px] w-full touch-manipulation items-center justify-center gap-2 rounded-xl bg-ink py-2.5 text-xs font-semibold text-parchment shadow-md transition hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-900"
+                      >
+                        <span>Sign in</span>
+                      </button>
+                      {!user && environment !== 'production' && (
+                        <button
+                          type="button"
+                          onClick={() => runAndCloseSidebar(onDevSignIn)}
+                          className="flex min-h-[36px] w-full touch-manipulation items-center justify-center gap-1.5 rounded-lg border border-dashed border-ink/20 py-1.5 text-xs font-medium text-ink/60 transition hover:border-ink/40 hover:text-ink dark:border-zinc-700 dark:text-zinc-400"
+                        >
+                          Dev login
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </section>
+              </div>
+            </aside>
+          </div>,
+          document.body,
+        )}
     </header>
   );
 }

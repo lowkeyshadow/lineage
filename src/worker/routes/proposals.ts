@@ -592,6 +592,16 @@ proposalsRoute.post('/lineages/:lineageId/proposals', proposalSubmissionLimiter,
     throw new HTTPException(400, { message: 'Unable to submit this proposal' });
   }
 
+  const returnedChanges = changes.map((change) => ({
+    id: crypto.randomUUID(),
+    proposalId,
+    entity: change.entity,
+    action: change.action,
+    entityId: change.entityId,
+    payload: change.payload,
+    createdAt: new Date().toISOString(),
+  }));
+
   return c.json(
     {
       proposal: {
@@ -603,13 +613,9 @@ proposalsRoute.post('/lineages/:lineageId/proposals', proposalSubmissionLimiter,
         note,
         status: 'pending' as const,
         turnstileVerified: true,
+        changes: returnedChanges,
       },
-      changes: changes.map((change) => ({
-        entity: change.entity,
-        action: change.action,
-        entityId: change.entityId,
-        payload: change.payload,
-      })),
+      changes: returnedChanges,
     },
     201,
   );

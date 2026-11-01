@@ -98,7 +98,10 @@ export interface Relationship {
   createdAt: string;
   updatedAt: string;
   isProposed?: boolean;
+  isProposedRejected?: boolean;
+  isProposedDeletion?: boolean;
   proposalId?: string;
+  proposal?: Proposal;
 }
 
 export interface ProposalChange {
