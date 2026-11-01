@@ -211,6 +211,7 @@ export function HomeDashboard({
               <button
                 type="button"
                 onClick={onStartLineage}
+                data-ml-goal="start_lineage_click"
                 className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-sm font-medium text-parchment shadow-lg shadow-ink/10 transition hover:bg-ink/90 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
               >
                 <Plus className="h-4 w-4" />
@@ -280,6 +281,7 @@ export function HomeDashboard({
             <button
               type="button"
               onClick={onStartLineage}
+              data-ml-goal="start_lineage_click"
               className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-sm font-medium text-parchment shadow-lg shadow-ink/10 transition hover:bg-ink/90 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
             >
               <Plus className="h-4 w-4" />
@@ -302,6 +304,7 @@ export function HomeDashboard({
                 <button
                   type="button"
                   onClick={onSignIn}
+                  data-ml-goal="signup_click"
                   className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-sm font-medium text-parchment transition hover:bg-ink/90 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
                 >
                   <LogIn className="h-4 w-4" />

@@ -447,6 +447,7 @@ export function Navbar({
             type="button"
             onClick={onGoPricing}
             title="View plans & pricing"
+            data-ml-goal="pricing_view_click"
             className={cn(
               'inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition touch-manipulation',
               route === 'pricing'
@@ -508,7 +509,8 @@ export function Navbar({
             <button
               type="button"
               onClick={onSignIn}
-               className="inline-flex h-8 items-center rounded-full bg-ink px-3.5 text-xs font-medium text-parchment transition hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-900 touch-manipulation"
+              data-ml-goal="signup_click"
+              className="inline-flex h-8 items-center rounded-full bg-ink px-3.5 text-xs font-medium text-parchment transition hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-900 touch-manipulation"
             >
               Sign in
             </button>

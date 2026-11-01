@@ -497,6 +497,16 @@ export function App() {
   }, [notice]);
 
   useEffect(() => {
+    if (user) {
+      window.minilytics?.('identify', {
+        user_id: user.id,
+        email: user.email,
+        name: user.name,
+      });
+    }
+  }, [user]);
+
+  useEffect(() => {
     if (!current) {
       if (!user) setMyProposals([]);
       return;
@@ -664,6 +674,14 @@ export function App() {
         setConfig(configResult);
         setUser(meResult.user);
         setLineages(meResult.user ? listResult.lineages : []);
+
+        const signupParam = new URLSearchParams(window.location.search).get(
+          'signup',
+        );
+        if (signupParam === 'true') {
+          window.minilytics?.('goal', 'signup_completed');
+          window.history.replaceState(null, '', window.location.pathname);
+        }
 
         if (meResult.user && getGuestHistory().length > 0) {
           const guestItems = getGuestHistory();
@@ -995,6 +1013,12 @@ export function App() {
     try {
       const result = await api.devLogin();
       setUser(result.user);
+      window.minilytics?.('identify', {
+        user_id: result.user.id,
+        email: result.user.email,
+        name: result.user.name,
+      });
+      window.minilytics?.('goal', 'signup_completed');
       const list = await api.listLineages();
       setLineages(list.lineages);
 
@@ -2773,6 +2797,7 @@ function Landing({
             <button
               type="button"
               onClick={onCreateLineage}
+              data-ml-goal="start_lineage_click"
               className="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-parchment shadow-lg shadow-ink/10 transition hover:bg-ink/90 dark:bg-zinc-100 dark:text-zinc-900 dark:shadow-black/40 dark:hover:bg-zinc-200"
             >
               <Plus className="h-4 w-4" /> Start a lineage
@@ -2795,6 +2820,7 @@ function Landing({
               <button
                 type="button"
                 onClick={onSignIn}
+                data-ml-goal="signup_click"
                 className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-white/80 px-5 py-2.5 text-sm font-medium text-ink transition hover:bg-white dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-100 dark:hover:bg-zinc-800"
               >
                 <GoogleIcon className="h-[18px] w-[18px]" />

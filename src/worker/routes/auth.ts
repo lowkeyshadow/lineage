@@ -125,6 +125,8 @@ auth.get('/google/callback', async (c) => {
     .where(eq(users.googleId, profile.id))
     .get();
 
+  let isNewUser = false;
+
   if (!user) {
     const existing = await db
       .select()
@@ -155,6 +157,7 @@ auth.get('/google/callback', async (c) => {
         })
         .returning()
         .get();
+      isNewUser = true;
     }
   } else {
     user = await db
@@ -170,7 +173,8 @@ auth.get('/google/callback', async (c) => {
   }
 
   await createSession(c, db, user.id);
-  return c.redirect(c.env.APP_URL || '/');
+  const base = c.env.APP_URL || '/';
+  return c.redirect(isNewUser ? `${base}?signup=true` : base);
 });
 
 auth.get('/me', (c) => {

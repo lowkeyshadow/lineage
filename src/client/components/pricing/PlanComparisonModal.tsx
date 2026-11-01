@@ -72,6 +72,7 @@ export function PlanComparisonModal({
       await api.updatePlan(tier);
       setMessage({ type: 'success', text: `Plan updated to ${tier.toUpperCase()}.` });
       onPlanChange?.();
+      window.minilytics?.('goal', 'upgrade_completed', { plan: tier });
       setTimeout(() => {
         onClose();
       }, 1200);
@@ -201,6 +202,8 @@ export function PlanComparisonModal({
                     <button
                       type="button"
                       onClick={() => handleUpgrade(tier)}
+                      data-ml-goal="pricing_cta"
+                      data-ml-goal-plan={tier}
                       disabled={loading === tier}
                       className={cn(
                         'w-full rounded-full py-2 text-xs font-semibold transition',

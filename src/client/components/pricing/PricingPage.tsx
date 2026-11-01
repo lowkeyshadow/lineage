@@ -69,6 +69,7 @@ export function PricingPage({
       await api.updatePlan(tier);
       setMessage({ type: 'success', text: `Plan successfully updated to ${tier.toUpperCase()}.` });
       onPlanChange?.();
+      window.minilytics?.('goal', 'upgrade_completed', { plan: tier });
     } catch (error) {
       if (error instanceof ApiError) {
         setMessage({ type: 'error', text: error.message });
@@ -272,6 +273,8 @@ export function PricingPage({
                     <button
                       type="button"
                       onClick={() => handleUpgrade(tier)}
+                      data-ml-goal="pricing_cta"
+                      data-ml-goal-plan={tier}
                       disabled={loading === tier}
                       className={cn(
                         'w-full rounded-full py-2.5 text-sm font-semibold transition',

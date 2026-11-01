@@ -39,6 +39,7 @@ export function GoogleButton({
   return (
     <button
       type={type}
+      data-ml-goal="signup_click"
       className={cn(
         'inline-flex items-center justify-center gap-2.5 rounded-full px-5 py-2.5 text-sm font-medium transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sepia/50 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:focus-visible:ring-offset-zinc-900',
         variant === 'filled'
