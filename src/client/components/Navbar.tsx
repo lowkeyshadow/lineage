@@ -694,6 +694,17 @@ export function Navbar({
 
           <button
             type="button"
+            onClick={() => setLocale(locale === 'hi' ? 'en' : 'hi')}
+            title={t('navbar.language')}
+            aria-label={t('navbar.language')}
+            className="inline-flex h-8 touch-manipulation items-center gap-1.5 rounded-lg border border-ink/10 bg-white/70 px-2.5 text-xs font-semibold text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:border-zinc-700 dark:hover:bg-zinc-800"
+          >
+            <Languages className="h-3.5 w-3.5 text-ink/60 dark:text-zinc-400" />
+            <span>{isHindi ? 'हिन्दी' : 'English'}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={toggleTheme}
             title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
@@ -790,85 +801,18 @@ export function Navbar({
 
         {/* Mobile controls */}
         <div className="flex items-center gap-1.5 sm:hidden">
-          {route === 'tree' && current ? (
-            <div className="relative" ref={mobileLangRef}>
-              <button
-                type="button"
-                onClick={() => setMobileLangOpen((value) => !value)}
-                title={`Canvas language: ${modeLabel}`}
-                className="inline-flex h-8 touch-manipulation items-center gap-1 rounded-lg border border-ink/10 bg-white/70 px-2 text-xs font-semibold text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:border-zinc-700 dark:hover:bg-zinc-800"
-              >
-                <Languages className="h-3.5 w-3.5 text-ink/60 dark:text-zinc-400" />
-                <span className="max-w-[64px] truncate">{modeLabel}</span>
-                <ChevronDown className="h-3 w-3 text-ink/40 dark:text-zinc-500" />
-              </button>
-
-              {mobileLangOpen && (
-                <div className="absolute right-0 top-full z-50 mt-1.5 min-w-[200px] rounded-xl border border-ink/10 bg-white/95 p-1.5 shadow-xl backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
-                  {(
-                    [
-                      {
-                        value: 'primary' as const,
-                        label: current.primaryLanguage || 'Primary',
-                        sub: 'Primary name only',
-                      },
-                      {
-                        value: 'both' as const,
-                        label: 'Both',
-                        sub: `${current.primaryLanguage || 'Primary'} + ${current.secondaryLanguage || 'Native'} subtitle`,
-                      },
-                      {
-                        value: 'secondary' as const,
-                        label: current.secondaryLanguage || 'Secondary',
-                        sub: 'Secondary native name only',
-                      },
-                    ] as const
-                  ).map((option) => {
-                    const isActive = nameDisplayMode === option.value;
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() => {
-                          setMobileLangOpen(false);
-                          onNameDisplayChange(option.value);
-                        }}
-                        className={cn(
-                          'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition',
-                          isActive
-                            ? 'bg-ink/5 font-semibold text-ink dark:bg-zinc-800 dark:text-zinc-100'
-                            : 'font-normal text-ink/70 hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
-                        )}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-medium">{option.label}</p>
-                          <p className="truncate text-[10px] text-ink/50 dark:text-zinc-400">
-                            {option.sub}
-                          </p>
-                        </div>
-                        {isActive && (
-                          <Check className="h-3.5 w-3.5 shrink-0 text-sepia dark:text-sepia-300" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setLocale(locale === 'hi' ? 'en' : 'hi')}
-              title={t('navbar.language')}
-              className="inline-flex h-8 touch-manipulation items-center gap-1 rounded-lg border border-ink/10 bg-white/70 px-2 text-xs font-semibold text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:border-zinc-700 dark:hover:bg-zinc-800"
-            >
-              <Languages className="h-3.5 w-3.5 text-ink/60 dark:text-zinc-400" />
-              <span className="max-w-[64px] truncate">
-                {isHindi ? 'हिन्दी' : 'English'}
-              </span>
-              <ChevronDown className="h-3 w-3 text-ink/40 dark:text-zinc-500" />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setLocale(locale === 'hi' ? 'en' : 'hi')}
+            title={t('navbar.language')}
+            aria-label={t('navbar.language')}
+            className="inline-flex h-8 touch-manipulation items-center gap-1 rounded-lg border border-ink/10 bg-white/70 px-2 text-xs font-semibold text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:border-zinc-700 dark:hover:bg-zinc-800"
+          >
+            <Languages className="h-3.5 w-3.5 text-ink/60 dark:text-zinc-400" />
+            <span className="text-[11px] font-semibold">
+              {isHindi ? 'हिन्दी' : 'EN'}
+            </span>
+          </button>
 
           <button
             type="button"
@@ -1147,8 +1091,62 @@ export function Navbar({
                       )}
                     </button>
                   )}
+
+                  <div className="mt-2 rounded-lg border border-ink/10 bg-white/50 p-2 dark:border-zinc-800 dark:bg-zinc-900/50">
+                    <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink/50 dark:text-zinc-400">
+                      Canvas names
+                    </p>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(
+                        [
+                          {
+                            value: 'primary' as const,
+                            label: current.primaryLanguage || 'Primary',
+                          },
+                          { value: 'both' as const, label: 'Both' },
+                          {
+                            value: 'secondary' as const,
+                            label: current.secondaryLanguage || 'Native',
+                          },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => {
+                            onNameDisplayChange(opt.value);
+                            setMobileOpen(false);
+                          }}
+                          className={cn(
+                            'rounded-md py-1 text-center text-[11px] font-medium transition',
+                            nameDisplayMode === opt.value
+                              ? 'bg-sepia text-parchment shadow-sm dark:bg-sepia-600'
+                              : 'bg-white/70 text-ink/70 hover:bg-white dark:bg-zinc-800/80 dark:text-zinc-300',
+                          )}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </section>
               )}
+
+              <div className="border-t border-ink/5 pt-2 dark:border-zinc-800">
+                <button
+                  type="button"
+                  onClick={() => setLocale(locale === 'hi' ? 'en' : 'hi')}
+                  className="flex w-full touch-manipulation items-center justify-between rounded-lg border border-ink/10 bg-white/70 px-2.5 py-2 text-left text-xs font-medium text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  <span className="flex items-center gap-2">
+                    <Languages className="h-4 w-4 text-ink/60 dark:text-zinc-400" />
+                    <span>{t('navbar.language')}</span>
+                  </span>
+                  <span className="rounded-full bg-sepia/15 px-2 py-0.5 text-[11px] font-semibold text-sepia dark:bg-sepia/25 dark:text-sepia-200">
+                    {isHindi ? 'हिन्दी' : 'English'}
+                  </span>
+                </button>
+              </div>
 
               {onGoPricing && (
                 <button
