@@ -175,7 +175,14 @@ export function Navbar({
           </span>
         </button>
 
-        {!current ? (
+        {route === 'pricing' ? (
+          <div className="flex items-center gap-2">
+            <span className="select-none font-light text-ink/20 dark:text-zinc-700">/</span>
+            <span className="select-none text-xs font-semibold text-ink dark:text-zinc-100">
+              Plans &amp; pricing
+            </span>
+          </div>
+        ) : !current ? (
           route === 'home' ? (
             <div className="flex items-center gap-2">
               <span className="select-none font-light text-ink/20 dark:text-zinc-700">/</span>
@@ -310,7 +317,7 @@ export function Navbar({
 
       {/* Toolbar & System Controls */}
       <div className="flex shrink-0 items-center gap-1.5">
-        {current && (
+        {route === 'tree' && current && (
           <>
             <button
               type="button"
@@ -338,84 +345,6 @@ export function Navbar({
               <span className="hidden lg:inline">Relationships</span>
             </button>
 
-            {/* Custom Language Switcher Popover */}
-            <div className="relative" ref={langRef}>
-              <button
-                type="button"
-                onClick={() => setLangOpen((value) => !value)}
-                title={`Canvas language: ${
-                  nameDisplayMode === 'primary'
-                    ? (current.primaryLanguage || 'Primary')
-                    : nameDisplayMode === 'secondary'
-                      ? (current.secondaryLanguage || 'Secondary')
-                      : 'Both'
-                }`}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-ink/10 bg-white/70 px-2.5 text-xs font-semibold text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 touch-manipulation"
-              >
-                <Languages className="h-3.5 w-3.5 text-ink/60 dark:text-zinc-400" />
-                <span className="max-w-[75px] truncate sm:max-w-[120px]">
-                  {nameDisplayMode === 'primary'
-                    ? (current.primaryLanguage || 'Primary')
-                    : nameDisplayMode === 'secondary'
-                      ? (current.secondaryLanguage || 'Secondary')
-                      : 'Both'}
-                </span>
-                <ChevronDown className="h-3 w-3 text-ink/40 dark:text-zinc-500" />
-              </button>
-
-              {langOpen && (
-                <div className="absolute left-0 sm:left-auto sm:right-0 top-full z-50 mt-1.5 min-w-[200px] rounded-xl border border-ink/10 bg-white/95 p-1.5 shadow-xl backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
-                  {(
-                    [
-                      {
-                        value: 'primary' as const,
-                        label: current.primaryLanguage || 'Primary',
-                        sub: 'Primary name only',
-                      },
-                      {
-                        value: 'both' as const,
-                        label: 'Both',
-                        sub: `${current.primaryLanguage || 'Primary'} + ${current.secondaryLanguage || 'Native'} subtitle`,
-                      },
-                      {
-                        value: 'secondary' as const,
-                        label: current.secondaryLanguage || 'Secondary',
-                        sub: 'Secondary native name only',
-                      },
-                    ] as const
-                  ).map((option) => {
-                    const isActive = nameDisplayMode === option.value;
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() => {
-                          setLangOpen(false);
-                          onNameDisplayChange(option.value);
-                        }}
-                        className={cn(
-                          'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition',
-                          isActive
-                            ? 'bg-ink/5 font-semibold text-ink dark:bg-zinc-800 dark:text-zinc-100'
-                            : 'font-normal text-ink/70 hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
-                        )}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-medium">{option.label}</p>
-                          <p className="truncate text-[10px] text-ink/50 dark:text-zinc-400">
-                            {option.sub}
-                          </p>
-                        </div>
-                        {isActive && (
-                          <Check className="h-3.5 w-3.5 shrink-0 text-sepia dark:text-sepia-300" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
             <button
               type="button"
               onClick={onShare}
@@ -439,11 +368,91 @@ export function Navbar({
           </>
         )}
 
-        {current && (
+        {route === 'tree' && current && (
           <div className="mx-1 hidden h-4 w-px bg-ink/10 dark:bg-zinc-800 sm:block" />
         )}
 
-        {!user && canDelete && current && (
+        {route === 'tree' && current && (
+          /* Custom Language Switcher Popover */
+          <div className="relative" ref={langRef}>
+            <button
+              type="button"
+              onClick={() => setLangOpen((value) => !value)}
+              title={`Canvas language: ${
+                nameDisplayMode === 'primary'
+                  ? (current.primaryLanguage || 'Primary')
+                  : nameDisplayMode === 'secondary'
+                    ? (current.secondaryLanguage || 'Secondary')
+                    : 'Both'
+              }`}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-ink/10 bg-white/70 px-2.5 text-xs font-semibold text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 touch-manipulation"
+            >
+              <Languages className="h-3.5 w-3.5 text-ink/60 dark:text-zinc-400" />
+              <span className="max-w-[75px] truncate sm:max-w-[120px]">
+                {nameDisplayMode === 'primary'
+                  ? (current.primaryLanguage || 'Primary')
+                  : nameDisplayMode === 'secondary'
+                    ? (current.secondaryLanguage || 'Secondary')
+                    : 'Both'}
+              </span>
+              <ChevronDown className="h-3 w-3 text-ink/40 dark:text-zinc-500" />
+            </button>
+
+            {langOpen && (
+              <div className="absolute right-0 top-full z-50 mt-1.5 min-w-[200px] rounded-xl border border-ink/10 bg-white/95 p-1.5 shadow-xl backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
+                {(
+                  [
+                    {
+                      value: 'primary' as const,
+                      label: current.primaryLanguage || 'Primary',
+                      sub: 'Primary name only',
+                    },
+                    {
+                      value: 'both' as const,
+                      label: 'Both',
+                      sub: `${current.primaryLanguage || 'Primary'} + ${current.secondaryLanguage || 'Native'} subtitle`,
+                    },
+                    {
+                      value: 'secondary' as const,
+                      label: current.secondaryLanguage || 'Secondary',
+                      sub: 'Secondary native name only',
+                    },
+                  ] as const
+                ).map((option) => {
+                  const isActive = nameDisplayMode === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => {
+                        setLangOpen(false);
+                        onNameDisplayChange(option.value);
+                      }}
+                      className={cn(
+                        'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition',
+                        isActive
+                          ? 'bg-ink/5 font-semibold text-ink dark:bg-zinc-800 dark:text-zinc-100'
+                          : 'font-normal text-ink/70 hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
+                      )}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium">{option.label}</p>
+                        <p className="truncate text-[10px] text-ink/50 dark:text-zinc-400">
+                          {option.sub}
+                        </p>
+                      </div>
+                      {isActive && (
+                        <Check className="h-3.5 w-3.5 shrink-0 text-sepia dark:text-sepia-300" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {route === 'tree' && !user && canDelete && current && (
           <button
             type="button"
             onClick={onOpenBin}
