@@ -92,7 +92,8 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 
 ### Delete Concealment & Recycle Bin (Soft Delete) Architecture
 - **Strict Delete Concealment**: Normal members (`member`) and anonymous visitors (`guest`), as well as admins without the `canDelete` permission, must NEVER see any Delete buttons, Bin triggers, or deleted content. The Delete action and Recycle Bin are completely concealed from their UI and client memory.
-- **Recycle Bin in Profile Bar**: The Recycle Bin is housed directly in the user profile menu with a real-time notification badge indicator strictly for new/unseen binned items (`unseenBinCount > 0`) rendered on the profile pill trigger, which automatically clears once the recycle bin is opened and remains cleared across reloads. Independent/disconnected avatar creation in the navbar has been removed in favor of canonical anchor-based relative creation directly on the canvas.
+- **Recycle Bin in Profile Bar**: The Recycle Bin is housed directly in the user profile menu with a real-time notification badge indicator strictly for new/unseen binned items (`unseenBinCount > 0`) rendered on the profile pill trigger, which automatically clears once the recycle bin is opened and remains cleared across reloads.
+- **Independent Avatars & New Branches**: Unconnected/solo relatives can be initiated directly on the canvas via the high-visibility `[+ New branch]` button in the canvas controls. This allows distant branches and unlinked ancestors to be preserved immediately without waiting for bridge ancestors to be mapped.
 - **Backend Gating**: All Bin endpoints (`GET /api/lineages/:id/bin`, `POST /api/lineages/:id/bin/:id/restore`) strictly require `requireLineagePermission(access, 'canDelete')` and return **HTTP 403 Forbidden** to unauthorized users.
 - **Deleter Attribution**: When a relative is soft-deleted, the database records `deletedAt` and `deletedBy` (user ID). The Recycle Bin surfaces the deleter's full name, email, and timestamp.
 - **Creator-Exclusive Permanent Purge**: Emptying the bin (`DELETE /api/lineages/:id/bin`) or permanently purging an individual record (`DELETE /api/lineages/:id/bin/:personId`) is strictly gated to the **original lineage creator** (`access.lineage.createdBy === actor.id`). Administrators cannot permanently wipe deleted records.
@@ -119,6 +120,24 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
   - If a pending proposal introduces a whole new relative (`action === 'create'`), it appears directly on the canvas as a **sky blue card** (`border-sky-500 ring-2 ring-sky-400/50 shadow-sky-500/30 bg-sky-50/40 dark:bg-sky-950/30`) connected by a dashed lineage edge to its anchor relative.
   - Clicking the blue card opens the exact same right-side avatar inspector displaying the proposed portrait and all vital details, with one-click **Approve** / **Reject** in the footer.
 - **Proposal Isolation**: Regular members and anonymous visitors NEVER see other users' pending proposals; they see only confirmed, approved lineage nodes, plus their own submitted proposals (see Contributor Proposal Persistence below).
+
+### Multi-Node Branch Drafting & Proposals
+- **Active Draft Node Handles**: Draft relative nodes retain active directional handles (`+`), allowing users to draft multi-generational or multi-relative family clusters (e.g. uncle, his wife, and children) in a single canvas session.
+- **Atomic Branch Submission**: All staged draft persons and interconnecting relationships are bundled into a single proposal in D1 using client temporary IDs (`temp:*`).
+- **In-Order Resolution on Approval**: During proposal approval in `src/worker/routes/proposals.ts`, newly created persons are inserted first to generate real UUIDs. The backend resolves all intra-proposal relationship references from the temporary ID map before executing relationship insertions, guaranteeing that multi-relative family clusters are committed atomically in one transaction.
+
+### Dual-Model Relative Connection (Connecting Disjoint Relatives)
+- **Model A: Desktop Canvas Drag-to-Connect**:
+  - React Flow node handles are connectable (`isConnectable={true}`). Users can drag an edge from one relative card to another.
+  - On drop, an interactive connection modal asks: *"How is [Person A] related to [Person B]?"* with options (*Parent, Child, Spouse, Sibling, Guardian*).
+  - Admins commit the relationship directly to D1. Non-admins submit a relationship proposal.
+- **Model B: Mobile & Precision In-Drawer Canvas Picker**:
+  - In `PersonInspectorDrawer.tsx`, the "Connect relative" action is accessible to all users (showing "Propose connection" for non-admins).
+  - Tapping **"Select on canvas"** enters canvas target mode, surfacing a floating top banner: *"Tap any relative on the canvas to connect with [Name]"*.
+  - Tapping any card on canvas immediately establishes the relationship without manual keyboard searching.
+- **Disjoint Component Side-by-Side Layout**:
+  - `src/client/lib/layout.ts` partitions the lineage graph into disjoint connected components (branches).
+  - Each family cluster is laid out independently using generation leveling, and clusters are positioned side-by-side with 112px separation so unlinked branches never collide or overlap.
 
 ### Contributor Proposal Persistence & Live Canvas Feedback
 - **Submitted Proposal Retained on Canvas**: When a non-admin (logged-in member or guest) submits a proposal (either creating a new relative or editing an existing person), the proposed change does NOT vanish.
