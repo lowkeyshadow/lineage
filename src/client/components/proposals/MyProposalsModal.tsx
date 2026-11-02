@@ -43,7 +43,20 @@ function describeProposal(proposal: Proposal, persons: Person[]) {
   );
 
   if (relChange && !personChange) {
-    const payload = (relChange.payload ?? {}) as Record<string, unknown>;
+    let payload: Record<string, unknown> = {};
+    const rawPayload: unknown = relChange.payload;
+    if (typeof rawPayload === 'string') {
+      try {
+        const parsed = JSON.parse(rawPayload);
+        if (parsed && typeof parsed === 'object') {
+          payload = parsed as Record<string, unknown>;
+        }
+      } catch {
+        payload = {};
+      }
+    } else if (rawPayload && typeof rawPayload === 'object') {
+      payload = rawPayload as Record<string, unknown>;
+    }
     const fromId =
       typeof payload.fromPersonId === 'string' ? payload.fromPersonId : null;
     const toId =

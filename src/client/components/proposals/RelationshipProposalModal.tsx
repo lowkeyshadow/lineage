@@ -64,17 +64,18 @@ export function RelationshipProposalModal({
     proposal.changes?.find((c) => c.entity === 'relationship') ??
     proposal.changes?.[0];
   let payload: Record<string, unknown> = {};
-  if (typeof change?.payload === 'string') {
+  const rawPayload: unknown = change?.payload;
+  if (typeof rawPayload === 'string') {
     try {
-      const parsed = JSON.parse(change.payload);
+      const parsed = JSON.parse(rawPayload);
       if (parsed && typeof parsed === 'object') {
         payload = parsed as Record<string, unknown>;
       }
     } catch {
       payload = {};
     }
-  } else if (change?.payload && typeof change.payload === 'object') {
-    payload = change.payload as Record<string, unknown>;
+  } else if (rawPayload && typeof rawPayload === 'object') {
+    payload = rawPayload as Record<string, unknown>;
   }
   const action = change?.action ?? 'create';
 

@@ -3679,6 +3679,7 @@ export function App() {
         onClose={() => setViewingRelationshipProposal(null)}
         proposal={viewingRelationshipProposal}
         persons={canvasPersons}
+        relationships={relationships}
         canApprove={canApprove}
         onApprove={handleApproveProposal}
         onReject={handleRejectProposal}
