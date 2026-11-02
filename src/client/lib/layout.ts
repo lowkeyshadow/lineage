@@ -514,6 +514,34 @@ function layoutConnectedComponent(
     }
   }
 
+  // Final invariant check: Guarantee first born are on left side always (from left to right)
+  // whether their parents are added or not.
+  const checkedSiblings = new Set<string>();
+  for (const p of connectedPersons) {
+    if (checkedSiblings.has(p.id)) continue;
+    const sibSet = siblingsOf.get(p.id);
+    if (!sibSet || sibSet.size === 0) continue;
+
+    const group = [p.id, ...sibSet];
+    for (const id of group) checkedSiblings.add(id);
+
+    const sortedSiblings = group
+      .map((id) => personById.get(id))
+      .filter((person): person is Person => Boolean(person))
+      .sort(compareBirthOrder);
+
+    const sibXs = sortedSiblings
+      .map((person) => posX.get(person.id))
+      .filter((x): x is number => x !== undefined)
+      .sort((a, b) => a - b);
+
+    if (sibXs.length === sortedSiblings.length) {
+      sortedSiblings.forEach((person, index) => {
+        posX.set(person.id, sibXs[index]);
+      });
+    }
+  }
+
   let globalMinX = Infinity;
   for (const x of posX.values()) {
     if (x < globalMinX) globalMinX = x;
@@ -529,14 +557,15 @@ function layoutConnectedComponent(
     };
   }
 
-  // Position independent persons cleanly to the right of the connected family tree
+  // Position independent persons cleanly to the right of the connected family tree (firstborn leftmost)
   if (independentPersons.length > 0) {
     const treeMaxX = Math.max(
       ...connectedPersons.map((p) => positions[p.id].x + width),
     );
     const soloStartX = treeMaxX + nodeSep * 1.5;
     const maxRows = Math.max(3, maxGen + 1);
-    independentPersons.forEach((person, index) => {
+    const sortedIndependent = [...independentPersons].sort(compareBirthOrder);
+    sortedIndependent.forEach((person, index) => {
       const col = Math.floor(index / maxRows);
       const row = index % maxRows;
       positions[person.id] = {
@@ -606,7 +635,8 @@ export function layoutFamilyTree(
 
   if (components.length === 0) {
     const step = width + nodeSep;
-    persons.forEach((person, index) => {
+    const sorted = [...persons].sort(compareBirthOrder);
+    sorted.forEach((person, index) => {
       positions[person.id] = {
         x: marginX + index * step,
         y: marginY,
@@ -821,9 +851,11 @@ export function buildCoupleFamilyPaths(
   const parentBottomY = Math.max(y1, y2);
   const midParentX = (x1 + x2) / 2;
 
-  family.children.sort(
-    (a, b) => (positions[a.id]?.x ?? 0) - (positions[b.id]?.x ?? 0),
-  );
+  family.children.sort((a, b) => {
+    const birthCmp = compareBirthOrder(a, b);
+    if (birthCmp !== 0) return birthCmp;
+    return (positions[a.id]?.x ?? 0) - (positions[b.id]?.x ?? 0);
+  });
 
   const childYs = family.children
     .map((child) => positions[child.id]?.y)
@@ -1495,6 +1527,7 @@ export function calculateRelationPosition(
 export function resolveOverlappingPositions(
   positions: Record<string, { x: number; y: number }>,
   persons: Person[],
+  relationships: Relationship[] = [],
   nodeWidth = NODE_WIDTH,
   nodeHeight = NODE_HEIGHT,
   minGapX = 56,
@@ -1503,6 +1536,36 @@ export function resolveOverlappingPositions(
   for (const person of persons) {
     if (positions[person.id]) {
       result[person.id] = { ...positions[person.id] };
+    }
+  }
+
+  const personById = new Map(persons.map((p) => [p.id, p]));
+  const siblingSet = new Map<string, Set<string>>();
+  for (const p of persons) siblingSet.set(p.id, new Set());
+
+  const parentsByChild = new Map<string, Set<string>>();
+  for (const p of persons) parentsByChild.set(p.id, new Set());
+
+  for (const r of relationships) {
+    if (r.type === 'parent') {
+      parentsByChild.get(r.toPersonId)?.add(r.fromPersonId);
+    } else if (r.type === 'sibling') {
+      siblingSet.get(r.fromPersonId)?.add(r.toPersonId);
+      siblingSet.get(r.toPersonId)?.add(r.fromPersonId);
+    }
+  }
+
+  // Siblings sharing at least one parent (or connected directly)
+  for (const p1 of persons) {
+    const parents1 = parentsByChild.get(p1.id);
+    if (!parents1 || parents1.size === 0) continue;
+    for (const p2 of persons) {
+      if (p1.id === p2.id) continue;
+      const parents2 = parentsByChild.get(p2.id);
+      if (parents2 && [...parents1].some((parent) => parents2.has(parent))) {
+        siblingSet.get(p1.id)?.add(p2.id);
+        siblingSet.get(p2.id)?.add(p1.id);
+      }
     }
   }
 
@@ -1538,9 +1601,21 @@ export function resolveOverlappingPositions(
     });
   }
 
-  // For each row, sort left to right and resolve any overlaps
+  // For each row, enforce that firstborn are always on the left side (from left to right)
   for (const row of rows) {
-    row.sort((a, b) => a.x - b.x);
+    row.sort((a, b) => {
+      const isSibling = siblingSet.get(a.id)?.has(b.id);
+      if (isSibling) {
+        const pA = personById.get(a.id);
+        const pB = personById.get(b.id);
+        if (pA && pB) {
+          const birthDiff = compareBirthOrder(pA, pB);
+          if (birthDiff !== 0) return birthDiff;
+        }
+      }
+      return a.x - b.x;
+    });
+
     for (let i = 0; i < row.length - 1; i += 1) {
       const current = row[i];
       const next = row[i + 1];
@@ -1553,6 +1628,52 @@ export function resolveOverlappingPositions(
           if (result[row[j].id]) {
             result[row[j].id].x = row[j].x;
           }
+        }
+      }
+    }
+  }
+
+  // 2D collision safety net: Ensure no two nodes ever physically collide or stack in 2D
+  const allIds = Object.keys(result);
+  let iterations = 0;
+  let hasCollision = true;
+  while (hasCollision && iterations < 10) {
+    hasCollision = false;
+    iterations += 1;
+    for (let i = 0; i < allIds.length; i += 1) {
+      const idA = allIds[i];
+      const posA = result[idA];
+      if (!posA) continue;
+
+      for (let j = i + 1; j < allIds.length; j += 1) {
+        const idB = allIds[j];
+        const posB = result[idB];
+        if (!posB) continue;
+
+        const dx = Math.abs(posA.x - posB.x);
+        const dy = Math.abs(posA.y - posB.y);
+        const overlapX = (nodeWidth + minGapX) - dx;
+        const overlapY = (nodeHeight + 24) - dy;
+
+        if (overlapX > 0 && overlapY > 0) {
+          hasCollision = true;
+          const personA = personById.get(idA);
+          const personB = personById.get(idB);
+          const aIsProposed = personA?.isProposedNew || personA?.isDraft;
+          const bIsProposed = personB?.isProposedNew || personB?.isDraft;
+
+          let nodeToShift: string;
+          if (aIsProposed && !bIsProposed) {
+            nodeToShift = idA;
+          } else if (bIsProposed && !aIsProposed) {
+            nodeToShift = idB;
+          } else if (posB.x >= posA.x) {
+            nodeToShift = idB;
+          } else {
+            nodeToShift = idA;
+          }
+
+          result[nodeToShift].x += overlapX;
         }
       }
     }

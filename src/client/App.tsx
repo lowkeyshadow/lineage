@@ -748,107 +748,6 @@ export function App() {
       }
     }
 
-    // Auto-heal missing spouse-parent connections
-    try {
-      const canEditTree = data.role === 'owner' || (data.role === 'admin' && data.permissions?.canEdit);
-      if (canEditTree) {
-        const rels = data.relationships;
-        const toCreate: Array<{ fromPersonId: string; toPersonId: string; type: RelationshipType }> = [];
-        for (const r of rels) {
-          if (r.type !== 'parent') continue;
-          const parentId = r.fromPersonId;
-          const childId = r.toPersonId;
-          const spousesOfParent = rels
-            .filter(
-              (rr) =>
-                rr.type === 'spouse' &&
-                (rr.fromPersonId === parentId || rr.toPersonId === parentId),
-            )
-            .map((rr) => (rr.fromPersonId === parentId ? rr.toPersonId : rr.fromPersonId));
-          for (const spId of spousesOfParent) {
-            if (spId === childId) continue;
-            const hasLink = rels.some(
-              (rr) =>
-                rr.type === 'parent' &&
-                ((rr.fromPersonId === spId && rr.toPersonId === childId) ||
-                  (rr.fromPersonId === childId && rr.toPersonId === spId)),
-            );
-            if (!hasLink && !toCreate.some((c) => c.fromPersonId === spId && c.toPersonId === childId)) {
-              toCreate.push({ fromPersonId: spId, toPersonId: childId, type: 'parent' });
-            }
-          }
-        }
-
-        // 2. Auto-heal missing sibling connections between children sharing parents
-        const parentChildMap = new Map<string, Set<string>>();
-        for (const r of rels) {
-          if (r.type === 'parent') {
-            if (!parentChildMap.has(r.toPersonId)) parentChildMap.set(r.toPersonId, new Set());
-            parentChildMap.get(r.toPersonId)!.add(r.fromPersonId);
-          }
-        }
-
-        const spouseMap = new Map<string, Set<string>>();
-        for (const r of rels) {
-          if (r.type === 'spouse') {
-            if (!spouseMap.has(r.fromPersonId)) spouseMap.set(r.fromPersonId, new Set());
-            if (!spouseMap.has(r.toPersonId)) spouseMap.set(r.toPersonId, new Set());
-            spouseMap.get(r.fromPersonId)!.add(r.toPersonId);
-            spouseMap.get(r.toPersonId)!.add(r.fromPersonId);
-          }
-        }
-
-        const childIds = Array.from(parentChildMap.keys());
-        for (let i = 0; i < childIds.length; i += 1) {
-          const c1 = childIds[i];
-          const p1s = parentChildMap.get(c1)!;
-          const family1 = new Set<string>(p1s);
-          for (const p of p1s) {
-            for (const sp of spouseMap.get(p) ?? []) family1.add(sp);
-          }
-
-          for (let j = i + 1; j < childIds.length; j += 1) {
-            const c2 = childIds[j];
-            const p2s = parentChildMap.get(c2)!;
-            const sharesParent = Array.from(p2s).some((p) => family1.has(p));
-
-            if (sharesParent) {
-              const hasSiblingLink = rels.some(
-                (r) =>
-                  r.type === 'sibling' &&
-                  ((r.fromPersonId === c1 && r.toPersonId === c2) ||
-                    (r.fromPersonId === c2 && r.toPersonId === c1)),
-              );
-              if (
-                !hasSiblingLink &&
-                !toCreate.some(
-                  (c) =>
-                    c.type === 'sibling' &&
-                    ((c.fromPersonId === c1 && c.toPersonId === c2) ||
-                      (c.fromPersonId === c2 && c.toPersonId === c1)),
-                )
-              ) {
-                toCreate.push({ fromPersonId: c1, toPersonId: c2, type: 'sibling' });
-              }
-            }
-          }
-        }
-        for (const c of toCreate) {
-          try {
-            await api.createRelationship(lineageId, c);
-          } catch {
-            // ignore
-          }
-        }
-        if (toCreate.length > 0) {
-          const refreshed = await api.getTree(lineageId);
-          setPersons(refreshed.persons);
-          setRelationships(refreshed.relationships);
-        }
-      }
-    } catch {
-      // ignore
-    }
   }, [binOpen, pruneFulfilledProposals, user]);
 
   useEffect(() => {
@@ -1681,8 +1580,6 @@ export function App() {
     if (relation === 'parent') {
       fromPersonId = targetPersonId;
       toPersonId = personId;
-    } else if (relation === 'sibling') {
-      fromPersonId = targetPersonId;
     }
 
     await handleConnectRelative(fromPersonId, toPersonId, type);
@@ -2524,11 +2421,25 @@ export function App() {
   const handleUnlinkRelative = async (relationshipId: string) => {
     if (!current) return;
     if (demoMode) {
-      setRelationships((currentRelationships) =>
-        currentRelationships.filter(
-          (relationship) => relationship.id !== relationshipId,
-        ),
-      );
+      setRelationships((currentRelationships) => {
+        const target = currentRelationships.find(
+          (relationship) => relationship.id === relationshipId,
+        );
+        const isSymmetric =
+          target && (target.type === 'spouse' || target.type === 'sibling');
+        return currentRelationships.filter((relationship) => {
+          if (relationship.id === relationshipId) return false;
+          if (
+            isSymmetric &&
+            relationship.type === target.type &&
+            relationship.fromPersonId === target.toPersonId &&
+            relationship.toPersonId === target.fromPersonId
+          ) {
+            return false;
+          }
+          return true;
+        });
+      });
       notify('Relatives unlinked.', 'success');
       return;
     }

@@ -1047,15 +1047,29 @@ personsRoute.post(
       });
     }
 
+    const isSymmetric = type === 'spouse' || type === 'sibling';
     const existing = await db
       .select({ id: relationships.id })
       .from(relationships)
       .where(
         and(
           eq(relationships.lineageId, access.lineage.id),
-          eq(relationships.fromPersonId, fromPersonId),
-          eq(relationships.toPersonId, toPersonId),
           eq(relationships.type, type as typeof relationships.$inferInsert.type),
+          isSymmetric
+            ? or(
+                and(
+                  eq(relationships.fromPersonId, fromPersonId),
+                  eq(relationships.toPersonId, toPersonId),
+                ),
+                and(
+                  eq(relationships.fromPersonId, toPersonId),
+                  eq(relationships.toPersonId, fromPersonId),
+                ),
+              )
+            : and(
+                eq(relationships.fromPersonId, fromPersonId),
+                eq(relationships.toPersonId, toPersonId),
+              ),
         ),
       )
       .get();
@@ -1110,20 +1124,46 @@ personsRoute.delete(
       'canEdit',
     );
 
-    const removed = await c.var.db
-      .delete(relationships)
+    const existingRel = await c.var.db
+      .select()
+      .from(relationships)
       .where(
         and(
           eq(relationships.id, c.req.param('relationshipId')),
           eq(relationships.lineageId, access.lineage.id),
         ),
       )
-      .returning({ id: relationships.id })
       .get();
 
-    if (!removed) {
+    if (!existingRel) {
       throw new HTTPException(404, { message: 'Connection not found' });
     }
+
+    const symmetric =
+      existingRel.type === 'spouse' || existingRel.type === 'sibling';
+
+    await c.var.db.batch([
+      c.var.db
+        .delete(relationships)
+        .where(
+          and(
+            eq(relationships.id, existingRel.id),
+            eq(relationships.lineageId, access.lineage.id),
+          ),
+        ),
+      ...(symmetric
+        ? [
+            c.var.db.delete(relationships).where(
+              and(
+                eq(relationships.lineageId, access.lineage.id),
+                eq(relationships.type, existingRel.type),
+                eq(relationships.fromPersonId, existingRel.toPersonId),
+                eq(relationships.toPersonId, existingRel.fromPersonId),
+              ),
+            ),
+          ]
+        : []),
+    ] as [any, ...any[]]);
 
     return c.json({ ok: true });
   },

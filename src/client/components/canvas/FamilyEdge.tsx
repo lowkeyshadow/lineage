@@ -89,8 +89,8 @@ export function FamilyEdge({
       offset,
     });
     path = stepPath;
-    labelX = lx;
-    labelY = ly;
+    labelX = typeof data?.labelX === 'number' ? data.labelX : lx;
+    labelY = typeof data?.labelY === 'number' ? data.labelY : ly;
   }
 
   const { theme } = useTheme();
@@ -191,7 +191,7 @@ export function FamilyEdge({
               </button>
             )}
 
-            {isProposed &&
+            {(isProposed || isDeletion) &&
               data.proposalId &&
               data.canApprove &&
               data.onApproveProposal && (

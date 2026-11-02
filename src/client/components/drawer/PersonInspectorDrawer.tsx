@@ -194,11 +194,25 @@ export function PersonInspectorDrawer({
 
   const connectedRelationships = useMemo(() => {
     if (!person || isDraft) return [];
-    return relationships.filter(
-      (relationship) =>
-        relationship.fromPersonId === person.id ||
-        relationship.toPersonId === person.id,
-    );
+    const seen = new Set<string>();
+    const result: Relationship[] = [];
+    for (const relationship of relationships) {
+      if (
+        relationship.fromPersonId !== person.id &&
+        relationship.toPersonId !== person.id
+      ) {
+        continue;
+      }
+      const otherPersonId =
+        relationship.fromPersonId === person.id
+          ? relationship.toPersonId
+          : relationship.fromPersonId;
+      const key = `${otherPersonId}:${relationship.type}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push(relationship);
+    }
+    return result;
   }, [person, isDraft, relationships]);
 
   const hasSiblings = useMemo(() => {
@@ -276,16 +290,14 @@ export function PersonInspectorDrawer({
     if (!other) return null;
     const base =
       relationship.type === 'spouse'
-        ? 'Spouse'
+        ? t('relations.spouse')
         : relationship.type === 'sibling'
-          ? 'Sibling'
+          ? t('relations.sibling')
           : relationship.type === 'guardian'
-            ? relationship.fromPersonId === person.id
-              ? 'Guardian of'
-              : 'Guardian'
+            ? t('relations.guardian')
             : relationship.fromPersonId === person.id
-              ? 'Child'
-              : 'Parent';
+              ? t('relations.child')
+              : t('relations.parent');
     return `${base} · ${other.name}`;
   };
 
@@ -636,8 +648,6 @@ export function PersonInspectorDrawer({
       if (linkKind === 'parent') {
         fromPersonId = linkTargetId;
         toPersonId = person.id;
-      } else if (linkKind === 'sibling') {
-        fromPersonId = linkTargetId;
       }
       await onConnectRelative(fromPersonId, toPersonId, type);
       setConnecting(false);

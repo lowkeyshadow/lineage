@@ -11,7 +11,12 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import type { Person, Proposal, RelationshipType } from '../../lib/types';
+import type {
+  Person,
+  Proposal,
+  Relationship,
+  RelationshipType,
+} from '../../lib/types';
 import { cn, getPhotoUrl, initials, lifeSpan } from '../../lib/utils';
 import { useLocale } from '../../hooks/useLocale';
 
@@ -20,6 +25,7 @@ interface RelationshipProposalModalProps {
   onClose: () => void;
   proposal: Proposal | null;
   persons: Person[];
+  relationships?: Relationship[];
   canApprove?: boolean;
   onApprove?: (proposalId: string, note?: string) => Promise<void>;
   onReject?: (proposalId: string, reason?: string) => Promise<void>;
@@ -38,6 +44,7 @@ export function RelationshipProposalModal({
   onClose,
   proposal,
   persons,
+  relationships = [],
   canApprove = false,
   onApprove,
   onReject,
@@ -56,15 +63,33 @@ export function RelationshipProposalModal({
   const change =
     proposal.changes?.find((c) => c.entity === 'relationship') ??
     proposal.changes?.[0];
-  const payload = (change?.payload ?? {}) as Record<string, unknown>;
+  let payload: Record<string, unknown> = {};
+  if (typeof change?.payload === 'string') {
+    try {
+      const parsed = JSON.parse(change.payload);
+      if (parsed && typeof parsed === 'object') {
+        payload = parsed as Record<string, unknown>;
+      }
+    } catch {
+      payload = {};
+    }
+  } else if (change?.payload && typeof change.payload === 'object') {
+    payload = change.payload as Record<string, unknown>;
+  }
   const action = change?.action ?? 'create';
+
+  const entityRelationship = change?.entityId
+    ? relationships.find((relationship) => relationship.id === change.entityId) ?? null
+    : null;
 
   const fromPersonId =
     typeof payload.fromPersonId === 'string'
       ? payload.fromPersonId
-      : null;
+      : entityRelationship?.fromPersonId ?? null;
   const toPersonId =
-    typeof payload.toPersonId === 'string' ? payload.toPersonId : null;
+    typeof payload.toPersonId === 'string'
+      ? payload.toPersonId
+      : entityRelationship?.toPersonId ?? null;
 
   const fromPerson = fromPersonId
     ? persons.find((p) => p.id === fromPersonId) ?? null

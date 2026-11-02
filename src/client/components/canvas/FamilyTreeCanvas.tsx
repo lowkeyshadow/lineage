@@ -115,6 +115,8 @@ export function FamilyTreeCanvas({
   );
   const livePositionsRef = useRef<Record<string, { x: number; y: number }>>({});
   const lastLayoutSignal = useRef(0);
+  const currentLineageId = persons[0]?.lineageId ?? null;
+  const lastLineageIdRef = useRef<string | null>(null);
 
   nodesRef.current = nodes;
 
@@ -203,7 +205,6 @@ export function FamilyTreeCanvas({
         );
 
       const coupleFamilies = new Map<string, CoupleFamily>();
-      const parentToCoupleKeys = new Map<string, string[]>();
 
       const registerCouple = (idA: string, idB: string) => {
         const posA = positions[idA];
@@ -219,13 +220,6 @@ export function FamilyTreeCanvas({
             children: [],
             childRels: new Map(),
           });
-        }
-        for (const parentId of [leftP, rightP]) {
-          const keys = parentToCoupleKeys.get(parentId) ?? [];
-          if (!keys.includes(coupleKey)) {
-            keys.push(coupleKey);
-            parentToCoupleKeys.set(parentId, keys);
-          }
         }
       };
 
@@ -277,13 +271,6 @@ export function FamilyTreeCanvas({
               const family = coupleFamilies.get(`${leftP}:${rightP}`);
               if (family) addChildToFamily(family, childId, rels);
             }
-          }
-        } else if (rels.length === 1) {
-          const parentId = rels[0].fromPersonId;
-          const coupleKeys = parentToCoupleKeys.get(parentId);
-          if (coupleKeys && coupleKeys.length > 0) {
-            const family = coupleFamilies.get(coupleKeys[0]);
-            if (family) addChildToFamily(family, childId, rels);
           }
         }
       }
@@ -458,8 +445,28 @@ export function FamilyTreeCanvas({
         }
 
         const customPath = coupleInfo?.path ?? singleParentInfo?.path;
-        const labelX = coupleInfo?.labelX ?? singleParentInfo?.labelX;
-        const labelY = coupleInfo?.labelY ?? singleParentInfo?.labelY;
+        let labelX = coupleInfo?.labelX ?? singleParentInfo?.labelX;
+        let labelY = coupleInfo?.labelY ?? singleParentInfo?.labelY;
+
+        if (labelX == null || labelY == null) {
+          const fromPos = positions[relationship.fromPersonId] ?? { x: 0, y: 0 };
+          const toPos = positions[relationship.toPersonId] ?? { x: 0, y: 0 };
+          const fromCenterX = fromPos.x + NODE_WIDTH / 2;
+          const fromCenterY = fromPos.y + NODE_HEIGHT / 2;
+          const toCenterX = toPos.x + NODE_WIDTH / 2;
+          const toCenterY = toPos.y + NODE_HEIGHT / 2;
+
+          if (relationship.type === 'parent') {
+            labelX = (fromCenterX + toCenterX) / 2;
+            labelY =
+              fromPos.y +
+              NODE_HEIGHT +
+              Math.max(28, (toPos.y - (fromPos.y + NODE_HEIGHT)) / 2);
+          } else {
+            labelX = (fromCenterX + toCenterX) / 2;
+            labelY = (fromCenterY + toCenterY) / 2;
+          }
+        }
 
         edges.push({
           id: relationship.id,
@@ -500,6 +507,60 @@ export function FamilyTreeCanvas({
         });
       }
 
+      // Cleanly resolve overlapping relationship proposal and edge label pills
+      const labeledEdges = edges.filter((e) => Boolean(e.data?.label));
+      const clusters: FamilyEdgeType[][] = [];
+
+      for (const edge of labeledEdges) {
+        const eX = edge.data?.labelX ?? 0;
+        const eY = edge.data?.labelY ?? 0;
+
+        let matchedCluster = clusters.find((cluster) =>
+          cluster.some((item) => {
+            const iX = item.data?.labelX ?? 0;
+            const iY = item.data?.labelY ?? 0;
+            return Math.abs(eX - iX) < 160 && Math.abs(eY - iY) < 38;
+          }),
+        );
+
+        if (!matchedCluster) {
+          matchedCluster = [];
+          clusters.push(matchedCluster);
+        }
+        matchedCluster.push(edge);
+      }
+
+      for (const cluster of clusters) {
+        if (cluster.length <= 1) continue;
+
+        const kindPriority: Record<string, number> = {
+          parent: 1,
+          spouse: 2,
+          sibling: 3,
+          guardian: 4,
+        };
+        cluster.sort(
+          (a, b) =>
+            (kindPriority[a.data?.kind ?? ''] ?? 99) -
+            (kindPriority[b.data?.kind ?? ''] ?? 99),
+        );
+
+        const avgX =
+          cluster.reduce((sum, item) => sum + (item.data?.labelX ?? 0), 0) /
+          cluster.length;
+        const avgY =
+          cluster.reduce((sum, item) => sum + (item.data?.labelY ?? 0), 0) /
+          cluster.length;
+        const pillGapY = 34;
+        const startY = avgY - ((cluster.length - 1) * pillGapY) / 2;
+
+        cluster.forEach((item, index) => {
+          if (!item.data) return;
+          item.data.labelX = avgX;
+          item.data.labelY = startY + index * pillGapY;
+        });
+      }
+
       return edges;
     },
     [
@@ -516,19 +577,32 @@ export function FamilyTreeCanvas({
   );
 
   useEffect(() => {
-    const layoutPositions = layoutFamilyTree(persons, relationships);
-    const rawPositions: Record<string, { x: number; y: number }> = {};
-    for (const person of persons) {
-      rawPositions[person.id] = {
-        x: person.positionX ?? layoutPositions[person.id]?.x ?? 0,
-        y: person.positionY ?? layoutPositions[person.id]?.y ?? 0,
-      };
+    if (currentLineageId !== lastLineageIdRef.current) {
+      lastLineageIdRef.current = currentLineageId;
+      livePositionsRef.current = {};
     }
-    const actualPositions = resolveOverlappingPositions(rawPositions, persons);
-    livePositionsRef.current = actualPositions;
-    setNodes(buildNodes(actualPositions));
-    setEdges(buildEdges(actualPositions));
-  }, [buildNodes, buildEdges, persons, relationships, setNodes, setEdges]);
+
+    // Always compute clean auto-aligned layout by default on load, refresh, and for shared links
+    const layoutPositions = layoutFamilyTree(persons, relationships);
+    const autoAligned = resolveOverlappingPositions(
+      layoutPositions,
+      persons,
+      relationships,
+    );
+
+    const activePositions: Record<string, { x: number; y: number }> = {};
+    for (const person of persons) {
+      if (livePositionsRef.current[person.id]) {
+        activePositions[person.id] = livePositionsRef.current[person.id];
+      } else {
+        activePositions[person.id] = autoAligned[person.id] ?? { x: 0, y: 0 };
+      }
+    }
+
+    livePositionsRef.current = activePositions;
+    setNodes(buildNodes(activePositions));
+    setEdges(buildEdges(activePositions));
+  }, [buildNodes, buildEdges, persons, relationships, currentLineageId, setNodes, setEdges]);
 
   useEffect(() => {
     if (autoAlignSignal === lastLayoutSignal.current) return;
@@ -540,6 +614,7 @@ export function FamilyTreeCanvas({
     const actualPositions = resolveOverlappingPositions(
       layoutPositions,
       currentPersons,
+      relationships,
     );
 
     livePositionsRef.current = actualPositions;
@@ -568,36 +643,42 @@ export function FamilyTreeCanvas({
 
   const connectionOptions: Array<{
     label: string;
+    description: string;
     from: 'source' | 'target';
     to: 'source' | 'target';
     type: RelationshipType;
   }> = [
     {
       label: t('relations.parent'),
-      from: 'target',
-      to: 'source',
-      type: 'parent',
-    },
-    {
-      label: t('relations.child'),
+      description: `${connectionPeople?.source?.name ?? '?'} is parent of ${connectionPeople?.target?.name ?? '?'}`,
       from: 'source',
       to: 'target',
       type: 'parent',
     },
     {
+      label: t('relations.child'),
+      description: `${connectionPeople?.source?.name ?? '?'} is child of ${connectionPeople?.target?.name ?? '?'}`,
+      from: 'target',
+      to: 'source',
+      type: 'parent',
+    },
+    {
       label: t('relations.spouse'),
+      description: `${connectionPeople?.source?.name ?? '?'} is spouse of ${connectionPeople?.target?.name ?? '?'}`,
       from: 'source',
       to: 'target',
       type: 'spouse',
     },
     {
       label: t('relations.sibling'),
-      from: 'target',
-      to: 'source',
+      description: `${connectionPeople?.source?.name ?? '?'} is sibling of ${connectionPeople?.target?.name ?? '?'}`,
+      from: 'source',
+      to: 'target',
       type: 'sibling',
     },
     {
       label: t('relations.guardian'),
+      description: `${connectionPeople?.source?.name ?? '?'} is guardian of ${connectionPeople?.target?.name ?? '?'}`,
       from: 'source',
       to: 'target',
       type: 'guardian',
@@ -821,9 +902,12 @@ export function FamilyTreeCanvas({
                   key={option.label}
                   type="button"
                   onClick={() => commitConnection(option)}
-                  className="rounded-xl border border-ink/15 bg-parchment/60 px-3 py-2.5 text-xs font-medium text-ink transition hover:border-sepia/60 hover:bg-parchment dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                  className="rounded-xl border border-ink/15 bg-parchment/60 px-3 py-2.5 text-left text-xs font-medium text-ink transition hover:border-sepia/60 hover:bg-parchment dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                 >
-                  {option.label}
+                  <span className="block">{option.label}</span>
+                  <span className="mt-0.5 block text-[10px] font-normal text-ink/50 dark:text-zinc-400">
+                    {option.description}
+                  </span>
                 </button>
               ))}
             </div>

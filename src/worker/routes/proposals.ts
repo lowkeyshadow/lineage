@@ -446,7 +446,7 @@ async function buildApplyStatements(
     } else {
       const relationshipId = change.entityId!;
       const existing = await db
-        .select({ id: relationships.id })
+        .select()
         .from(relationships)
         .where(
           and(
@@ -456,15 +456,27 @@ async function buildApplyStatements(
         )
         .get();
       if (!existing) {
-        throw new HTTPException(400, {
-          message: 'Relationship is not in this lineage',
-        });
+        continue;
       }
       statements.push(
         c.env.DB.prepare(
           'DELETE FROM relationships WHERE id = ? AND lineage_id = ?',
         ).bind(relationshipId, lineageId),
       );
+      if (existing.type === 'spouse' || existing.type === 'sibling') {
+        statements.push(
+          c.env.DB.prepare(
+            `DELETE FROM relationships
+              WHERE lineage_id = ? AND type = ?
+                AND from_person_id = ? AND to_person_id = ?`,
+          ).bind(
+            lineageId,
+            existing.type,
+            existing.toPersonId,
+            existing.fromPersonId,
+          ),
+        );
+      }
     }
   }
 
