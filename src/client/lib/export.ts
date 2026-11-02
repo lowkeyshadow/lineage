@@ -1,5 +1,10 @@
 import JSZip from 'jszip';
-import { layoutFamilyTree, createSmoothOrthogonalPath } from './layout';
+import {
+  layoutFamilyTree,
+  buildCoupleFamilyPaths,
+  buildSingleParentPaths,
+  type FamilyPathInfo,
+} from './layout';
 import type { Lineage, Person, Relationship } from './types';
 import { getPhotoUrl } from './utils';
 
@@ -384,8 +389,6 @@ export function generateSvg(
 
   const width = Math.round(maxX + 64);
   const height = Math.round(maxY + 64);
-  const personById = new Map(persons.map((person) => [person.id, person]));
-
   // Pre-detect married couples sharing children to route unified family lines
   const parentRelsByChild = new Map<string, Relationship[]>();
   for (const r of validEdges) {
@@ -457,117 +460,24 @@ export function generateSvg(
     }
   }
 
-  const coupleCustomPaths = new Map<string, { path: string; isSuppressed?: boolean }>();
+  const coupleCustomPaths = new Map<string, FamilyPathInfo>();
   for (const [, family] of coupleFamilies) {
-    const leftPos = positions[family.leftParentId];
-    const rightPos = positions[family.rightParentId];
-    if (!leftPos || !rightPos) continue;
-
-    const x1 = leftPos.x + SVG_NODE_WIDTH / 2;
-    const y1 = leftPos.y + SVG_NODE_HEIGHT;
-    const x2 = rightPos.x + SVG_NODE_WIDTH / 2;
-    const y2 = rightPos.y + SVG_NODE_HEIGHT;
-    const parentBottomY = Math.max(y1, y2);
-    const midParentX = (x1 + x2) / 2;
-
-    family.children.sort((a, b) => (positions[a.id]?.x ?? 0) - (positions[b.id]?.x ?? 0));
-    const childYs = family.children
-      .map((c) => positions[c.id]?.y)
-      .filter((y): y is number => y != null);
-    const minChildY = childYs.length > 0 ? Math.min(...childYs) : parentBottomY + 112;
-    const gapY = Math.max(60, minChildY - parentBottomY);
-    const yJunction = parentBottomY + Math.min(26, gapY * 0.25);
-    const yBus = parentBottomY + Math.min(56, gapY * 0.55);
-    const numChildren = family.children.length;
-
-    family.children.forEach((child, index) => {
-      const childPos = positions[child.id];
-      const cX = (childPos?.x ?? 0) + SVG_NODE_WIDTH / 2;
-      const cY = childPos?.y ?? minChildY;
-      const rels = family.childRels.get(child.id);
-      if (!rels) return;
-
-      if (numChildren === 1) {
-        if (rels.leftRel) {
-          coupleCustomPaths.set(rels.leftRel.id, {
-            path: createSmoothOrthogonalPath([
-              [x1, y1],
-              [x1, yJunction],
-              [midParentX, yJunction],
-              [midParentX, yBus],
-              [cX, yBus],
-              [cX, cY],
-            ]),
-          });
-        }
-        if (rels.rightRel) {
-          coupleCustomPaths.set(rels.rightRel.id, {
-            path: createSmoothOrthogonalPath([
-              [x2, y2],
-              [x2, yJunction],
-              [midParentX, yJunction],
-            ]),
-          });
-        }
-      } else {
-        if (index === 0) {
-          if (rels.leftRel) {
-            coupleCustomPaths.set(rels.leftRel.id, {
-              path: createSmoothOrthogonalPath([
-                [x1, y1],
-                [x1, yJunction],
-                [midParentX, yJunction],
-                [midParentX, yBus],
-                [cX, yBus],
-                [cX, cY],
-              ]),
-            });
-          }
-          if (rels.rightRel) {
-            coupleCustomPaths.set(rels.rightRel.id, { path: '', isSuppressed: true });
-          }
-        } else if (index === numChildren - 1) {
-          if (rels.rightRel) {
-            coupleCustomPaths.set(rels.rightRel.id, {
-              path: createSmoothOrthogonalPath([
-                [x2, y2],
-                [x2, yJunction],
-                [midParentX, yJunction],
-                [midParentX, yBus],
-                [cX, yBus],
-                [cX, cY],
-              ]),
-            });
-          }
-          if (rels.leftRel) {
-            coupleCustomPaths.set(rels.leftRel.id, { path: '', isSuppressed: true });
-          }
-        } else {
-          const primaryRel = rels.leftRel ?? rels.rightRel;
-          const secondaryRel = rels.leftRel ? rels.rightRel : undefined;
-          if (primaryRel) {
-            const startPoint: [number, number] = primaryRel === rels.leftRel ? [x1, y1] : [x2, y2];
-            coupleCustomPaths.set(primaryRel.id, {
-              path: createSmoothOrthogonalPath([
-                startPoint,
-                [startPoint[0], yJunction],
-                [midParentX, yJunction],
-                [midParentX, yBus],
-                [cX, yBus],
-                [cX, cY],
-              ]),
-            });
-          }
-          if (secondaryRel) {
-            coupleCustomPaths.set(secondaryRel.id, { path: '', isSuppressed: true });
-          }
-        }
-      }
-    });
+    const familyPaths = buildCoupleFamilyPaths(
+      positions,
+      SVG_NODE_WIDTH,
+      SVG_NODE_HEIGHT,
+      family,
+    );
+    for (const [relationshipId, info] of familyPaths) {
+      coupleCustomPaths.set(relationshipId, info);
+    }
   }
 
-  const singleParentEdgePaths = new Map<string, { path: string }>();
-  const parentToChildren = new Map<string, Array<{ childId: string; rel: Relationship }>>();
+  const singleParentEdgePaths = new Map<string, FamilyPathInfo>();
+  const parentToChildren = new Map<
+    string,
+    Array<{ childId: string; rel: Relationship }>
+  >();
   for (const r of validEdges) {
     if (r.type === 'parent' && !coupleCustomPaths.has(r.id)) {
       const list = parentToChildren.get(r.fromPersonId) ?? [];
@@ -576,47 +486,23 @@ export function generateSvg(
     }
   }
 
-  for (const [parentId, childRels] of parentToChildren) {
-    if (childRels.length > 1) {
-      const pPos = positions[parentId];
-      if (!pPos) continue;
-
-      const pX = pPos.x + SVG_NODE_WIDTH / 2;
-      const pY = pPos.y + SVG_NODE_HEIGHT;
-
-      const childPersons = childRels
-        .map((item) => persons.find((p) => p.id === item.childId))
-        .filter((p): p is Person => p != null)
-        .sort((a, b) => (positions[a.id]?.x ?? 0) - (positions[b.id]?.x ?? 0));
-
-      const childYs = childPersons
-        .map((c) => positions[c.id]?.y)
-        .filter((y): y is number => y != null);
-      const minChildY = childYs.length > 0 ? Math.min(...childYs) : pY + 112;
-      const gapY = Math.max(60, minChildY - pY);
-      const yBus = pY + Math.min(50, gapY * 0.5);
-
-      childRels.forEach(({ childId, rel }) => {
-        const cPos = positions[childId];
-        const cX = (cPos?.x ?? 0) + SVG_NODE_WIDTH / 2;
-        const cY = cPos?.y ?? minChildY;
-
-        singleParentEdgePaths.set(rel.id, {
-          path: createSmoothOrthogonalPath([
-            [pX, pY],
-            [pX, yBus],
-            [cX, yBus],
-            [cX, cY],
-          ]),
-        });
-      });
+  for (const [parentId, children] of parentToChildren) {
+    const familyPaths = buildSingleParentPaths(
+      positions,
+      SVG_NODE_WIDTH,
+      SVG_NODE_HEIGHT,
+      { parentId, children },
+    );
+    for (const [relationshipId, info] of familyPaths) {
+      singleParentEdgePaths.set(relationshipId, info);
     }
   }
 
   const edges: string[] = [];
   for (const relationship of validEdges) {
     const coupleInfo = coupleCustomPaths.get(relationship.id);
-    if (coupleInfo?.isSuppressed) continue;
+    const singleParentInfo = singleParentEdgePaths.get(relationship.id);
+    if (coupleInfo?.isSuppressed || singleParentInfo?.isSuppressed) continue;
 
     // Suppress redundant direct sibling lines if the two individuals share a parent in the lineage.
     if (relationship.type === 'sibling') {
@@ -632,7 +518,6 @@ export function generateSvg(
       }
     }
 
-    const singleParentInfo = singleParentEdgePaths.get(relationship.id);
     const customInfo = coupleInfo ?? singleParentInfo;
 
     const from = positions[relationship.fromPersonId];

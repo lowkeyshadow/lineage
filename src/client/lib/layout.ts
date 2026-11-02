@@ -755,6 +755,289 @@ export function compareBirthOrder(personA: Person, personB: Person): number {
   return (personA.createdAt || '').localeCompare(personB.createdAt || '');
 }
 
+export interface FamilyPathInfo {
+  path: string;
+  labelX: number;
+  labelY: number;
+  sourceHandle: string;
+  targetHandle: string;
+  isSuppressed?: boolean;
+}
+
+export interface CoupleFamily {
+  leftParentId: string;
+  rightParentId: string;
+  children: Person[];
+  childRels: Map<string, { leftRel?: Relationship; rightRel?: Relationship }>;
+}
+
+export interface SingleParentFamily {
+  parentId: string;
+  children: Array<{ childId: string; rel: Relationship }>;
+}
+
+function isProposalRel(rel: Relationship | undefined): boolean {
+  if (!rel) return false;
+  return Boolean(
+    rel.isProposed || rel.isProposedRejected || rel.isProposedDeletion,
+  );
+}
+
+function joinPathSegments(segments: Array<string | null | undefined>): string {
+  return segments.filter((segment): segment is string => Boolean(segment)).join(' ');
+}
+
+function suppressedPathInfo(): FamilyPathInfo {
+  return {
+    path: '',
+    labelX: 0,
+    labelY: 0,
+    sourceHandle: 'bottom-source',
+    targetHandle: 'top-target',
+    isSuppressed: true,
+  };
+}
+
+export function buildCoupleFamilyPaths(
+  positions: Record<string, { x: number; y: number }>,
+  nodeWidth: number,
+  nodeHeight: number,
+  family: CoupleFamily,
+): Map<string, FamilyPathInfo> {
+  const result = new Map<string, FamilyPathInfo>();
+  const leftPos = positions[family.leftParentId];
+  const rightPos = positions[family.rightParentId];
+  if (!leftPos || !rightPos) return result;
+
+  let x1 = leftPos.x + nodeWidth / 2;
+  let y1 = leftPos.y + nodeHeight;
+  let x2 = rightPos.x + nodeWidth / 2;
+  let y2 = rightPos.y + nodeHeight;
+  if (x1 > x2) {
+    [x1, x2] = [x2, x1];
+    [y1, y2] = [y2, y1];
+  }
+
+  const parentBottomY = Math.max(y1, y2);
+  const midParentX = (x1 + x2) / 2;
+
+  family.children.sort(
+    (a, b) => (positions[a.id]?.x ?? 0) - (positions[b.id]?.x ?? 0),
+  );
+
+  const childYs = family.children
+    .map((child) => positions[child.id]?.y)
+    .filter((y): y is number => y != null);
+  const minChildY =
+    childYs.length > 0 ? Math.min(...childYs) : parentBottomY + 112;
+  const gapY = Math.max(50, minChildY - parentBottomY);
+  const yJunction =
+    parentBottomY + Math.max(18, Math.min(30, Math.round(gapY * 0.25)));
+  let yBus =
+    minChildY - Math.max(22, Math.min(40, Math.round(gapY * 0.35)));
+  if (yBus <= yJunction + 16) yBus = yJunction + 20;
+
+  const childEntries = family.children
+    .map((child) => {
+      const childPos = positions[child.id];
+      return {
+        child,
+        cX: (childPos?.x ?? 0) + nodeWidth / 2,
+        cY: childPos?.y ?? minChildY,
+        rels: family.childRels.get(child.id),
+      };
+    })
+    .filter((entry) => entry.rels);
+
+  const parentFrame = `M ${x1} ${y1} L ${x1} ${yJunction} L ${x2} ${yJunction} L ${x2} ${y2}`;
+  const numChildren = family.children.length;
+
+  if (numChildren >= 2) {
+    const busMinX = Math.min(
+      midParentX,
+      ...childEntries.map((entry) => entry.cX),
+    );
+    const busMaxX = Math.max(
+      midParentX,
+      ...childEntries.map((entry) => entry.cX),
+    );
+    const trunk = `M ${midParentX} ${yJunction} L ${midParentX} ${yBus}`;
+    const bus = `M ${busMinX} ${yBus} L ${busMaxX} ${yBus}`;
+    const confirmedDrops = childEntries
+      .filter(
+        (entry) =>
+          !isProposalRel(entry.rels?.leftRel) &&
+          !isProposalRel(entry.rels?.rightRel),
+      )
+      .map((entry) => `M ${entry.cX} ${yBus} L ${entry.cX} ${entry.cY}`);
+
+    for (const entry of childEntries) {
+      for (const rel of [entry.rels?.leftRel, entry.rels?.rightRel]) {
+        if (rel && isProposalRel(rel)) {
+          result.set(rel.id, {
+            path: `M ${midParentX} ${yBus} L ${entry.cX} ${yBus} L ${entry.cX} ${entry.cY}`,
+            labelX: entry.cX,
+            labelY: (yBus + entry.cY) / 2,
+            sourceHandle: 'bottom-source',
+            targetHandle: 'top-target',
+          });
+        }
+      }
+    }
+
+    let primaryRel: Relationship | undefined;
+    for (const entry of childEntries) {
+      if (entry.rels?.leftRel && !isProposalRel(entry.rels.leftRel)) {
+        primaryRel = entry.rels.leftRel;
+        break;
+      }
+      if (entry.rels?.rightRel && !isProposalRel(entry.rels.rightRel)) {
+        primaryRel = entry.rels.rightRel;
+        break;
+      }
+    }
+
+    if (primaryRel) {
+      result.set(primaryRel.id, {
+        path: joinPathSegments([parentFrame, trunk, bus, ...confirmedDrops]),
+        labelX: midParentX,
+        labelY: (yJunction + yBus) / 2,
+        sourceHandle: 'bottom-source',
+        targetHandle: 'top-target',
+      });
+    }
+
+    for (const entry of childEntries) {
+      for (const rel of [entry.rels?.leftRel, entry.rels?.rightRel]) {
+        if (rel && !result.has(rel.id)) {
+          result.set(rel.id, suppressedPathInfo());
+        }
+      }
+    }
+  } else if (numChildren === 1) {
+    const entry = childEntries[0];
+    if (!entry) return result;
+
+    let stem: string;
+    if (Math.abs(entry.cX - midParentX) <= 2) {
+      stem = `M ${midParentX} ${yJunction} L ${midParentX} ${entry.cY}`;
+    } else {
+      stem = `M ${midParentX} ${yJunction} L ${midParentX} ${yBus} L ${entry.cX} ${yBus} L ${entry.cX} ${entry.cY}`;
+    }
+
+    const parentRels = [entry.rels?.leftRel, entry.rels?.rightRel].filter(
+      (rel): rel is Relationship => Boolean(rel),
+    );
+    const primaryRel =
+      parentRels.find((rel) => !isProposalRel(rel)) ?? parentRels[0];
+
+    if (primaryRel) {
+      result.set(primaryRel.id, {
+        path: joinPathSegments([parentFrame, stem]),
+        labelX: midParentX,
+        labelY: (yJunction + yBus) / 2,
+        sourceHandle: 'bottom-source',
+        targetHandle: 'top-target',
+      });
+    }
+
+    for (const rel of parentRels) {
+      if (!result.has(rel.id)) {
+        result.set(rel.id, suppressedPathInfo());
+      }
+    }
+  }
+
+  return result;
+}
+
+export function buildSingleParentPaths(
+  positions: Record<string, { x: number; y: number }>,
+  nodeWidth: number,
+  nodeHeight: number,
+  family: SingleParentFamily,
+): Map<string, FamilyPathInfo> {
+  const result = new Map<string, FamilyPathInfo>();
+  const parentPos = positions[family.parentId];
+  if (!parentPos) return result;
+
+  const pX = parentPos.x + nodeWidth / 2;
+  const pY = parentPos.y + nodeHeight;
+
+  const entries = family.children.map(({ childId, rel }) => {
+    const childPos = positions[childId];
+    return {
+      childId,
+      rel,
+      cX: (childPos?.x ?? 0) + nodeWidth / 2,
+      cY: childPos?.y ?? pY + 112,
+    };
+  });
+
+  const childYs = entries.map((entry) => entry.cY);
+  const minChildY = childYs.length > 0 ? Math.min(...childYs) : pY + 112;
+  const gapY = Math.max(50, minChildY - pY);
+  const yJunction = pY + Math.max(18, Math.min(30, Math.round(gapY * 0.25)));
+  let yBus = minChildY - Math.max(22, Math.min(40, Math.round(gapY * 0.35)));
+  if (yBus <= yJunction + 16) yBus = yJunction + 20;
+
+  const numChildren = entries.length;
+
+  if (numChildren >= 2) {
+    const parentStem = `M ${pX} ${pY} L ${pX} ${yBus}`;
+    const busMinX = Math.min(pX, ...entries.map((entry) => entry.cX));
+    const busMaxX = Math.max(pX, ...entries.map((entry) => entry.cX));
+    const bus = `M ${busMinX} ${yBus} L ${busMaxX} ${yBus}`;
+    const confirmedDrops = entries
+      .filter((entry) => !isProposalRel(entry.rel))
+      .map((entry) => `M ${entry.cX} ${yBus} L ${entry.cX} ${entry.cY}`);
+
+    for (const entry of entries) {
+      if (isProposalRel(entry.rel)) {
+        result.set(entry.rel.id, {
+          path: `M ${pX} ${yBus} L ${entry.cX} ${yBus} L ${entry.cX} ${entry.cY}`,
+          labelX: entry.cX,
+          labelY: (yBus + entry.cY) / 2,
+          sourceHandle: 'bottom-source',
+          targetHandle: 'top-target',
+        });
+      }
+    }
+
+    const primary = entries.find((entry) => !isProposalRel(entry.rel));
+    if (primary) {
+      result.set(primary.rel.id, {
+        path: joinPathSegments([parentStem, bus, ...confirmedDrops]),
+        labelX: pX,
+        labelY: (pY + yBus) / 2,
+        sourceHandle: 'bottom-source',
+        targetHandle: 'top-target',
+      });
+    }
+
+    for (const entry of entries) {
+      if (!result.has(entry.rel.id)) {
+        result.set(entry.rel.id, suppressedPathInfo());
+      }
+    }
+  } else if (numChildren === 1) {
+    const entry = entries[0];
+    const path =
+      Math.abs(entry.cX - pX) <= 2
+        ? `M ${pX} ${pY} L ${pX} ${entry.cY}`
+        : `M ${pX} ${pY} L ${pX} ${yBus} L ${entry.cX} ${yBus} L ${entry.cX} ${entry.cY}`;
+    result.set(entry.rel.id, {
+      path,
+      labelX: entry.cX,
+      labelY: (pY + entry.cY) / 2,
+      sourceHandle: 'bottom-source',
+      targetHandle: 'top-target',
+    });
+  }
+
+  return result;
+}
+
 export function createSmoothOrthogonalPath(
   points: [number, number][],
   radius = 14,
