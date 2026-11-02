@@ -362,6 +362,28 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
           <p className="mt-1 text-[11px] tracking-wide text-ink/60 dark:text-zinc-400">
             {lifeSpan(person)}
           </p>
+          {birthOrder && birthOrder.siblingCount > 1 && showBirthOrder !== false && (
+            <div className="mt-1.5 flex items-center" data-no-open="true">
+              <button
+                type="button"
+                data-no-open="true"
+                title={`Birth order: ${birthOrder.fullLabel}. Click to cycle birth order.`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const nextOrder =
+                    (birthOrder.birthOrderIndex % birthOrder.siblingCount) + 1;
+                  onUpdateBirthOrder?.(person.id, nextOrder);
+                }}
+                className="inline-flex items-center gap-1 rounded-full border border-sepia/30 bg-sepia/5 px-2 py-0.5 text-[10px] font-medium text-sepia hover:bg-sepia/15 active:scale-95 transition dark:border-sepia/40 dark:bg-sepia/10 dark:text-sepia/90"
+              >
+                <span className="font-semibold">{birthOrder.label}</span>
+                <span className="text-[9px] opacity-75">
+                  ({birthOrder.birthOrderIndex}/{birthOrder.siblingCount})
+                </span>
+                <ChevronDown className="h-2.5 w-2.5 opacity-60" />
+              </button>
+            </div>
+          )}
           {isProposedRejected && (
             <p className="mt-1.5 inline-flex rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-medium text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
               {t('canvas.proposalRejected')}

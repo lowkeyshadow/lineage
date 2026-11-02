@@ -26,6 +26,9 @@ export interface FamilyEdgeData extends Record<string, unknown> {
   onDismissProposal?: (proposalId: string) => void | Promise<void>;
   onOpenProposal?: (proposal: Proposal) => void;
   overheadOffset?: number;
+  customPath?: string;
+  labelX?: number;
+  labelY?: number;
 }
 
 export type FamilyEdgeType = Edge<FamilyEdgeData, 'family'>;
@@ -55,27 +58,40 @@ export function FamilyEdge({
   data,
   selected,
 }: EdgeProps<FamilyEdgeType>) {
-  const isOverhead =
-    (sourcePosition === Position.Top && targetPosition === Position.Top) ||
-    (sourcePosition === Position.Bottom && targetPosition === Position.Bottom);
+  let path: string;
+  let labelX: number;
+  let labelY: number;
 
-  const offset =
-    typeof data?.overheadOffset === 'number'
-      ? data.overheadOffset
-      : isOverhead
-        ? 36
-        : 20;
+  if (data?.customPath) {
+    path = data.customPath;
+    labelX = typeof data.labelX === 'number' ? data.labelX : (sourceX + targetX) / 2;
+    labelY = typeof data.labelY === 'number' ? data.labelY : (sourceY + targetY) / 2;
+  } else {
+    const isOverhead =
+      (sourcePosition === Position.Top && targetPosition === Position.Top) ||
+      (sourcePosition === Position.Bottom && targetPosition === Position.Bottom);
 
-  const [path, labelX, labelY] = getSmoothStepPath({
-    sourceX,
-    sourceY,
-    targetX,
-    targetY,
-    sourcePosition,
-    targetPosition,
-    borderRadius: 16,
-    offset,
-  });
+    const offset =
+      typeof data?.overheadOffset === 'number'
+        ? data.overheadOffset
+        : isOverhead
+          ? 36
+          : 20;
+
+    const [stepPath, lx, ly] = getSmoothStepPath({
+      sourceX,
+      sourceY,
+      targetX,
+      targetY,
+      sourcePosition,
+      targetPosition,
+      borderRadius: 16,
+      offset,
+    });
+    path = stepPath;
+    labelX = lx;
+    labelY = ly;
+  }
 
   const { theme } = useTheme();
   const { t } = useLocale();

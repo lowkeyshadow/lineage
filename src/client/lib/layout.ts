@@ -727,6 +727,59 @@ export function compareBirthOrder(personA: Person, personB: Person): number {
   return (personA.createdAt || '').localeCompare(personB.createdAt || '');
 }
 
+export function createSmoothOrthogonalPath(
+  points: [number, number][],
+  radius = 14,
+): string {
+  if (points.length < 2) return '';
+  const clean: [number, number][] = [points[0]];
+  for (let i = 1; i < points.length; i += 1) {
+    const prev = clean[clean.length - 1];
+    const curr = points[i];
+    if (Math.abs(prev[0] - curr[0]) > 0.5 || Math.abs(prev[1] - curr[1]) > 0.5) {
+      clean.push(curr);
+    }
+  }
+  if (clean.length < 2) return '';
+  if (clean.length === 2) {
+    return `M ${clean[0][0]} ${clean[0][1]} L ${clean[1][0]} ${clean[1][1]}`;
+  }
+
+  let d = `M ${clean[0][0]} ${clean[0][1]}`;
+  for (let i = 1; i < clean.length - 1; i += 1) {
+    const pPrev = clean[i - 1];
+    const pCurr = clean[i];
+    const pNext = clean[i + 1];
+
+    const v1 = [pCurr[0] - pPrev[0], pCurr[1] - pPrev[1]];
+    const v2 = [pNext[0] - pCurr[0], pNext[1] - pCurr[1]];
+    const len1 = Math.hypot(v1[0], v1[1]);
+    const len2 = Math.hypot(v2[0], v2[1]);
+    const cross = v1[0] * v2[1] - v1[1] * v2[0];
+
+    // Collinear segments continue straight
+    if (Math.abs(cross) < 1e-4) {
+      continue;
+    }
+
+    const r = Math.min(radius, len1 / 2, len2 / 2);
+    if (r < 1) {
+      d += ` L ${pCurr[0]} ${pCurr[1]}`;
+      continue;
+    }
+
+    const startX = pCurr[0] - (v1[0] / len1) * r;
+    const startY = pCurr[1] - (v1[1] / len1) * r;
+    const endX = pCurr[0] + (v2[0] / len2) * r;
+    const endY = pCurr[1] + (v2[1] / len2) * r;
+
+    d += ` L ${startX.toFixed(1)} ${startY.toFixed(1)} Q ${pCurr[0]} ${pCurr[1]} ${endX.toFixed(1)} ${endY.toFixed(1)}`;
+  }
+
+  d += ` L ${clean[clean.length - 1][0]} ${clean[clean.length - 1][1]}`;
+  return d;
+}
+
 export function computeBirthOrderMap(
   persons: Person[],
   relationships: Relationship[],
@@ -737,11 +790,13 @@ export function computeBirthOrderMap(
   const parentsByChild = new Map<string, Set<string>>();
   const childrenByParent = new Map<string, Set<string>>();
   const directSiblings = new Map<string, Set<string>>();
+  const spouses = new Map<string, Set<string>>();
 
   for (const p of persons) {
     parentsByChild.set(p.id, new Set());
     childrenByParent.set(p.id, new Set());
     directSiblings.set(p.id, new Set());
+    spouses.set(p.id, new Set());
   }
 
   for (const r of relationships) {
@@ -751,6 +806,9 @@ export function computeBirthOrderMap(
     } else if (r.type === 'sibling') {
       directSiblings.get(r.fromPersonId)?.add(r.toPersonId);
       directSiblings.get(r.toPersonId)?.add(r.fromPersonId);
+    } else if (r.type === 'spouse') {
+      spouses.get(r.fromPersonId)?.add(r.toPersonId);
+      spouses.get(r.toPersonId)?.add(r.fromPersonId);
     }
   }
 
@@ -758,10 +816,22 @@ export function computeBirthOrderMap(
     for (const c1 of children) {
       for (const c2 of children) {
         if (c1 !== c2) {
+          // A spouse of someone is NEVER considered a sibling
+          if (spouses.get(c1)?.has(c2) || spouses.get(c2)?.has(c1)) {
+            continue;
+          }
           directSiblings.get(c1)?.add(c2);
           directSiblings.get(c2)?.add(c1);
         }
       }
+    }
+  }
+
+  // Strictly ensure no spouses are in each other's sibling set
+  for (const [pId, sps] of spouses) {
+    for (const spId of sps) {
+      directSiblings.get(pId)?.delete(spId);
+      directSiblings.get(spId)?.delete(pId);
     }
   }
 
@@ -794,6 +864,13 @@ export function computeBirthOrderMap(
     }
 
     for (const id of siblingGroup) processed.add(id);
+
+    // Birth order is strictly between siblings (sibling count > 1).
+    // If someone is a spouse of someone or has no siblings in the tree,
+    // they are NOT considered in 1st born or any born.
+    if (siblingGroup.size <= 1) {
+      continue;
+    }
 
     const sortedSiblings = [...siblingGroup]
       .map((id) => personById.get(id))

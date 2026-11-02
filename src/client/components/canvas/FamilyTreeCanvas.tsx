@@ -24,7 +24,13 @@ import type {
 } from '../../lib/types';
 import { useTheme } from '../../hooks/useTheme';
 import { useLocale } from '../../hooks/useLocale';
-import { layoutFamilyTree, computeBirthOrderMap } from '../../lib/layout';
+import {
+  layoutFamilyTree,
+  computeBirthOrderMap,
+  createSmoothOrthogonalPath,
+  NODE_WIDTH,
+  NODE_HEIGHT,
+} from '../../lib/layout';
 import { pendingChangesForPerson } from '../../lib/utils';
 import { PortraitPersonNode, type PersonNode } from './PortraitPersonNode';
 import { FamilyEdge, type FamilyEdgeType } from './FamilyEdge';
@@ -163,19 +169,344 @@ export function FamilyTreeCanvas({
       positions: Record<string, { x: number; y: number }>,
     ): FamilyEdgeType[] => {
       const personIds = new Set(persons.map((p) => p.id));
-      return relationships
-        .filter(
-          (r) => personIds.has(r.fromPersonId) && personIds.has(r.toPersonId),
-        )
-        .map((relationship) => {
+      const validRels = relationships.filter(
+        (r) => personIds.has(r.fromPersonId) && personIds.has(r.toPersonId),
+      );
+
+      // Detect married couples (spouses) sharing children to route unified family lines
+      const parentRelsByChild = new Map<string, Relationship[]>();
+      for (const r of validRels) {
+        if (r.type === 'parent') {
+          const list = parentRelsByChild.get(r.toPersonId) ?? [];
+          list.push(r);
+          parentRelsByChild.set(r.toPersonId, list);
+        }
+      }
+
+      interface CoupleFamily {
+        leftParentId: string;
+        rightParentId: string;
+        children: Person[];
+        childRels: Map<string, { leftRel?: Relationship; rightRel?: Relationship }>;
+      }
+
+      const isSpousePair = (idA: string, idB: string) =>
+        validRels.some(
+          (r) =>
+            r.type === 'spouse' &&
+            ((r.fromPersonId === idA && r.toPersonId === idB) ||
+              (r.fromPersonId === idB && r.toPersonId === idA)),
+        );
+
+      const coupleFamilies = new Map<string, CoupleFamily>();
+
+      for (const [childId, rels] of parentRelsByChild) {
+        if (rels.length >= 2) {
+          const pIds = rels.map((r) => r.fromPersonId);
+          let foundSpousePair: [string, string] | null = null;
+          for (let i = 0; i < pIds.length; i += 1) {
+            for (let j = i + 1; j < pIds.length; j += 1) {
+              if (isSpousePair(pIds[i], pIds[j])) {
+                foundSpousePair = [pIds[i], pIds[j]];
+                break;
+              }
+            }
+            if (foundSpousePair) break;
+          }
+
+          if (foundSpousePair) {
+            const [pA, pB] = foundSpousePair;
+            const posA = positions[pA];
+            const posB = positions[pB];
+            if (posA && posB && Math.abs(posA.y - posB.y) <= 120) {
+              const leftP = posA.x <= posB.x ? pA : pB;
+              const rightP = posA.x <= posB.x ? pB : pA;
+              const coupleKey = `${leftP}:${rightP}`;
+
+              let family = coupleFamilies.get(coupleKey);
+              if (!family) {
+                family = {
+                  leftParentId: leftP,
+                  rightParentId: rightP,
+                  children: [],
+                  childRels: new Map(),
+                };
+                coupleFamilies.set(coupleKey, family);
+              }
+
+              const childPerson = persons.find((p) => p.id === childId);
+              if (childPerson && !family.children.some((c) => c.id === childId)) {
+                family.children.push(childPerson);
+              }
+
+              const leftRel = rels.find((r) => r.fromPersonId === leftP);
+              const rightRel = rels.find((r) => r.fromPersonId === rightP);
+              family.childRels.set(childId, { leftRel, rightRel });
+            }
+          }
+        }
+      }
+
+      // Precompute custom paths for couple family edges
+      const coupleEdgePaths = new Map<
+        string,
+        {
+          path: string;
+          labelX: number;
+          labelY: number;
+          sourceHandle: string;
+          targetHandle: string;
+          isSuppressed?: boolean;
+        }
+      >();
+
+      for (const [, family] of coupleFamilies) {
+        const leftPos = positions[family.leftParentId];
+        const rightPos = positions[family.rightParentId];
+        if (!leftPos || !rightPos) continue;
+
+        const x1 = leftPos.x + NODE_WIDTH / 2;
+        const y1 = leftPos.y + NODE_HEIGHT;
+        const x2 = rightPos.x + NODE_WIDTH / 2;
+        const y2 = rightPos.y + NODE_HEIGHT;
+        const parentBottomY = Math.max(y1, y2);
+        const midParentX = (x1 + x2) / 2;
+
+        family.children.sort(
+          (a, b) =>
+            (positions[a.id]?.x ?? 0) - (positions[b.id]?.x ?? 0),
+        );
+
+        const childYs = family.children
+          .map((c) => positions[c.id]?.y)
+          .filter((y): y is number => y != null);
+        const minChildY = childYs.length > 0 ? Math.min(...childYs) : parentBottomY + 112;
+        const gapY = Math.max(60, minChildY - parentBottomY);
+        const yJunction = parentBottomY + Math.min(26, gapY * 0.25);
+        const yBus = parentBottomY + Math.min(56, gapY * 0.55);
+        const numChildren = family.children.length;
+
+        family.children.forEach((child, index) => {
+          const childPos = positions[child.id];
+          const cX = (childPos?.x ?? 0) + NODE_WIDTH / 2;
+          const cY = childPos?.y ?? minChildY;
+          const rels = family.childRels.get(child.id);
+          if (!rels) return;
+
+          const labelX = cX;
+          const labelY = yBus + (cY - yBus) / 2;
+
+          if (numChildren === 1) {
+            if (rels.leftRel) {
+              const waypoints: [number, number][] = [
+                [x1, y1],
+                [x1, yJunction],
+                [midParentX, yJunction],
+                [midParentX, yBus],
+                [cX, yBus],
+                [cX, cY],
+              ];
+              coupleEdgePaths.set(rels.leftRel.id, {
+                path: createSmoothOrthogonalPath(waypoints),
+                labelX,
+                labelY,
+                sourceHandle: 'bottom-source',
+                targetHandle: 'top-target',
+              });
+            }
+            if (rels.rightRel) {
+              const waypoints: [number, number][] = [
+                [x2, y2],
+                [x2, yJunction],
+                [midParentX, yJunction],
+              ];
+              coupleEdgePaths.set(rels.rightRel.id, {
+                path: createSmoothOrthogonalPath(waypoints),
+                labelX: (x2 + midParentX) / 2,
+                labelY: yJunction,
+                sourceHandle: 'bottom-source',
+                targetHandle: 'top-target',
+              });
+            }
+          } else {
+            if (index === 0) {
+              if (rels.leftRel) {
+                const waypoints: [number, number][] = [
+                  [x1, y1],
+                  [x1, yJunction],
+                  [midParentX, yJunction],
+                  [midParentX, yBus],
+                  [cX, yBus],
+                  [cX, cY],
+                ];
+                coupleEdgePaths.set(rels.leftRel.id, {
+                  path: createSmoothOrthogonalPath(waypoints),
+                  labelX,
+                  labelY,
+                  sourceHandle: 'bottom-source',
+                  targetHandle: 'top-target',
+                });
+              }
+              if (rels.rightRel) {
+                const isProposed =
+                  rels.rightRel.isProposed ||
+                  rels.rightRel.isProposedRejected ||
+                  rels.rightRel.isProposedDeletion;
+                if (isProposed) {
+                  const waypoints: [number, number][] = [
+                    [x2, y2],
+                    [x2, yJunction],
+                    [midParentX, yJunction],
+                    [midParentX, yBus],
+                    [cX, yBus],
+                    [cX, cY],
+                  ];
+                  coupleEdgePaths.set(rels.rightRel.id, {
+                    path: createSmoothOrthogonalPath(waypoints),
+                    labelX,
+                    labelY,
+                    sourceHandle: 'bottom-source',
+                    targetHandle: 'top-target',
+                  });
+                } else {
+                  coupleEdgePaths.set(rels.rightRel.id, {
+                    path: '',
+                    labelX,
+                    labelY,
+                    sourceHandle: 'bottom-source',
+                    targetHandle: 'top-target',
+                    isSuppressed: true,
+                  });
+                }
+              }
+            } else if (index === numChildren - 1) {
+              if (rels.rightRel) {
+                const waypoints: [number, number][] = [
+                  [x2, y2],
+                  [x2, yJunction],
+                  [midParentX, yJunction],
+                  [midParentX, yBus],
+                  [cX, yBus],
+                  [cX, cY],
+                ];
+                coupleEdgePaths.set(rels.rightRel.id, {
+                  path: createSmoothOrthogonalPath(waypoints),
+                  labelX,
+                  labelY,
+                  sourceHandle: 'bottom-source',
+                  targetHandle: 'top-target',
+                });
+              }
+              if (rels.leftRel) {
+                const isProposed =
+                  rels.leftRel.isProposed ||
+                  rels.leftRel.isProposedRejected ||
+                  rels.leftRel.isProposedDeletion;
+                if (isProposed) {
+                  const waypoints: [number, number][] = [
+                    [x1, y1],
+                    [x1, yJunction],
+                    [midParentX, yJunction],
+                    [midParentX, yBus],
+                    [cX, yBus],
+                    [cX, cY],
+                  ];
+                  coupleEdgePaths.set(rels.leftRel.id, {
+                    path: createSmoothOrthogonalPath(waypoints),
+                    labelX,
+                    labelY,
+                    sourceHandle: 'bottom-source',
+                    targetHandle: 'top-target',
+                  });
+                } else {
+                  coupleEdgePaths.set(rels.leftRel.id, {
+                    path: '',
+                    labelX,
+                    labelY,
+                    sourceHandle: 'bottom-source',
+                    targetHandle: 'top-target',
+                    isSuppressed: true,
+                  });
+                }
+              }
+            } else {
+              const primaryRel = rels.leftRel ?? rels.rightRel;
+              const secondaryRel = rels.leftRel ? rels.rightRel : undefined;
+              if (primaryRel) {
+                const startPoint: [number, number] =
+                  primaryRel === rels.leftRel ? [x1, y1] : [x2, y2];
+                const waypoints: [number, number][] = [
+                  startPoint,
+                  [startPoint[0], yJunction],
+                  [midParentX, yJunction],
+                  [midParentX, yBus],
+                  [cX, yBus],
+                  [cX, cY],
+                ];
+                coupleEdgePaths.set(primaryRel.id, {
+                  path: createSmoothOrthogonalPath(waypoints),
+                  labelX,
+                  labelY,
+                  sourceHandle: 'bottom-source',
+                  targetHandle: 'top-target',
+                });
+              }
+              if (secondaryRel) {
+                const isProposed =
+                  secondaryRel.isProposed ||
+                  secondaryRel.isProposedRejected ||
+                  secondaryRel.isProposedDeletion;
+                if (isProposed) {
+                  const startPoint: [number, number] =
+                    secondaryRel === rels.leftRel ? [x1, y1] : [x2, y2];
+                  const waypoints: [number, number][] = [
+                    startPoint,
+                    [startPoint[0], yJunction],
+                    [midParentX, yJunction],
+                    [midParentX, yBus],
+                    [cX, yBus],
+                    [cX, cY],
+                  ];
+                  coupleEdgePaths.set(secondaryRel.id, {
+                    path: createSmoothOrthogonalPath(waypoints),
+                    labelX,
+                    labelY,
+                    sourceHandle: 'bottom-source',
+                    targetHandle: 'top-target',
+                  });
+                } else {
+                  coupleEdgePaths.set(secondaryRel.id, {
+                    path: '',
+                    labelX,
+                    labelY,
+                    sourceHandle: 'bottom-source',
+                    targetHandle: 'top-target',
+                    isSuppressed: true,
+                  });
+                }
+              }
+            }
+          }
+        });
+      }
+
+      const edges: FamilyEdgeType[] = [];
+
+      for (const relationship of validRels) {
+        const coupleInfo = coupleEdgePaths.get(relationship.id);
+        if (coupleInfo?.isSuppressed) {
+          continue;
+        }
+
         const horizontal =
-          relationship.type === 'spouse' || relationship.type === 'sibling' || relationship.type === 'guardian';
+          relationship.type === 'spouse' ||
+          relationship.type === 'sibling' ||
+          relationship.type === 'guardian';
         const from = positions[relationship.fromPersonId] ?? { x: 0, y: 0 };
         const to = positions[relationship.toPersonId] ?? { x: 0, y: 0 };
         const dx = to.x - from.x;
         const dy = to.y - from.y;
 
-        // Detect whether there are intervening nodes between from and to on the same horizontal row
         const minX = Math.min(from.x, to.x);
         const maxX = Math.max(from.x, to.x);
         let interveningCount = 0;
@@ -195,13 +526,14 @@ export function FamilyTreeCanvas({
         let sourceHandle: string;
         let targetHandle: string;
 
-        if (horizontal) {
+        if (coupleInfo) {
+          sourceHandle = coupleInfo.sourceHandle;
+          targetHandle = coupleInfo.targetHandle;
+        } else if (horizontal) {
           if (Math.abs(dy) > 180) {
             sourceHandle = 'bottom-source';
             targetHandle = 'top-target';
           } else if (isSeparated) {
-            // Separated by intermediate relatives (e.g. wife/husband in between)
-            // Route overhead via top handles so edge arches cleanly above intermediate relatives
             sourceHandle = 'top-source';
             targetHandle = 'top-target';
           } else if (dx >= 0) {
@@ -232,7 +564,7 @@ export function FamilyTreeCanvas({
           !relationship.isProposedRejected &&
           !relationship.isProposedDeletion
         ) {
-          const childParentEdges = relationships.filter(
+          const childParentEdges = validRels.filter(
             (r) => r.type === 'parent' && r.toPersonId === relationship.toPersonId,
           );
           if (childParentEdges.length > 1) {
@@ -252,7 +584,7 @@ export function FamilyTreeCanvas({
           }
         }
 
-        return {
+        edges.push({
           id: relationship.id,
           type: 'family' as const,
           source: relationship.fromPersonId,
@@ -282,11 +614,16 @@ export function FamilyTreeCanvas({
             onDismissProposal,
             onOpenProposal: onOpenRelationshipProposal,
             overheadOffset: isSeparated ? 36 + Math.min(3, interveningCount - 1) * 20 : undefined,
+            customPath: coupleInfo?.path,
+            labelX: coupleInfo?.labelX,
+            labelY: coupleInfo?.labelY,
           },
           selectable: false,
           focusable: false,
-        };
-      });
+        });
+      }
+
+      return edges;
     },
     [
       persons,

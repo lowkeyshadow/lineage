@@ -201,6 +201,43 @@ export function PersonInspectorDrawer({
     );
   }, [person, isDraft, relationships]);
 
+  const hasSiblings = useMemo(() => {
+    if (!person) return false;
+    // Check direct sibling relationships
+    const isDirectSibling = relationships.some(
+      (r) =>
+        r.type === 'sibling' &&
+        (r.fromPersonId === person.id || r.toPersonId === person.id),
+    );
+    if (isDirectSibling) return true;
+
+    // Check shared parents with another person in the tree
+    const myParents = relationships
+      .filter((r) => r.type === 'parent' && r.toPersonId === person.id)
+      .map((r) => r.fromPersonId);
+    if (myParents.length > 0) {
+      const sharesParent = relationships.some(
+        (r) =>
+          r.type === 'parent' &&
+          myParents.includes(r.fromPersonId) &&
+          r.toPersonId !== person.id,
+      );
+      if (sharesParent) return true;
+    }
+
+    if (isDraft) {
+      if (draftRelation === 'sibling') return true;
+      if (draftRelation === 'child' && anchorPerson) {
+        const otherChildren = relationships.some(
+          (r) => r.type === 'parent' && r.fromPersonId === anchorPerson.id,
+        );
+        if (otherChildren) return true;
+      }
+    }
+
+    return false;
+  }, [person, relationships, isDraft, draftRelation, anchorPerson]);
+
   const linkCandidates = useMemo(() => {
     if (!person || isDraft) return [];
     return persons.filter(
@@ -425,6 +462,7 @@ export function PersonInspectorDrawer({
       birthPlace: draft.birthPlace.trim(),
       deathPlace: draft.deathPlace.trim(),
       bio: draft.bio.trim(),
+      birthOrder: hasSiblings ? (draft.birthOrder ?? null) : null,
     };
     setSubmitting(true);
     setError(null);
@@ -1068,8 +1106,8 @@ export function PersonInspectorDrawer({
                   </>
                 )}
 
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="col-span-2">
+                <div className={cn('grid gap-2', hasSiblings ? 'grid-cols-3' : 'grid-cols-1')}>
+                  <div className={hasSiblings ? 'col-span-2' : 'col-span-1'}>
                     <Field
                       label={t('drawer.birthDate')}
                       previousValue={
@@ -1089,49 +1127,51 @@ export function PersonInspectorDrawer({
                       />
                     </Field>
                   </div>
-                  <div>
-                    <Field
-                      label="Birth order"
-                      previousValue={
-                        isFieldModified('birthOrder')
-                          ? (getPreviousField('birthOrder') === 'Empty'
-                              ? 'Auto'
-                              : `${getPreviousField('birthOrder')}`)
-                          : undefined
-                      }
-                    >
-                      <select
-                        value={draft.birthOrder ?? ''}
-                        disabled={isFieldReadOnly}
-                        onChange={(e) =>
-                          setField(
-                            'birthOrder',
-                            e.target.value ? Number(e.target.value) : null,
-                          )
+                  {hasSiblings && (
+                    <div>
+                      <Field
+                        label="Birth order"
+                        previousValue={
+                          isFieldModified('birthOrder')
+                            ? (getPreviousField('birthOrder') === 'Empty'
+                                ? 'Auto'
+                                : `${getPreviousField('birthOrder')}`)
+                            : undefined
                         }
-                        className={cn(
-                          inputClass,
-                          'px-1.5',
-                          isFieldModified('birthOrder') &&
-                            'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
-                        )}
                       >
-                        <option value="">Auto (by birth date)</option>
-                        <option value="1">1st born</option>
-                        <option value="2">2nd born</option>
-                        <option value="3">3rd born</option>
-                        <option value="4">4th born</option>
-                        <option value="5">5th born</option>
-                        <option value="6">6th born</option>
-                        <option value="7">7th born</option>
-                        <option value="8">8th born</option>
-                        <option value="9">9th born</option>
-                        <option value="10">10th born</option>
-                        <option value="11">11th born</option>
-                        <option value="12">12th born</option>
-                      </select>
-                    </Field>
-                  </div>
+                        <select
+                          value={draft.birthOrder ?? ''}
+                          disabled={isFieldReadOnly}
+                          onChange={(e) =>
+                            setField(
+                              'birthOrder',
+                              e.target.value ? Number(e.target.value) : null,
+                            )
+                          }
+                          className={cn(
+                            inputClass,
+                            'px-1.5',
+                            isFieldModified('birthOrder') &&
+                              'border-emerald-500 bg-emerald-50/20 ring-1 ring-emerald-500/30 dark:border-emerald-500/70 dark:bg-emerald-950/20',
+                          )}
+                        >
+                          <option value="">Auto (by birth date)</option>
+                          <option value="1">1st born</option>
+                          <option value="2">2nd born</option>
+                          <option value="3">3rd born</option>
+                          <option value="4">4th born</option>
+                          <option value="5">5th born</option>
+                          <option value="6">6th born</option>
+                          <option value="7">7th born</option>
+                          <option value="8">8th born</option>
+                          <option value="9">9th born</option>
+                          <option value="10">10th born</option>
+                          <option value="11">11th born</option>
+                          <option value="12">12th born</option>
+                        </select>
+                      </Field>
+                    </div>
+                  )}
                 </div>
 
                 <Field
