@@ -324,7 +324,7 @@ export function Navbar({
             closeAllMenus();
             onOpenAdmins();
           }}
-          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 sm:hidden"
+          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 lg:hidden"
         >
           <ShieldCheck className="h-3.5 w-3.5" /> {t('navbar.manageMembers')}
         </button>
@@ -369,7 +369,7 @@ export function Navbar({
           type="button"
           onClick={() => setMobileOpen(true)}
           aria-label="Open menu"
-          className="inline-flex h-8 w-8 shrink-0 touch-manipulation items-center justify-center rounded-lg text-ink/70 transition hover:bg-ink/5 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sepia/60 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 sm:hidden"
+          className="inline-flex h-8 w-8 shrink-0 touch-manipulation items-center justify-center rounded-lg text-ink/70 transition hover:bg-ink/5 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sepia/60 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 lg:hidden"
         >
           <Menu className="h-5 w-5" />
         </button>
@@ -395,7 +395,7 @@ export function Navbar({
           </span>
         </button>
 
-        <div className="hidden min-w-0 items-center gap-2 sm:flex">
+        <div className="hidden min-w-0 items-center gap-2 lg:flex">
           {route === 'pricing' ? (
             <div className="flex items-center gap-2">
               <span className="select-none font-light text-ink/20 dark:text-zinc-700">/</span>
@@ -441,7 +441,7 @@ export function Navbar({
                   onClick={() => setSwitcherOpen((value) => !value)}
                   className="inline-flex h-8 touch-manipulation items-center gap-1.5 rounded-lg border border-ink/10 bg-white/70 px-2.5 text-xs font-semibold text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:border-zinc-700 dark:hover:bg-zinc-800"
                 >
-                  <span className="max-w-[120px] truncate sm:max-w-[200px]">{current.name}</span>
+                  <span className="max-w-[120px] truncate xl:max-w-[200px]">{current.name}</span>
                   <ChevronDown className="h-3.5 w-3.5 text-ink/40 dark:text-zinc-500" />
                 </button>
 
@@ -510,7 +510,7 @@ export function Navbar({
               {/* Visibility Badge */}
               <span
                 className={cn(
-                  'hidden rounded-full border px-2 py-0.5 text-[10px] font-medium capitalize sm:inline-flex',
+                  'hidden rounded-full border px-2 py-0.5 text-[10px] font-medium capitalize lg:inline-flex',
                   visibility === 'public'
                     ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
                     : visibility === 'unlisted'
@@ -540,7 +540,7 @@ export function Navbar({
       {/* Toolbar & System Controls */}
       <div className="flex shrink-0 items-center gap-1.5">
         {/* Desktop controls */}
-        <div className="hidden items-center gap-1.5 sm:flex">
+        <div className="hidden items-center gap-1.5 lg:flex">
           {route === 'tree' && current && (
             <>
               <button
@@ -550,7 +550,7 @@ export function Navbar({
                 className="inline-flex h-8 touch-manipulation items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
               >
                 <Wand2 className="h-4 w-4" />
-                <span className="hidden lg:inline">Auto-align</span>
+                <span className="hidden xl:inline">Auto-align</span>
               </button>
 
               <button
@@ -566,7 +566,7 @@ export function Navbar({
                 )}
               >
                 <Waypoints className="h-4 w-4" />
-                <span className="hidden lg:inline">Relationships</span>
+                <span className="hidden xl:inline">Relationships</span>
               </button>
 
               <button
@@ -576,7 +576,7 @@ export function Navbar({
                 className="inline-flex h-8 touch-manipulation items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
               >
                 <Share2 className="h-4 w-4" />
-                <span className="hidden lg:inline">Share</span>
+                <span className="hidden xl:inline">Share</span>
               </button>
 
               {!user && onExport && (
@@ -587,7 +587,7 @@ export function Navbar({
                   className="inline-flex h-8 touch-manipulation items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                 >
                   <Download className="h-4 w-4" />
-                  <span className="hidden lg:inline">Export</span>
+                  <span className="hidden xl:inline">Export</span>
                 </button>
               )}
 
@@ -605,7 +605,7 @@ export function Navbar({
           )}
 
           {route === 'tree' && current && (
-            <div className="mx-1 hidden h-4 w-px bg-ink/10 dark:bg-zinc-800 sm:block" />
+            <div className="mx-1 hidden h-4 w-px bg-ink/10 dark:bg-zinc-800 lg:block" />
           )}
 
           {route === 'tree' && current && (
@@ -618,7 +618,7 @@ export function Navbar({
                 className="inline-flex h-8 touch-manipulation items-center gap-1.5 rounded-lg border border-ink/10 bg-white/70 px-2.5 text-xs font-semibold text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:border-zinc-700 dark:hover:bg-zinc-800"
               >
                 <Languages className="h-3.5 w-3.5 text-ink/60 dark:text-zinc-400" />
-                <span className="max-w-[75px] truncate sm:max-w-[120px]">
+                <span className="max-w-[75px] truncate xl:max-w-[120px]">
                   {modeLabel}
                 </span>
                 <ChevronDown className="h-3 w-3 text-ink/40 dark:text-zinc-500" />
@@ -683,7 +683,7 @@ export function Navbar({
               type="button"
               onClick={onOpenBin}
               title={unseenBinCount > 0 ? `Recycle bin (${unseenBinCount} new)` : 'Recycle bin'}
-              className="relative hidden sm:inline-flex h-8 w-8 touch-manipulation items-center justify-center rounded-lg border border-ink/10 bg-white/70 text-ink/70 transition hover:bg-white hover:text-ink dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+              className="relative hidden lg:inline-flex h-8 w-8 touch-manipulation items-center justify-center rounded-lg border border-ink/10 bg-white/70 text-ink/70 transition hover:bg-white hover:text-ink dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
             >
               <Trash2 className="h-4 w-4" />
               {unseenBinCount > 0 && (
@@ -729,7 +729,7 @@ export function Navbar({
                     initials(user.name)
                   )}
                 </span>
-                <span className="hidden max-w-[100px] truncate text-xs font-medium text-ink dark:text-zinc-100 lg:inline">
+                <span className="hidden max-w-[100px] truncate text-xs font-medium text-ink dark:text-zinc-100 xl:inline">
                   {user.name}
                 </span>
                 {user.plan && user.plan !== 'free' && (
@@ -762,7 +762,7 @@ export function Navbar({
                     )}
                   >
                     <Sparkles className="h-3.5 w-3.5 text-sepia" />
-                    <span className="hidden sm:inline">Pricing</span>
+                    <span className="hidden xl:inline">Pricing</span>
                   </button>
                 )}
                 <button
@@ -795,7 +795,7 @@ export function Navbar({
             <button
               type="button"
               onClick={onDevSignIn}
-              className="hidden h-8 touch-manipulation items-center rounded-lg border border-dashed border-ink/20 px-2 text-[10px] font-medium text-ink/50 transition hover:border-ink/40 hover:text-ink dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-500 dark:hover:text-zinc-200 sm:inline-flex"
+              className="hidden h-8 touch-manipulation items-center rounded-lg border border-dashed border-ink/20 px-2 text-[10px] font-medium text-ink/50 transition hover:border-ink/40 hover:text-ink dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-500 dark:hover:text-zinc-200 lg:inline-flex"
               title="Sign in with a local developer account"
             >
               Dev login
@@ -804,7 +804,7 @@ export function Navbar({
         </div>
 
         {/* Mobile controls */}
-        <div className="flex items-center gap-1.5 sm:hidden">
+        <div className="flex items-center gap-1.5 lg:hidden">
           <button
             type="button"
             onClick={() => setLocale(locale === 'hi' ? 'en' : 'hi')}
@@ -883,7 +883,7 @@ export function Navbar({
       {mobileOpen &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed inset-0 z-[100] sm:hidden">
+          <div className="fixed inset-0 z-[100] lg:hidden">
             {/* Backdrop */}
             <div
               className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
@@ -891,7 +891,7 @@ export function Navbar({
               aria-hidden
             />
             {/* Slide-over Aside */}
-            <aside className="fixed inset-y-0 left-0 z-[101] flex h-[100dvh] w-[85%] max-w-xs flex-col border-r border-ink/10 bg-[#f6f1e7] shadow-2xl dark:border-zinc-800 dark:bg-[#0c0c0e]">
+            <aside className="fixed inset-y-0 left-0 z-[101] flex h-[100dvh] w-[85%] max-w-xs sm:max-w-sm flex-col border-r border-ink/10 bg-[#f6f1e7] shadow-2xl dark:border-zinc-800 dark:bg-[#0c0c0e]">
               <div className="flex items-center justify-between border-b border-ink/10 px-4 py-3 dark:border-zinc-800">
                 <div className="flex items-center gap-2.5">
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-ink/5 bg-ink/5 text-ink dark:border-zinc-700/60 dark:bg-zinc-800 dark:text-zinc-100">

@@ -241,7 +241,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
               className={cn(
                 'absolute z-20 flex h-6 w-6 items-center justify-center rounded-full border border-ink/15 bg-parchment text-ink shadow-md transition dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 touch-manipulation',
                 'after:absolute after:-inset-2.5 after:content-[\'\']',
-                'opacity-90 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 group-focus-within:opacity-100',
+                'opacity-90 lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100 group-focus-within:opacity-100',
                 (selected || openMenu === side) && '!opacity-100 scale-105',
                 SIDE_BUTTON[side],
               )}
