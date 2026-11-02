@@ -26,6 +26,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { useLocale } from '../../hooks/useLocale';
 import {
   layoutFamilyTree,
+  resolveOverlappingPositions,
   computeBirthOrderMap,
   buildCoupleFamilyPaths,
   buildSingleParentPaths,
@@ -123,9 +124,9 @@ export function FamilyTreeCanvas({
       return persons.map((person) => ({
         id: person.id,
         type: 'person' as const,
-        position: {
-          x: person.positionX ?? positions[person.id]?.x ?? 0,
-          y: person.positionY ?? positions[person.id]?.y ?? 0,
+        position: positions[person.id] ?? {
+          x: person.positionX ?? 0,
+          y: person.positionY ?? 0,
         },
         data: {
           person,
@@ -202,6 +203,55 @@ export function FamilyTreeCanvas({
         );
 
       const coupleFamilies = new Map<string, CoupleFamily>();
+      const parentToCoupleKeys = new Map<string, string[]>();
+
+      const registerCouple = (idA: string, idB: string) => {
+        const posA = positions[idA];
+        const posB = positions[idB];
+        if (!posA || !posB || Math.abs(posA.y - posB.y) > 120) return;
+        const leftP = posA.x <= posB.x ? idA : idB;
+        const rightP = posA.x <= posB.x ? idB : idA;
+        const coupleKey = `${leftP}:${rightP}`;
+        if (!coupleFamilies.has(coupleKey)) {
+          coupleFamilies.set(coupleKey, {
+            leftParentId: leftP,
+            rightParentId: rightP,
+            children: [],
+            childRels: new Map(),
+          });
+        }
+        for (const parentId of [leftP, rightP]) {
+          const keys = parentToCoupleKeys.get(parentId) ?? [];
+          if (!keys.includes(coupleKey)) {
+            keys.push(coupleKey);
+            parentToCoupleKeys.set(parentId, keys);
+          }
+        }
+      };
+
+      for (const r of validRels) {
+        if (r.type === 'spouse') {
+          registerCouple(r.fromPersonId, r.toPersonId);
+        }
+      }
+
+      const addChildToFamily = (
+        family: CoupleFamily,
+        childId: string,
+        rels: Relationship[],
+      ) => {
+        const childPerson = persons.find((p) => p.id === childId);
+        if (childPerson && !family.children.some((c) => c.id === childId)) {
+          family.children.push(childPerson);
+        }
+        const leftRel = rels.find(
+          (r) => r.fromPersonId === family.leftParentId,
+        );
+        const rightRel = rels.find(
+          (r) => r.fromPersonId === family.rightParentId,
+        );
+        family.childRels.set(childId, { leftRel, rightRel });
+      };
 
       for (const [childId, rels] of parentRelsByChild) {
         if (rels.length >= 2) {
@@ -224,28 +274,16 @@ export function FamilyTreeCanvas({
             if (posA && posB && Math.abs(posA.y - posB.y) <= 120) {
               const leftP = posA.x <= posB.x ? pA : pB;
               const rightP = posA.x <= posB.x ? pB : pA;
-              const coupleKey = `${leftP}:${rightP}`;
-
-              let family = coupleFamilies.get(coupleKey);
-              if (!family) {
-                family = {
-                  leftParentId: leftP,
-                  rightParentId: rightP,
-                  children: [],
-                  childRels: new Map(),
-                };
-                coupleFamilies.set(coupleKey, family);
-              }
-
-              const childPerson = persons.find((p) => p.id === childId);
-              if (childPerson && !family.children.some((c) => c.id === childId)) {
-                family.children.push(childPerson);
-              }
-
-              const leftRel = rels.find((r) => r.fromPersonId === leftP);
-              const rightRel = rels.find((r) => r.fromPersonId === rightP);
-              family.childRels.set(childId, { leftRel, rightRel });
+              const family = coupleFamilies.get(`${leftP}:${rightP}`);
+              if (family) addChildToFamily(family, childId, rels);
             }
+          }
+        } else if (rels.length === 1) {
+          const parentId = rels[0].fromPersonId;
+          const coupleKeys = parentToCoupleKeys.get(parentId);
+          if (coupleKeys && coupleKeys.length > 0) {
+            const family = coupleFamilies.get(coupleKeys[0]);
+            if (family) addChildToFamily(family, childId, rels);
           }
         }
       }
@@ -478,16 +516,17 @@ export function FamilyTreeCanvas({
   );
 
   useEffect(() => {
-    const positions = layoutFamilyTree(persons, relationships);
-    const actualPositions: Record<string, { x: number; y: number }> = {};
+    const layoutPositions = layoutFamilyTree(persons, relationships);
+    const rawPositions: Record<string, { x: number; y: number }> = {};
     for (const person of persons) {
-      actualPositions[person.id] = {
-        x: person.positionX ?? positions[person.id]?.x ?? 0,
-        y: person.positionY ?? positions[person.id]?.y ?? 0,
+      rawPositions[person.id] = {
+        x: person.positionX ?? layoutPositions[person.id]?.x ?? 0,
+        y: person.positionY ?? layoutPositions[person.id]?.y ?? 0,
       };
     }
+    const actualPositions = resolveOverlappingPositions(rawPositions, persons);
     livePositionsRef.current = actualPositions;
-    setNodes(buildNodes(positions));
+    setNodes(buildNodes(actualPositions));
     setEdges(buildEdges(actualPositions));
   }, [buildNodes, buildEdges, persons, relationships, setNodes, setEdges]);
 
@@ -497,17 +536,21 @@ export function FamilyTreeCanvas({
     if (autoAlignSignal === 0) return;
 
     const currentPersons = nodesRef.current.map((node) => node.data.person);
-    const positions = layoutFamilyTree(currentPersons, relationships);
+    const layoutPositions = layoutFamilyTree(currentPersons, relationships);
+    const actualPositions = resolveOverlappingPositions(
+      layoutPositions,
+      currentPersons,
+    );
 
-    livePositionsRef.current = positions;
+    livePositionsRef.current = actualPositions;
     setNodes((current) =>
       current.map((node) => ({
         ...node,
-        position: positions[node.id] ?? node.position,
+        position: actualPositions[node.id] ?? node.position,
       })),
     );
-    setEdges(buildEdges(positions));
-    onPositionsChange?.(positions);
+    setEdges(buildEdges(actualPositions));
+    onPositionsChange?.(actualPositions);
 
     window.setTimeout(() => {
       flowRef.current?.fitView({ padding: 0.2, duration: 450 });

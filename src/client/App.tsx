@@ -37,6 +37,7 @@ import {
 import {
   NODE_HEIGHT,
   NODE_WIDTH,
+  layoutFamilyTree,
   layoutPersons,
   calculateRelationPosition,
 } from './lib/layout';
@@ -1345,14 +1346,25 @@ export function App() {
 
     const now = new Date().toISOString();
     const draftGender: Person['gender'] = gender ?? 'unknown';
-    const anchorX = anchor.positionX ?? 0;
-    const anchorY = anchor.positionY ?? 0;
+    const currentPositions = layoutFamilyTree(persons, relationships);
+    const positionedPersons = persons.map((p) => ({
+      ...p,
+      positionX: p.positionX ?? currentPositions[p.id]?.x ?? 0,
+      positionY: p.positionY ?? currentPositions[p.id]?.y ?? 0,
+    }));
+    const positionedAnchor = {
+      ...anchor,
+      positionX: anchor.positionX ?? currentPositions[anchor.id]?.x ?? 0,
+      positionY: anchor.positionY ?? currentPositions[anchor.id]?.y ?? 0,
+    };
+    const anchorX = positionedAnchor.positionX ?? 0;
+    const anchorY = positionedAnchor.positionY ?? 0;
 
     const calculatedPos = calculateRelationPosition(
-      anchor,
+      positionedAnchor,
       relation,
       draftGender,
-      persons,
+      positionedPersons,
       relationships,
     );
     const draftX = calculatedPos?.x ?? anchorX;
@@ -3108,22 +3120,28 @@ export function App() {
           ? relation.type
           : 'child';
       const savedPos = proposalPositions[proposal.id];
+      const layoutPositions = layoutFamilyTree(persons, relationships);
+      const positionedPersons = persons.map((p) => ({
+        ...p,
+        positionX: p.positionX ?? layoutPositions[p.id]?.x ?? 0,
+        positionY: p.positionY ?? layoutPositions[p.id]?.y ?? 0,
+      }));
+      const positionedAnchor = anchor
+        ? {
+            ...anchor,
+            positionX: anchor.positionX ?? layoutPositions[anchor.id]?.x ?? 0,
+            positionY: anchor.positionY ?? layoutPositions[anchor.id]?.y ?? 0,
+          }
+        : null;
       let posX: number | null = savedPos?.x ?? null;
       let posY: number | null = savedPos?.y ?? null;
 
-      if (posX == null && typeof payload.positionX === 'number') {
-        posX = payload.positionX;
-      }
-      if (posY == null && typeof payload.positionY === 'number') {
-        posY = payload.positionY;
-      }
-
-      if ((posX == null || posY == null) && anchor) {
+      if ((posX == null || posY == null) && positionedAnchor) {
         const calculated = calculateRelationPosition(
-          anchor,
+          positionedAnchor,
           relType,
           genderOf(payload.gender),
-          persons,
+          positionedPersons,
           relationships,
         );
         if (calculated) {

@@ -407,15 +407,59 @@ export function generateSvg(
           (r.fromPersonId === idB && r.toPersonId === idA)),
     );
 
-  const coupleFamilies = new Map<
-    string,
-    {
-      leftParentId: string;
-      rightParentId: string;
-      children: Person[];
-      childRels: Map<string, { leftRel?: Relationship; rightRel?: Relationship }>;
+  type ExportCoupleFamily = {
+    leftParentId: string;
+    rightParentId: string;
+    children: Person[];
+    childRels: Map<string, { leftRel?: Relationship; rightRel?: Relationship }>;
+  };
+
+  const coupleFamilies = new Map<string, ExportCoupleFamily>();
+  const parentToCoupleKeys = new Map<string, string[]>();
+
+  const registerCouple = (idA: string, idB: string) => {
+    const posA = positions[idA];
+    const posB = positions[idB];
+    if (!posA || !posB || Math.abs(posA.y - posB.y) > 120) return;
+    const leftP = posA.x <= posB.x ? idA : idB;
+    const rightP = posA.x <= posB.x ? idB : idA;
+    const coupleKey = `${leftP}:${rightP}`;
+    if (!coupleFamilies.has(coupleKey)) {
+      coupleFamilies.set(coupleKey, {
+        leftParentId: leftP,
+        rightParentId: rightP,
+        children: [],
+        childRels: new Map(),
+      });
     }
-  >();
+    for (const parentId of [leftP, rightP]) {
+      const keys = parentToCoupleKeys.get(parentId) ?? [];
+      if (!keys.includes(coupleKey)) {
+        keys.push(coupleKey);
+        parentToCoupleKeys.set(parentId, keys);
+      }
+    }
+  };
+
+  for (const r of validEdges) {
+    if (r.type === 'spouse') {
+      registerCouple(r.fromPersonId, r.toPersonId);
+    }
+  }
+
+  const addChildToFamily = (
+    family: ExportCoupleFamily,
+    childId: string,
+    rels: Relationship[],
+  ) => {
+    const childPerson = persons.find((p) => p.id === childId);
+    if (childPerson && !family.children.some((c) => c.id === childId)) {
+      family.children.push(childPerson);
+    }
+    const leftRel = rels.find((r) => r.fromPersonId === family.leftParentId);
+    const rightRel = rels.find((r) => r.fromPersonId === family.rightParentId);
+    family.childRels.set(childId, { leftRel, rightRel });
+  };
 
   for (const [childId, rels] of parentRelsByChild) {
     if (rels.length >= 2) {
@@ -437,25 +481,16 @@ export function generateSvg(
         if (posA && posB && Math.abs(posA.y - posB.y) <= 120) {
           const leftP = posA.x <= posB.x ? pA : pB;
           const rightP = posA.x <= posB.x ? pB : pA;
-          const coupleKey = `${leftP}:${rightP}`;
-          let family = coupleFamilies.get(coupleKey);
-          if (!family) {
-            family = {
-              leftParentId: leftP,
-              rightParentId: rightP,
-              children: [],
-              childRels: new Map(),
-            };
-            coupleFamilies.set(coupleKey, family);
-          }
-          const childPerson = persons.find((p) => p.id === childId);
-          if (childPerson && !family.children.some((c) => c.id === childId)) {
-            family.children.push(childPerson);
-          }
-          const leftRel = rels.find((r) => r.fromPersonId === leftP);
-          const rightRel = rels.find((r) => r.fromPersonId === rightP);
-          family.childRels.set(childId, { leftRel, rightRel });
+          const family = coupleFamilies.get(`${leftP}:${rightP}`);
+          if (family) addChildToFamily(family, childId, rels);
         }
+      }
+    } else if (rels.length === 1) {
+      const parentId = rels[0].fromPersonId;
+      const coupleKeys = parentToCoupleKeys.get(parentId);
+      if (coupleKeys && coupleKeys.length > 0) {
+        const family = coupleFamilies.get(coupleKeys[0]);
+        if (family) addChildToFamily(family, childId, rels);
       }
     }
   }
