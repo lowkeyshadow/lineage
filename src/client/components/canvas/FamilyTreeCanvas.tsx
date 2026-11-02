@@ -490,6 +490,66 @@ export function FamilyTreeCanvas({
         });
       }
 
+      // Precompute unified sibling bus paths for single parents with multiple children
+      const singleParentEdgePaths = new Map<
+        string,
+        {
+          path: string;
+          labelX: number;
+          labelY: number;
+        }
+      >();
+
+      const parentToChildren = new Map<string, Array<{ childId: string; rel: Relationship }>>();
+      for (const r of validRels) {
+        if (r.type === 'parent' && !coupleEdgePaths.has(r.id)) {
+          const list = parentToChildren.get(r.fromPersonId) ?? [];
+          list.push({ childId: r.toPersonId, rel: r });
+          parentToChildren.set(r.fromPersonId, list);
+        }
+      }
+
+      for (const [parentId, childRels] of parentToChildren) {
+        if (childRels.length > 1) {
+          const pPos = positions[parentId];
+          if (!pPos) continue;
+
+          const pX = pPos.x + NODE_WIDTH / 2;
+          const pY = pPos.y + NODE_HEIGHT;
+
+          const childPersons = childRels
+            .map((item) => persons.find((p) => p.id === item.childId))
+            .filter((p): p is Person => p != null)
+            .sort((a, b) => (positions[a.id]?.x ?? 0) - (positions[b.id]?.x ?? 0));
+
+          const childYs = childPersons
+            .map((c) => positions[c.id]?.y)
+            .filter((y): y is number => y != null);
+          const minChildY = childYs.length > 0 ? Math.min(...childYs) : pY + 112;
+          const gapY = Math.max(60, minChildY - pY);
+          const yBus = pY + Math.min(50, gapY * 0.5);
+
+          childRels.forEach(({ childId, rel }) => {
+            const cPos = positions[childId];
+            const cX = (cPos?.x ?? 0) + NODE_WIDTH / 2;
+            const cY = cPos?.y ?? minChildY;
+
+            const waypoints: [number, number][] = [
+              [pX, pY],
+              [pX, yBus],
+              [cX, yBus],
+              [cX, cY],
+            ];
+
+            singleParentEdgePaths.set(rel.id, {
+              path: createSmoothOrthogonalPath(waypoints),
+              labelX: cX,
+              labelY: yBus + (cY - yBus) / 2,
+            });
+          });
+        }
+      }
+
       const edges: FamilyEdgeType[] = [];
 
       for (const relationship of validRels) {
@@ -497,6 +557,28 @@ export function FamilyTreeCanvas({
         if (coupleInfo?.isSuppressed) {
           continue;
         }
+
+        // Suppress redundant direct sibling lines if the two individuals share a parent in the lineage.
+        // The parent branch fork already visually connects them as siblings!
+        if (
+          relationship.type === 'sibling' &&
+          !relationship.isProposed &&
+          !relationship.isProposedRejected &&
+          !relationship.isProposedDeletion
+        ) {
+          const fromParents = validRels
+            .filter((r) => r.type === 'parent' && r.toPersonId === relationship.fromPersonId)
+            .map((r) => r.fromPersonId);
+          const toParents = validRels
+            .filter((r) => r.type === 'parent' && r.toPersonId === relationship.toPersonId)
+            .map((r) => r.fromPersonId);
+          const sharesParent = fromParents.some((p) => toParents.includes(p));
+          if (sharesParent) {
+            continue;
+          }
+        }
+
+        const singleParentInfo = singleParentEdgePaths.get(relationship.id);
 
         const horizontal =
           relationship.type === 'spouse' ||
@@ -529,6 +611,9 @@ export function FamilyTreeCanvas({
         if (coupleInfo) {
           sourceHandle = coupleInfo.sourceHandle;
           targetHandle = coupleInfo.targetHandle;
+        } else if (singleParentInfo) {
+          sourceHandle = 'bottom-source';
+          targetHandle = 'top-target';
         } else if (horizontal) {
           if (Math.abs(dy) > 180) {
             sourceHandle = 'bottom-source';
@@ -564,6 +649,17 @@ export function FamilyTreeCanvas({
           !relationship.isProposedRejected &&
           !relationship.isProposedDeletion
         ) {
+          // If a parent has multiple children, don't spam [PARENT] on every child branch.
+          const siblingsFromSameParent = validRels.filter(
+            (r) => r.type === 'parent' && r.fromPersonId === relationship.fromPersonId,
+          );
+          if (siblingsFromSameParent.length > 1) {
+            const firstRel = siblingsFromSameParent[0];
+            if (firstRel.id !== relationship.id) {
+              showLabel = false;
+            }
+          }
+
           const childParentEdges = validRels.filter(
             (r) => r.type === 'parent' && r.toPersonId === relationship.toPersonId,
           );
@@ -583,6 +679,10 @@ export function FamilyTreeCanvas({
             }
           }
         }
+
+        const customPath = coupleInfo?.path ?? singleParentInfo?.path;
+        const labelX = coupleInfo?.labelX ?? singleParentInfo?.labelX;
+        const labelY = coupleInfo?.labelY ?? singleParentInfo?.labelY;
 
         edges.push({
           id: relationship.id,
@@ -614,9 +714,9 @@ export function FamilyTreeCanvas({
             onDismissProposal,
             onOpenProposal: onOpenRelationshipProposal,
             overheadOffset: isSeparated ? 36 + Math.min(3, interveningCount - 1) * 20 : undefined,
-            customPath: coupleInfo?.path,
-            labelX: coupleInfo?.labelX,
-            labelY: coupleInfo?.labelY,
+            customPath,
+            labelX,
+            labelY,
           },
           selectable: false,
           focusable: false,

@@ -566,19 +566,83 @@ export function generateSvg(
     });
   }
 
+  const singleParentEdgePaths = new Map<string, { path: string }>();
+  const parentToChildren = new Map<string, Array<{ childId: string; rel: Relationship }>>();
+  for (const r of validEdges) {
+    if (r.type === 'parent' && !coupleCustomPaths.has(r.id)) {
+      const list = parentToChildren.get(r.fromPersonId) ?? [];
+      list.push({ childId: r.toPersonId, rel: r });
+      parentToChildren.set(r.fromPersonId, list);
+    }
+  }
+
+  for (const [parentId, childRels] of parentToChildren) {
+    if (childRels.length > 1) {
+      const pPos = positions[parentId];
+      if (!pPos) continue;
+
+      const pX = pPos.x + SVG_NODE_WIDTH / 2;
+      const pY = pPos.y + SVG_NODE_HEIGHT;
+
+      const childPersons = childRels
+        .map((item) => persons.find((p) => p.id === item.childId))
+        .filter((p): p is Person => p != null)
+        .sort((a, b) => (positions[a.id]?.x ?? 0) - (positions[b.id]?.x ?? 0));
+
+      const childYs = childPersons
+        .map((c) => positions[c.id]?.y)
+        .filter((y): y is number => y != null);
+      const minChildY = childYs.length > 0 ? Math.min(...childYs) : pY + 112;
+      const gapY = Math.max(60, minChildY - pY);
+      const yBus = pY + Math.min(50, gapY * 0.5);
+
+      childRels.forEach(({ childId, rel }) => {
+        const cPos = positions[childId];
+        const cX = (cPos?.x ?? 0) + SVG_NODE_WIDTH / 2;
+        const cY = cPos?.y ?? minChildY;
+
+        singleParentEdgePaths.set(rel.id, {
+          path: createSmoothOrthogonalPath([
+            [pX, pY],
+            [pX, yBus],
+            [cX, yBus],
+            [cX, cY],
+          ]),
+        });
+      });
+    }
+  }
+
   const edges: string[] = [];
   for (const relationship of validEdges) {
     const coupleInfo = coupleCustomPaths.get(relationship.id);
     if (coupleInfo?.isSuppressed) continue;
+
+    // Suppress redundant direct sibling lines if the two individuals share a parent in the lineage.
+    if (relationship.type === 'sibling') {
+      const fromParents = validEdges
+        .filter((r) => r.type === 'parent' && r.toPersonId === relationship.fromPersonId)
+        .map((r) => r.fromPersonId);
+      const toParents = validEdges
+        .filter((r) => r.type === 'parent' && r.toPersonId === relationship.toPersonId)
+        .map((r) => r.fromPersonId);
+      const sharesParent = fromParents.some((p) => toParents.includes(p));
+      if (sharesParent) {
+        continue;
+      }
+    }
+
+    const singleParentInfo = singleParentEdgePaths.get(relationship.id);
+    const customInfo = coupleInfo ?? singleParentInfo;
 
     const from = positions[relationship.fromPersonId];
     const to = positions[relationship.toPersonId];
     if (!from || !to) continue;
     const stroke = '#a08c6b';
 
-    if (coupleInfo?.path) {
+    if (customInfo?.path) {
       edges.push(
-        `<path d="${coupleInfo.path}" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" />`,
+        `<path d="${customInfo.path}" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" />`,
       );
     } else if (relationship.type === 'spouse') {
       const y = Math.max(from.y, to.y) + SVG_PORTRAIT_HEIGHT / 2;
