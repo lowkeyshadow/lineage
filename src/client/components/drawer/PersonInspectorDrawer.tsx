@@ -297,7 +297,18 @@ export function PersonInspectorDrawer({
           c.entity === 'person' &&
           (c.action === 'create' || c.entityId === person.id),
       );
-      const payload = (change?.payload ?? {}) as Record<string, unknown>;
+      const rawPayload = change?.payload;
+      const payload =
+        typeof rawPayload === 'string'
+          ? (() => {
+              try {
+                const parsed = JSON.parse(rawPayload);
+                return typeof parsed === 'object' && parsed !== null ? parsed : {};
+              } catch {
+                return {};
+              }
+            })()
+          : (rawPayload ?? {}) as Record<string, unknown>;
 
       const proposedName =
         typeof payload.name === 'string' && payload.name.trim().length > 0
@@ -462,6 +473,7 @@ export function PersonInspectorDrawer({
       birthPlace: draft.birthPlace.trim(),
       deathPlace: draft.deathPlace.trim(),
       bio: draft.bio.trim(),
+      photoKey: draft.photoKey || photoPreview || null,
       birthOrder: hasSiblings ? (draft.birthOrder ?? null) : null,
     };
     setSubmitting(true);
@@ -580,6 +592,7 @@ export function PersonInspectorDrawer({
           birthPlace: draft.birthPlace.trim(),
           deathPlace: draft.deathPlace.trim(),
           bio: draft.bio.trim(),
+          photoKey: draft.photoKey || photoPreview || null,
         },
         turnstileToken ?? undefined,
       );

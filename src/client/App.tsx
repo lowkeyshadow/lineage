@@ -2978,6 +2978,21 @@ export function App() {
 
   const createProposals = [...proposedCreates, ...rejectedCreates];
 
+  const parseChangePayload = (payload: unknown): Record<string, unknown> => {
+    if (!payload) return {};
+    if (typeof payload === 'string') {
+      try {
+        const parsed = JSON.parse(payload);
+        return typeof parsed === 'object' && parsed !== null ? parsed : {};
+      } catch {
+        return {};
+      }
+    }
+    return typeof payload === 'object' && payload !== null
+      ? (payload as Record<string, unknown>)
+      : {};
+  };
+
   const textOrNull = (value: unknown): string | null =>
     typeof value === 'string' && value.length > 0 ? value : null;
   const genderOf = (value: unknown): Person['gender'] =>
@@ -2988,15 +3003,97 @@ export function App() {
   const canvasPersons: Person[] = [
     ...persons.map((person) => {
       const proposal = pendingUpdateByPerson.get(person.id);
-      if (proposal) {
-        return { ...person, hasPendingUpdate: true, pendingProposal: proposal };
-      }
       const rejected = rejectedUpdateByPerson.get(person.id);
-      return rejected
-        ? { ...person, hasRejectedUpdate: true, pendingProposal: rejected }
-        : person;
+      const activeUpdateProposal = proposal ?? rejected;
+      if (activeUpdateProposal) {
+        const change = activeUpdateProposal.changes?.find(
+          (c) =>
+            c.entity === 'person' &&
+            (c.entityId === person.id || c.action === 'update'),
+        );
+        const changePayload = change ? parseChangePayload(change.payload) : {};
+        const proposedPhotoKey =
+          typeof changePayload.photoKey === 'string' &&
+          changePayload.photoKey.trim().length > 0
+            ? changePayload.photoKey.trim()
+            : changePayload.photoKey === null
+              ? null
+              : person.photoKey;
+
+        const proposedName =
+          typeof changePayload.name === 'string' &&
+          changePayload.name.trim().length > 0
+            ? changePayload.name.trim()
+            : person.name;
+
+        const proposedNameAlt =
+          typeof changePayload.nameAlt === 'string'
+            ? textOrNull(changePayload.nameAlt)
+            : person.nameAlt;
+
+        const proposedMaidenName =
+          typeof changePayload.maidenName === 'string'
+            ? textOrNull(changePayload.maidenName)
+            : person.maidenName;
+
+        const proposedMaidenNameAlt =
+          typeof changePayload.maidenNameAlt === 'string'
+            ? textOrNull(changePayload.maidenNameAlt)
+            : person.maidenNameAlt;
+
+        const proposedGender =
+          typeof changePayload.gender === 'string' &&
+          ['male', 'female', 'other', 'unknown'].includes(changePayload.gender)
+            ? (changePayload.gender as Person['gender'])
+            : person.gender;
+
+        const proposedBirthDate =
+          typeof changePayload.birthDate === 'string'
+            ? textOrNull(changePayload.birthDate)
+            : person.birthDate;
+
+        const proposedDeathDate =
+          typeof changePayload.deathDate === 'string'
+            ? textOrNull(changePayload.deathDate)
+            : person.deathDate;
+
+        const proposedBirthPlace =
+          typeof changePayload.birthPlace === 'string'
+            ? textOrNull(changePayload.birthPlace)
+            : person.birthPlace;
+
+        const proposedDeathPlace =
+          typeof changePayload.deathPlace === 'string'
+            ? textOrNull(changePayload.deathPlace)
+            : person.deathPlace;
+
+        const proposedBio =
+          typeof changePayload.bio === 'string'
+            ? textOrNull(changePayload.bio)
+            : person.bio;
+
+        return {
+          ...person,
+          name: proposedName,
+          nameAlt: proposedNameAlt,
+          maidenName: proposedMaidenName,
+          maidenNameAlt: proposedMaidenNameAlt,
+          gender: proposedGender,
+          birthDate: proposedBirthDate,
+          deathDate: proposedDeathDate,
+          birthPlace: proposedBirthPlace,
+          deathPlace: proposedDeathPlace,
+          bio: proposedBio,
+          photoKey: proposedPhotoKey,
+          hasPendingUpdate: Boolean(proposal),
+          hasRejectedUpdate: Boolean(rejected),
+          pendingProposal: activeUpdateProposal,
+        };
+      }
+      return person;
     }),
-    ...createProposals.map(({ proposal, payload }) => {
+    ...createProposals.map(({ proposal, payload: rawPayload }) => {
+      const payload = parseChangePayload(rawPayload);
       const isRejected = proposal.status === 'rejected';
       const relation = payload.relation;
       const anchorId =
@@ -3040,7 +3137,7 @@ export function App() {
         name:
           typeof payload.name === 'string' &&
           payload.name.trim().length > 0
-            ? payload.name
+            ? payload.name.trim()
             : 'New Person',
         maidenName: textOrNull(payload.maidenName),
         nameAlt: textOrNull(payload.nameAlt),

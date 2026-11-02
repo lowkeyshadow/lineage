@@ -3,7 +3,7 @@ import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { Plus, UserRound, X } from 'lucide-react';
 import type { Person, Proposal, RelationKind } from '../../lib/types';
 import type { PersonBirthOrderInfo } from '../../lib/layout';
-import { cn, initials, lifeSpan, personImage } from '../../lib/utils';
+import { cn, getPhotoUrl, initials, lifeSpan, personImage } from '../../lib/utils';
 import { useLocale } from '../../hooks/useLocale';
 
 export interface PersonNodeData extends Record<string, unknown> {
@@ -102,7 +102,39 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
     onOpenPerson,
     onDismissProposal,
   } = data;
-  const image = personImage(person);
+  const resolvePhoto = (): string | null => {
+    if (person.photoKey) {
+      const url = getPhotoUrl(person.photoKey);
+      if (url) return url;
+    }
+    const prop = pendingProposal ?? (person.pendingProposal as Proposal | undefined);
+    if (prop?.changes) {
+      const change = prop.changes.find(
+        (c) =>
+          c.entity === 'person' &&
+          (c.action === 'create' || c.action === 'update' || c.entityId === person.id),
+      );
+      if (change?.payload) {
+        const payload =
+          typeof change.payload === 'string'
+            ? (() => {
+                try {
+                  const p = JSON.parse(change.payload);
+                  return typeof p === 'object' && p !== null ? p : {};
+                } catch {
+                  return {};
+                }
+              })()
+            : (change.payload as Record<string, unknown>);
+        if (typeof payload.photoKey === 'string' && payload.photoKey.trim().length > 0) {
+          const url = getPhotoUrl(payload.photoKey.trim());
+          if (url) return url;
+        }
+      }
+    }
+    return personImage(person);
+  };
+  const image = resolvePhoto();
   const isDeceased = Boolean(person.deathDate);
   const isAltActive = isHindi || nameDisplayMode === 'secondary';
   const displayName =

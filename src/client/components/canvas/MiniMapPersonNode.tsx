@@ -1,7 +1,8 @@
 import { memo, type MouseEvent as ReactMouseEvent } from 'react';
 import { useStore, type MiniMapNodeProps } from '@xyflow/react';
-import { personImage } from '../../lib/utils';
+import { getPhotoUrl, personImage } from '../../lib/utils';
 import { useTheme } from '../../hooks/useTheme';
+import type { Proposal } from '../../lib/types';
 import type { PersonNode, PersonNodeData } from './PortraitPersonNode';
 
 const NEUTRAL_STROKE_LIGHT = 'rgba(27, 26, 23, 0.12)';
@@ -132,7 +133,39 @@ export const MiniMapPersonNode = memo(function MiniMapPersonNode({
   const shoulderW = headR * 2.4;
   const shoulderBottom = portraitY + portraitH * 0.94;
 
-  const image = personImage(person);
+  const resolvePhoto = (): string | null => {
+    if (person.photoKey) {
+      const url = getPhotoUrl(person.photoKey);
+      if (url) return url;
+    }
+    const prop = (person.pendingProposal as Proposal | undefined);
+    if (prop?.changes) {
+      const change = prop.changes.find(
+        (c) =>
+          c.entity === 'person' &&
+          (c.action === 'create' || c.action === 'update' || c.entityId === person.id),
+      );
+      if (change?.payload) {
+        const payload =
+          typeof change.payload === 'string'
+            ? (() => {
+                try {
+                  const p = JSON.parse(change.payload);
+                  return typeof p === 'object' && p !== null ? p : {};
+                } catch {
+                  return {};
+                }
+              })()
+            : (change.payload as Record<string, unknown>);
+        if (typeof payload.photoKey === 'string' && payload.photoKey.trim().length > 0) {
+          const url = getPhotoUrl(payload.photoKey.trim());
+          if (url) return url;
+        }
+      }
+    }
+    return personImage(person);
+  };
+  const image = resolvePhoto();
   const clipId = `mm-clip-${id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
   const dotR = Math.max(width * 0.045, 5);

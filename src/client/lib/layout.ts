@@ -78,6 +78,39 @@ export function computeGenerations(
   return generation;
 }
 
+export function isFemale(person: Person | undefined): boolean {
+  if (!person) return false;
+  if (person.gender === 'female') return true;
+  if (person.maidenName && person.maidenName.trim().length > 0) return true;
+  return false;
+}
+
+export function isMale(person: Person | undefined): boolean {
+  if (!person) return false;
+  return person.gender === 'male';
+}
+
+export function orderCoupleNodes(
+  nodes: string[],
+  personById: Map<string, Person>,
+): string[] {
+  return [...nodes].sort((a, b) => {
+    const pA = personById.get(a);
+    const pB = personById.get(b);
+    const aMale = isMale(pA);
+    const bMale = isMale(pB);
+    const aFemale = isFemale(pA);
+    const bFemale = isFemale(pB);
+
+    // Husband / male comes first (left), Wife / female comes second (right)
+    if (aMale && !bMale) return -1;
+    if (bMale && !aMale) return 1;
+    if (!aFemale && bFemale) return -1;
+    if (!bFemale && aFemale) return 1;
+    return 0;
+  });
+}
+
 function layoutConnectedComponent(
   persons: Person[],
   relationships: Relationship[],
@@ -203,50 +236,16 @@ function layoutConnectedComponent(
     const visited = new Set<string>();
 
     const appendClusterWithSpouses = (cluster: string[]) => {
-      if (cluster.length <= 1) {
-        for (const m of cluster) {
-          ordered.push(m);
-          for (const sp of spousesOf.get(m) ?? []) {
-            if (generation.get(sp) === l && !visited.has(sp)) {
-              ordered.push(sp);
-              visited.add(sp);
-            }
+      for (const m of cluster) {
+        const unplacedSpouses = [...(spousesOf.get(m) ?? [])].filter(
+          (sp) => generation.get(sp) === l && !visited.has(sp),
+        );
+        const group = orderCoupleNodes([m, ...unplacedSpouses], personById);
+        for (const id of group) {
+          if (!ordered.includes(id)) {
+            ordered.push(id);
           }
-        }
-        return;
-      }
-
-      // Leftmost sibling spouses placed before S1 so they stay on outer boundary
-      const s1 = cluster[0];
-      for (const sp of spousesOf.get(s1) ?? []) {
-        if (generation.get(sp) === l && !visited.has(sp)) {
-          ordered.push(sp);
-          visited.add(sp);
-        }
-      }
-
-      // Sibling nodes S1..Sn-1
-      for (let idx = 0; idx < cluster.length - 1; idx += 1) {
-        const m = cluster[idx];
-        ordered.push(m);
-        if (idx > 0) {
-          // Interior sibling spouses
-          for (const sp of spousesOf.get(m) ?? []) {
-            if (generation.get(sp) === l && !visited.has(sp)) {
-              ordered.push(sp);
-              visited.add(sp);
-            }
-          }
-        }
-      }
-
-      // Rightmost sibling Sn and its spouses placed after Sn
-      const sn = cluster[cluster.length - 1];
-      ordered.push(sn);
-      for (const sp of spousesOf.get(sn) ?? []) {
-        if (generation.get(sp) === l && !visited.has(sp)) {
-          ordered.push(sp);
-          visited.add(sp);
+          visited.add(id);
         }
       }
     };
@@ -388,10 +387,18 @@ function layoutConnectedComponent(
         }
 
         if (placedSpouse) {
-          const spX = posX.get(placedSpouse)!;
-          const idealX = Math.max(curX, spX + step);
-          posX.set(id, idealX);
-          curX = idealX + step;
+          const [hId, wId] = orderCoupleNodes([id, placedSpouse], personById);
+          if (id === wId) {
+            const spX = posX.get(placedSpouse)!;
+            const idealX = Math.max(curX, spX + step);
+            posX.set(id, idealX);
+            curX = idealX + step;
+          } else {
+            const spX = posX.get(placedSpouse)!;
+            posX.set(id, spX);
+            posX.set(placedSpouse, spX + step);
+            curX = spX + step * 2;
+          }
         } else {
           posX.set(id, curX);
           curX += step;
@@ -423,15 +430,12 @@ function layoutConnectedComponent(
         if (spouse) {
           const coupleWidth = width * 2 + nodeSep;
           const leftX = childrenCenter - coupleWidth / 2;
-          const pX = posX.get(parentId) ?? 0;
-          const sX = posX.get(spouse) ?? 0;
-          if (pX < sX) {
-            posX.set(parentId, leftX);
-            posX.set(spouse, leftX + step);
-          } else {
-            posX.set(spouse, leftX);
-            posX.set(parentId, leftX + step);
-          }
+          const [husbandId, wifeId] = orderCoupleNodes(
+            [parentId, spouse],
+            personById,
+          );
+          posX.set(husbandId, leftX);
+          posX.set(wifeId, leftX + step);
         } else {
           posX.set(parentId, childrenCenter - width / 2);
         }
@@ -463,7 +467,15 @@ function layoutConnectedComponent(
   for (let pass = 0; pass < 3; pass += 1) {
     for (let l = 0; l <= maxGen; l += 1) {
       const nodes = orderedByGen.get(l) ?? [];
-      nodes.sort((a, b) => (posX.get(a) ?? 0) - (posX.get(b) ?? 0));
+      nodes.sort((a, b) => {
+        const diff = (posX.get(a) ?? 0) - (posX.get(b) ?? 0);
+        if (Math.abs(diff) > 0.01) return diff;
+        const pA = personById.get(a);
+        const pB = personById.get(b);
+        if (isMale(pA) && isFemale(pB)) return -1;
+        if (isFemale(pA) && isMale(pB)) return 1;
+        return 0;
+      });
       for (let i = 1; i < nodes.length; i += 1) {
         const prevId = nodes[i - 1];
         const currId = nodes[i];
@@ -482,6 +494,22 @@ function layoutConnectedComponent(
             shiftSubtree(nId, shift, shiftedInSweep);
           }
         }
+      }
+    }
+  }
+
+  // Final invariant check: Guarantee wife is always to the right of husband
+  for (const r of validEdges) {
+    if (r.type === 'spouse') {
+      const [hId, wId] = orderCoupleNodes(
+        [r.fromPersonId, r.toPersonId],
+        personById,
+      );
+      const hX = posX.get(hId);
+      const wX = posX.get(wId);
+      if (hX !== undefined && wX !== undefined && wX < hX) {
+        posX.set(hId, wX);
+        posX.set(wId, hX);
       }
     }
   }
@@ -954,22 +982,38 @@ export function calculateRelationPosition(
         (p) => Math.abs(p.positionX! - rightCandidate) < 200,
       );
 
-      const closerCandidate =
-        Math.abs(leftCandidate - anchorX) < Math.abs(rightCandidate - anchorX)
-          ? leftCandidate
-          : rightCandidate;
-      const fartherCandidate =
-        closerCandidate === leftCandidate ? rightCandidate : leftCandidate;
-      const isCloserOccupied =
-        closerCandidate === leftCandidate ? isLeftOccupied : isRightOccupied;
-      const isFartherOccupied =
-        closerCandidate === leftCandidate ? isRightOccupied : isLeftOccupied;
+      let preferredCandidate: number;
+      let alternateCandidate: number;
+
+      if (gender === 'female' || isMale(refParent)) {
+        // Mother / Wife on right of Father
+        preferredCandidate = rightCandidate;
+        alternateCandidate = leftCandidate;
+      } else if (gender === 'male' || isFemale(refParent)) {
+        // Father / Husband on left of Mother
+        preferredCandidate = leftCandidate;
+        alternateCandidate = rightCandidate;
+      } else {
+        preferredCandidate =
+          Math.abs(leftCandidate - anchorX) < Math.abs(rightCandidate - anchorX)
+            ? leftCandidate
+            : rightCandidate;
+        alternateCandidate =
+          preferredCandidate === leftCandidate ? rightCandidate : leftCandidate;
+      }
+
+      const isPreferredOccupied = parentRowNodes.some(
+        (p) => Math.abs(p.positionX! - preferredCandidate) < 200,
+      );
+      const isAlternateOccupied = parentRowNodes.some(
+        (p) => Math.abs(p.positionX! - alternateCandidate) < 200,
+      );
 
       let targetX: number;
-      if (!isCloserOccupied) {
-        targetX = closerCandidate;
-      } else if (!isFartherOccupied) {
-        targetX = fartherCandidate;
+      if (!isPreferredOccupied) {
+        targetX = preferredCandidate;
+      } else if (!isAlternateOccupied) {
+        targetX = alternateCandidate;
       } else {
         const maxX = Math.max(...parentRowNodes.map((p) => p.positionX!));
         targetX = maxX + stepX;
@@ -1065,12 +1109,20 @@ export function calculateRelationPosition(
       (p) => Math.abs(p.positionX! - rightCandidate) < 200,
     );
 
-    if (!isRightOccupied) {
-      return { x: rightCandidate, y: anchorY };
+    // Wife is always on the right of the husband
+    const preferRight =
+      gender === 'female' ||
+      isMale(anchor) ||
+      (!isFemale(anchor) && gender !== 'male');
+
+    if (preferRight) {
+      if (!isRightOccupied) return { x: rightCandidate, y: anchorY };
+      if (!isLeftOccupied) return { x: leftCandidate, y: anchorY };
+    } else {
+      if (!isLeftOccupied) return { x: leftCandidate, y: anchorY };
+      if (!isRightOccupied) return { x: rightCandidate, y: anchorY };
     }
-    if (!isLeftOccupied) {
-      return { x: leftCandidate, y: anchorY };
-    }
+
     const maxX = Math.max(...rowNodes.map((p) => p.positionX!), anchorX);
     return { x: maxX + stepX, y: anchorY };
   }
