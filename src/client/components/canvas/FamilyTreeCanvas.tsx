@@ -28,9 +28,7 @@ import {
   layoutFamilyTree,
   resolveOverlappingPositions,
   computeBirthOrderMap,
-  buildCoupleFamilyPaths,
-  buildSingleParentPaths,
-  type FamilyPathInfo,
+  buildAllFamilyEdgePaths,
   NODE_WIDTH,
   NODE_HEIGHT,
 } from '../../lib/layout';
@@ -179,148 +177,19 @@ export function FamilyTreeCanvas({
         (r) => personIds.has(r.fromPersonId) && personIds.has(r.toPersonId),
       );
 
-      // Detect married couples (spouses) sharing children to route unified family lines
-      const parentRelsByChild = new Map<string, Relationship[]>();
-      for (const r of validRels) {
-        if (r.type === 'parent') {
-          const list = parentRelsByChild.get(r.toPersonId) ?? [];
-          list.push(r);
-          parentRelsByChild.set(r.toPersonId, list);
-        }
-      }
-
-      interface CoupleFamily {
-        leftParentId: string;
-        rightParentId: string;
-        children: Person[];
-        childRels: Map<string, { leftRel?: Relationship; rightRel?: Relationship }>;
-      }
-
-      const isSpousePair = (idA: string, idB: string) =>
-        validRels.some(
-          (r) =>
-            r.type === 'spouse' &&
-            ((r.fromPersonId === idA && r.toPersonId === idB) ||
-              (r.fromPersonId === idB && r.toPersonId === idA)),
-        );
-
-      const coupleFamilies = new Map<string, CoupleFamily>();
-
-      const registerCouple = (idA: string, idB: string) => {
-        const posA = positions[idA];
-        const posB = positions[idB];
-        if (!posA || !posB || Math.abs(posA.y - posB.y) > 120) return;
-        const leftP = posA.x <= posB.x ? idA : idB;
-        const rightP = posA.x <= posB.x ? idB : idA;
-        const coupleKey = `${leftP}:${rightP}`;
-        if (!coupleFamilies.has(coupleKey)) {
-          coupleFamilies.set(coupleKey, {
-            leftParentId: leftP,
-            rightParentId: rightP,
-            children: [],
-            childRels: new Map(),
-          });
-        }
-      };
-
-      for (const r of validRels) {
-        if (r.type === 'spouse') {
-          registerCouple(r.fromPersonId, r.toPersonId);
-        }
-      }
-
-      const addChildToFamily = (
-        family: CoupleFamily,
-        childId: string,
-        rels: Relationship[],
-      ) => {
-        const childPerson = persons.find((p) => p.id === childId);
-        if (childPerson && !family.children.some((c) => c.id === childId)) {
-          family.children.push(childPerson);
-        }
-        const leftRel = rels.find(
-          (r) => r.fromPersonId === family.leftParentId,
-        );
-        const rightRel = rels.find(
-          (r) => r.fromPersonId === family.rightParentId,
-        );
-        family.childRels.set(childId, { leftRel, rightRel });
-      };
-
-      for (const [childId, rels] of parentRelsByChild) {
-        if (rels.length >= 2) {
-          const pIds = rels.map((r) => r.fromPersonId);
-          let foundSpousePair: [string, string] | null = null;
-          for (let i = 0; i < pIds.length; i += 1) {
-            for (let j = i + 1; j < pIds.length; j += 1) {
-              if (isSpousePair(pIds[i], pIds[j])) {
-                foundSpousePair = [pIds[i], pIds[j]];
-                break;
-              }
-            }
-            if (foundSpousePair) break;
-          }
-
-          if (foundSpousePair) {
-            const [pA, pB] = foundSpousePair;
-            const posA = positions[pA];
-            const posB = positions[pB];
-            if (posA && posB && Math.abs(posA.y - posB.y) <= 120) {
-              const leftP = posA.x <= posB.x ? pA : pB;
-              const rightP = posA.x <= posB.x ? pB : pA;
-              const family = coupleFamilies.get(`${leftP}:${rightP}`);
-              if (family) addChildToFamily(family, childId, rels);
-            }
-          }
-        }
-      }
-
-      // Precompute custom paths for couple family edges
-      const coupleEdgePaths = new Map<string, FamilyPathInfo>();
-      for (const [, family] of coupleFamilies) {
-        const familyPaths = buildCoupleFamilyPaths(
-          positions,
-          NODE_WIDTH,
-          NODE_HEIGHT,
-          family,
-        );
-        for (const [relationshipId, info] of familyPaths) {
-          coupleEdgePaths.set(relationshipId, info);
-        }
-      }
-
-      // Precompute unified bus paths for single parents
-      const singleParentEdgePaths = new Map<string, FamilyPathInfo>();
-      const parentToChildren = new Map<
-        string,
-        Array<{ childId: string; rel: Relationship }>
-      >();
-      for (const r of validRels) {
-        if (r.type === 'parent' && !coupleEdgePaths.has(r.id)) {
-          const list = parentToChildren.get(r.fromPersonId) ?? [];
-          list.push({ childId: r.toPersonId, rel: r });
-          parentToChildren.set(r.fromPersonId, list);
-        }
-      }
-
-      for (const [parentId, children] of parentToChildren) {
-        const familyPaths = buildSingleParentPaths(
-          positions,
-          NODE_WIDTH,
-          NODE_HEIGHT,
-          { parentId, children },
-        );
-        for (const [relationshipId, info] of familyPaths) {
-          singleParentEdgePaths.set(relationshipId, info);
-        }
-      }
+      const familyEdgePaths = buildAllFamilyEdgePaths(
+        positions,
+        persons,
+        validRels,
+        NODE_WIDTH,
+        NODE_HEIGHT,
+      );
 
       const edges: FamilyEdgeType[] = [];
 
       for (const relationship of validRels) {
-        const coupleInfo = coupleEdgePaths.get(relationship.id);
-        const singleParentInfo = singleParentEdgePaths.get(relationship.id);
-        if (coupleInfo?.isSuppressed || singleParentInfo?.isSuppressed) {
+        const familyInfo = familyEdgePaths.get(relationship.id);
+        if (familyInfo?.isSuppressed) {
           continue;
         }
 
@@ -372,12 +241,9 @@ export function FamilyTreeCanvas({
         let sourceHandle: string;
         let targetHandle: string;
 
-        if (coupleInfo) {
-          sourceHandle = coupleInfo.sourceHandle;
-          targetHandle = coupleInfo.targetHandle;
-        } else if (singleParentInfo) {
-          sourceHandle = 'bottom-source';
-          targetHandle = 'top-target';
+        if (familyInfo) {
+          sourceHandle = familyInfo.sourceHandle;
+          targetHandle = familyInfo.targetHandle;
         } else if (horizontal) {
           if (Math.abs(dy) > 180) {
             sourceHandle = 'bottom-source';
@@ -444,9 +310,9 @@ export function FamilyTreeCanvas({
           }
         }
 
-        const customPath = coupleInfo?.path ?? singleParentInfo?.path;
-        let labelX = coupleInfo?.labelX ?? singleParentInfo?.labelX;
-        let labelY = coupleInfo?.labelY ?? singleParentInfo?.labelY;
+        const customPath = familyInfo?.path;
+        let labelX = familyInfo?.labelX;
+        let labelY = familyInfo?.labelY;
 
         if (labelX == null || labelY == null) {
           const fromPos = positions[relationship.fromPersonId] ?? { x: 0, y: 0 };

@@ -1,10 +1,5 @@
 import JSZip from 'jszip';
-import {
-  layoutFamilyTree,
-  buildCoupleFamilyPaths,
-  buildSingleParentPaths,
-  type FamilyPathInfo,
-} from './layout';
+import { layoutFamilyTree, buildAllFamilyEdgePaths } from './layout';
 import type { Lineage, Person, Relationship } from './types';
 import { getPhotoUrl } from './utils';
 
@@ -389,155 +384,18 @@ export function generateSvg(
 
   const width = Math.round(maxX + 64);
   const height = Math.round(maxY + 64);
-  // Pre-detect married couples sharing children to route unified family lines
-  const parentRelsByChild = new Map<string, Relationship[]>();
-  for (const r of validEdges) {
-    if (r.type === 'parent') {
-      const list = parentRelsByChild.get(r.toPersonId) ?? [];
-      list.push(r);
-      parentRelsByChild.set(r.toPersonId, list);
-    }
-  }
-
-  const isSpousePair = (idA: string, idB: string) =>
-    validEdges.some(
-      (r) =>
-        r.type === 'spouse' &&
-        ((r.fromPersonId === idA && r.toPersonId === idB) ||
-          (r.fromPersonId === idB && r.toPersonId === idA)),
-    );
-
-  type ExportCoupleFamily = {
-    leftParentId: string;
-    rightParentId: string;
-    children: Person[];
-    childRels: Map<string, { leftRel?: Relationship; rightRel?: Relationship }>;
-  };
-
-  const coupleFamilies = new Map<string, ExportCoupleFamily>();
-  const parentToCoupleKeys = new Map<string, string[]>();
-
-  const registerCouple = (idA: string, idB: string) => {
-    const posA = positions[idA];
-    const posB = positions[idB];
-    if (!posA || !posB || Math.abs(posA.y - posB.y) > 120) return;
-    const leftP = posA.x <= posB.x ? idA : idB;
-    const rightP = posA.x <= posB.x ? idB : idA;
-    const coupleKey = `${leftP}:${rightP}`;
-    if (!coupleFamilies.has(coupleKey)) {
-      coupleFamilies.set(coupleKey, {
-        leftParentId: leftP,
-        rightParentId: rightP,
-        children: [],
-        childRels: new Map(),
-      });
-    }
-    for (const parentId of [leftP, rightP]) {
-      const keys = parentToCoupleKeys.get(parentId) ?? [];
-      if (!keys.includes(coupleKey)) {
-        keys.push(coupleKey);
-        parentToCoupleKeys.set(parentId, keys);
-      }
-    }
-  };
-
-  for (const r of validEdges) {
-    if (r.type === 'spouse') {
-      registerCouple(r.fromPersonId, r.toPersonId);
-    }
-  }
-
-  const addChildToFamily = (
-    family: ExportCoupleFamily,
-    childId: string,
-    rels: Relationship[],
-  ) => {
-    const childPerson = persons.find((p) => p.id === childId);
-    if (childPerson && !family.children.some((c) => c.id === childId)) {
-      family.children.push(childPerson);
-    }
-    const leftRel = rels.find((r) => r.fromPersonId === family.leftParentId);
-    const rightRel = rels.find((r) => r.fromPersonId === family.rightParentId);
-    family.childRels.set(childId, { leftRel, rightRel });
-  };
-
-  for (const [childId, rels] of parentRelsByChild) {
-    if (rels.length >= 2) {
-      const pIds = rels.map((r) => r.fromPersonId);
-      let foundPair: [string, string] | null = null;
-      for (let i = 0; i < pIds.length; i += 1) {
-        for (let j = i + 1; j < pIds.length; j += 1) {
-          if (isSpousePair(pIds[i], pIds[j])) {
-            foundPair = [pIds[i], pIds[j]];
-            break;
-          }
-        }
-        if (foundPair) break;
-      }
-      if (foundPair) {
-        const [pA, pB] = foundPair;
-        const posA = positions[pA];
-        const posB = positions[pB];
-        if (posA && posB && Math.abs(posA.y - posB.y) <= 120) {
-          const leftP = posA.x <= posB.x ? pA : pB;
-          const rightP = posA.x <= posB.x ? pB : pA;
-          const family = coupleFamilies.get(`${leftP}:${rightP}`);
-          if (family) addChildToFamily(family, childId, rels);
-        }
-      }
-    } else if (rels.length === 1) {
-      const parentId = rels[0].fromPersonId;
-      const coupleKeys = parentToCoupleKeys.get(parentId);
-      if (coupleKeys && coupleKeys.length > 0) {
-        const family = coupleFamilies.get(coupleKeys[0]);
-        if (family) addChildToFamily(family, childId, rels);
-      }
-    }
-  }
-
-  const coupleCustomPaths = new Map<string, FamilyPathInfo>();
-  for (const [, family] of coupleFamilies) {
-    const familyPaths = buildCoupleFamilyPaths(
-      positions,
-      SVG_NODE_WIDTH,
-      SVG_NODE_HEIGHT,
-      family,
-    );
-    for (const [relationshipId, info] of familyPaths) {
-      coupleCustomPaths.set(relationshipId, info);
-    }
-  }
-
-  const singleParentEdgePaths = new Map<string, FamilyPathInfo>();
-  const parentToChildren = new Map<
-    string,
-    Array<{ childId: string; rel: Relationship }>
-  >();
-  for (const r of validEdges) {
-    if (r.type === 'parent' && !coupleCustomPaths.has(r.id)) {
-      const list = parentToChildren.get(r.fromPersonId) ?? [];
-      list.push({ childId: r.toPersonId, rel: r });
-      parentToChildren.set(r.fromPersonId, list);
-    }
-  }
-
-  for (const [parentId, children] of parentToChildren) {
-    const familyPaths = buildSingleParentPaths(
-      positions,
-      SVG_NODE_WIDTH,
-      SVG_NODE_HEIGHT,
-      { parentId, children },
-    );
-    for (const [relationshipId, info] of familyPaths) {
-      singleParentEdgePaths.set(relationshipId, info);
-    }
-  }
+  const familyEdgePaths = buildAllFamilyEdgePaths(
+    positions,
+    persons,
+    validEdges,
+    SVG_NODE_WIDTH,
+    SVG_NODE_HEIGHT,
+  );
 
   const edges: string[] = [];
   for (const relationship of validEdges) {
-    const coupleInfo = coupleCustomPaths.get(relationship.id);
-    const singleParentInfo = singleParentEdgePaths.get(relationship.id);
-    if (coupleInfo?.isSuppressed || singleParentInfo?.isSuppressed) continue;
+    const customInfo = familyEdgePaths.get(relationship.id);
+    if (customInfo?.isSuppressed) continue;
 
     // Suppress redundant direct sibling lines if the two individuals share a parent in the lineage.
     if (relationship.type === 'sibling') {
@@ -552,8 +410,6 @@ export function generateSvg(
         continue;
       }
     }
-
-    const customInfo = coupleInfo ?? singleParentInfo;
 
     const from = positions[relationship.fromPersonId];
     const to = positions[relationship.toPersonId];

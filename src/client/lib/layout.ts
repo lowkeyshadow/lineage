@@ -307,200 +307,281 @@ function layoutConnectedComponent(
   }
 
   const posX = new Map<string, number>();
-  const step = width + nodeSep;
 
-  // Initial placement for Generation 0
-  const gen0 = orderedByGen.get(0) ?? [];
-  let currentX = marginX;
-  for (const id of gen0) {
-    posX.set(id, currentX);
-    currentX += step;
+  interface FamilyUnit {
+    ids: string[];
   }
 
-  // Top-down placement for Generations 1..maxGen
-  for (let l = 1; l <= maxGen; l += 1) {
-    const nodes = orderedByGen.get(l) ?? [];
-    let curX = marginX;
-    let i = 0;
+  const buildLevelUnits = (level: number, ids: string[]): FamilyUnit[] => {
+    const idSet = new Set(ids);
+    const visited = new Set<string>();
+    const units: FamilyUnit[] = [];
 
-    while (i < nodes.length) {
-      const id = nodes[i];
-      const parents = [...(parentsByChild.get(id) ?? [])];
+    for (const id of ids) {
+      if (visited.has(id) || !personById.has(id)) continue;
 
-      if (parents.length > 0) {
-        const group = [id];
-        let j = i + 1;
-        while (j < nodes.length) {
-          const nextId = nodes[j];
-          const nextParents = parentsByChild.get(nextId) ?? new Set();
-          const isSpouseOfGroup = group.some((m) =>
-            spousesOf.get(m)?.has(nextId),
-          );
-          const sharesParent = parents.some((p) => nextParents.has(p));
-          if (sharesParent || isSpouseOfGroup) {
-            group.push(nextId);
-            j += 1;
-          } else {
-            break;
-          }
+      let spouseId: string | null = null;
+      for (const spouse of spousesOf.get(id) ?? []) {
+        if (
+          spouseId === null &&
+          idSet.has(spouse) &&
+          !visited.has(spouse) &&
+          (generation.get(spouse) ?? 0) === level
+        ) {
+          spouseId = spouse;
         }
+      }
 
-        // Parent center calculation
-        const parentCenters: number[] = [];
-        for (const pid of parents) {
-          const px = posX.get(pid);
-          if (px !== undefined) {
-            const spouse = [...(spousesOf.get(pid) ?? [])].find((sp) =>
-              posX.has(sp),
-            );
-            if (spouse) {
-              const sx = posX.get(spouse)!;
-              parentCenters.push(
-                (Math.min(px, sx) + Math.max(px, sx) + width) / 2,
-              );
-            } else {
-              parentCenters.push(px + width / 2);
-            }
-          }
-        }
-
-        const parentCenter =
-          parentCenters.length > 0
-            ? parentCenters.reduce((a, b) => a + b, 0) / parentCenters.length
-            : curX + (group.length * step - nodeSep) / 2;
-
-        const groupWidth = group.length * width + (group.length - 1) * nodeSep;
-        const groupStartX = Math.max(curX, parentCenter - groupWidth / 2);
-
-        for (let k = 0; k < group.length; k += 1) {
-          posX.set(group[k], groupStartX + k * step);
-        }
-        curX = groupStartX + groupWidth + nodeSep;
-        i = j;
+      if (spouseId) {
+        const ordered = orderCoupleNodes([id, spouseId], personById);
+        visited.add(id);
+        visited.add(spouseId);
+        units.push({ ids: ordered });
       } else {
-        let placedSpouse: string | null = null;
-        for (const sp of spousesOf.get(id) ?? []) {
-          if (posX.has(sp)) {
-            placedSpouse = sp;
-            break;
-          }
-        }
-
-        if (placedSpouse) {
-          const [hId, wId] = orderCoupleNodes([id, placedSpouse], personById);
-          if (id === wId) {
-            const spX = posX.get(placedSpouse)!;
-            const idealX = Math.max(curX, spX + step);
-            posX.set(id, idealX);
-            curX = idealX + step;
-          } else {
-            const spX = posX.get(placedSpouse)!;
-            posX.set(id, spX);
-            posX.set(placedSpouse, spX + step);
-            curX = spX + step * 2;
-          }
-        } else {
-          posX.set(id, curX);
-          curX += step;
-        }
-        i += 1;
+        visited.add(id);
+        units.push({ ids: [id] });
       }
     }
-  }
 
-  // Bottom-up: Center parents over children
-  for (let l = maxGen - 1; l >= 0; l -= 1) {
-    const parents = orderedByGen.get(l) ?? [];
-    for (const parentId of parents) {
-      const children = [...(childrenByParent.get(parentId) ?? [])].filter(
-        (c) => generation.get(c) === l + 1,
+    return units;
+  };
+
+  const initializeUnit = (unit: FamilyUnit) => {
+    const coupleStep = width + nodeSep;
+    if (unit.ids.length === 2) {
+      const [husbandId, wifeId] = unit.ids;
+      const husbandX = posX.get(husbandId);
+      const wifeX = posX.get(wifeId);
+
+      if (husbandX === undefined && wifeX === undefined) {
+        posX.set(husbandId, 0);
+        posX.set(wifeId, coupleStep);
+      } else if (husbandX === undefined) {
+        posX.set(husbandId, (wifeX ?? coupleStep) - coupleStep);
+      } else if (wifeX === undefined) {
+        posX.set(wifeId, husbandX + coupleStep);
+      }
+
+      const finalHusbandX = posX.get(husbandId) ?? 0;
+      posX.set(
+        wifeId,
+        Math.max(posX.get(wifeId) ?? 0, finalHusbandX + coupleStep),
       );
-      if (children.length > 0) {
-        const childXs = children
-          .map((c) => posX.get(c))
-          .filter((x): x is number => x !== undefined);
-        const minCX = Math.min(...childXs);
-        const maxCX = Math.max(...childXs);
-        const childrenCenter = (minCX + maxCX + width) / 2;
+    } else {
+      const id = unit.ids[0];
+      if (posX.get(id) === undefined) posX.set(id, 0);
+    }
+  };
 
-        const spouse = [...(spousesOf.get(parentId) ?? [])].find(
-          (s) => generation.get(s) === l && posX.has(s),
-        );
+  const collectSubtree = (
+    rootIds: string[],
+    rootLevel: number,
+  ): Set<string> => {
+    const subtree = new Set<string>();
+    const stack: Array<{ id: string; level: number }> = [];
 
-        if (spouse) {
-          const coupleWidth = width * 2 + nodeSep;
-          const leftX = childrenCenter - coupleWidth / 2;
-          const [husbandId, wifeId] = orderCoupleNodes(
-            [parentId, spouse],
-            personById,
-          );
-          posX.set(husbandId, leftX);
-          posX.set(wifeId, leftX + step);
-        } else {
-          posX.set(parentId, childrenCenter - width / 2);
+    for (const id of rootIds) {
+      if (!subtree.has(id)) {
+        subtree.add(id);
+        stack.push({ id, level: rootLevel });
+      }
+    }
+
+    while (stack.length > 0) {
+      const { id, level } = stack.pop()!;
+      for (const childId of childrenByParent.get(id) ?? []) {
+        const childLevel = generation.get(childId) ?? level + 1;
+        if (childLevel <= level) continue;
+
+        if (!subtree.has(childId)) {
+          subtree.add(childId);
+          stack.push({ id: childId, level: childLevel });
+        }
+        for (const spouseId of spousesOf.get(childId) ?? []) {
+          if (
+            (generation.get(spouseId) ?? 0) === childLevel &&
+            !subtree.has(spouseId)
+          ) {
+            subtree.add(spouseId);
+            stack.push({ id: spouseId, level: childLevel });
+          }
         }
       }
     }
-  }
 
-  // Multi-pass collision resolution sweeps to guarantee 0 overlaps
-  const shiftSubtree = (
-    parentId: string,
-    shiftAmount: number,
-    visited: Set<string>,
-  ) => {
-    for (const childId of childrenByParent.get(parentId) ?? []) {
-      if (posX.has(childId) && !visited.has(childId)) {
-        visited.add(childId);
-        posX.set(childId, (posX.get(childId) ?? 0) + shiftAmount);
-        for (const sp of spousesOf.get(childId) ?? []) {
-          if (posX.has(sp) && !visited.has(sp)) {
-            visited.add(sp);
-            posX.set(sp, (posX.get(sp) ?? 0) + shiftAmount);
-          }
+    return subtree;
+  };
+
+  const computeContour = (
+    subtree: Set<string>,
+  ): Map<number, { left: number; right: number }> => {
+    const contour = new Map<number, { left: number; right: number }>();
+    let minLevel = Infinity;
+    let maxSubtreeLevel = -1;
+
+    for (const id of subtree) {
+      const x = posX.get(id);
+      if (x === undefined) continue;
+      const level = generation.get(id) ?? 0;
+      minLevel = Math.min(minLevel, level);
+      maxSubtreeLevel = Math.max(maxSubtreeLevel, level);
+      const left = x;
+      const right = x + width;
+      const current = contour.get(level);
+      if (!current) {
+        contour.set(level, { left, right });
+      } else {
+        current.left = Math.min(current.left, left);
+        current.right = Math.max(current.right, right);
+      }
+    }
+
+    // Downward column reservation: If someone has no children at level > maxSubtreeLevel,
+    // reserve their vertical corridor down to maxGen so no sibling branch's descendants
+    // intrude directly beneath them into their empty space!
+    if (minLevel <= maxSubtreeLevel) {
+      let runningLeft = Infinity;
+      let runningRight = -Infinity;
+      for (let l = minLevel; l <= maxGen; l += 1) {
+        const cur = contour.get(l);
+        if (cur) {
+          runningLeft = Math.min(runningLeft, cur.left);
+          runningRight = Math.max(runningRight, cur.right);
+        } else if (runningLeft < Infinity) {
+          contour.set(l, { left: runningLeft, right: runningRight });
         }
-        shiftSubtree(childId, shiftAmount, visited);
+      }
+    }
+
+    return contour;
+  };
+
+  const mergeContourInto = (
+    target: Map<number, { left: number; right: number }>,
+    source: Map<number, { left: number; right: number }>,
+  ) => {
+    for (const [level, value] of source) {
+      const current = target.get(level);
+      if (!current) {
+        target.set(level, { ...value });
+      } else {
+        current.left = Math.min(current.left, value.left);
+        current.right = Math.max(current.right, value.right);
       }
     }
   };
 
-  for (let pass = 0; pass < 3; pass += 1) {
-    for (let l = 0; l <= maxGen; l += 1) {
-      const nodes = orderedByGen.get(l) ?? [];
-      for (let i = 1; i < nodes.length; i += 1) {
-        const prevId = nodes[i - 1];
-        const currId = nodes[i];
-        const prevX = posX.get(prevId) ?? 0;
-        const currX = posX.get(currId) ?? 0;
-        const requiredX = prevX + width + nodeSep;
-        if (currX < requiredX) {
-          const shift = requiredX - currX;
-          const shiftedInSweep = new Set<string>();
-          for (let j = i; j < nodes.length; j += 1) {
-            const nId = nodes[j];
-            if (!shiftedInSweep.has(nId)) {
-              shiftedInSweep.add(nId);
-              posX.set(nId, (posX.get(nId) ?? 0) + shift);
-            }
-            shiftSubtree(nId, shift, shiftedInSweep);
+  const maxContourOverlap = (
+    previous: Map<number, { left: number; right: number }>,
+    current: Map<number, { left: number; right: number }>,
+  ): number => {
+    let maxOverlap = 0;
+    for (const [level, value] of current) {
+      const prev = previous.get(level);
+      if (!prev) continue;
+      const overlap = prev.right + nodeSep - value.left;
+      if (overlap > maxOverlap) maxOverlap = overlap;
+    }
+    return maxOverlap;
+  };
+
+  const shiftSubtreeNodes = (subtree: Set<string>, amount: number) => {
+    if (amount === 0) return;
+    for (const id of subtree) {
+      const x = posX.get(id);
+      if (x !== undefined) posX.set(id, x + amount);
+    }
+  };
+
+  // Bottom-up subtree contour layout: place each generation from the leaves up,
+  // grouping couples as atomic units and packing sibling subtrees without overlap.
+  for (let l = maxGen; l >= 0; l -= 1) {
+    const levelIds = orderedByGen.get(l) ?? [];
+    const units = buildLevelUnits(l, levelIds);
+
+    for (const unit of units) {
+      const childIds = new Set<string>();
+      for (const parentId of unit.ids) {
+        for (const childId of childrenByParent.get(parentId) ?? []) {
+          if ((generation.get(childId) ?? -1) === l + 1) {
+            childIds.add(childId);
           }
         }
       }
-    }
-  }
 
-  // Final invariant check: Guarantee wife is always immediately to the right of husband
-  for (const r of validEdges) {
-    if (r.type === 'spouse') {
-      const [hId, wId] = orderCoupleNodes(
-        [r.fromPersonId, r.toPersonId],
-        personById,
-      );
-      const hX = posX.get(hId);
-      if (hX !== undefined) {
-        posX.set(wId, Math.max(posX.get(wId) ?? 0, hX + step));
+      if (childIds.size > 0) {
+        const orderedChildren = (orderedByGen.get(l + 1) ?? []).filter((id) =>
+          childIds.has(id),
+        );
+        const childUnits = buildLevelUnits(l + 1, orderedChildren);
+
+        let previousChildContour = new Map<
+          number,
+          { left: number; right: number }
+        >();
+
+        childUnits.forEach((childUnit, index) => {
+          initializeUnit(childUnit);
+          const subtree = collectSubtree(childUnit.ids, l + 1);
+          if (index > 0) {
+            const shift = maxContourOverlap(
+              previousChildContour,
+              computeContour(subtree),
+            );
+            shiftSubtreeNodes(subtree, shift);
+          }
+          mergeContourInto(previousChildContour, computeContour(subtree));
+        });
+
+        const childXs = orderedChildren
+          .map((id) => posX.get(id))
+          .filter((x): x is number => x !== undefined);
+
+        if (childXs.length > 0) {
+          const minChildX = Math.min(...childXs);
+          const maxChildX = Math.max(...childXs.map((x) => x + width));
+          const childrenCenter = (minChildX + maxChildX) / 2;
+
+          if (unit.ids.length === 2) {
+            const coupleWidth = width * 2 + nodeSep;
+            const leftX = childrenCenter - coupleWidth / 2;
+            posX.set(unit.ids[0], leftX);
+            posX.set(unit.ids[1], leftX + width + nodeSep);
+
+            if (coupleWidth > maxChildX - minChildX) {
+              const coupleCenter = leftX + coupleWidth / 2;
+              const childShift = coupleCenter - childrenCenter;
+              if (Math.abs(childShift) > 0.001) {
+                const childSubtree = collectSubtree(orderedChildren, l + 1);
+                shiftSubtreeNodes(childSubtree, childShift);
+              }
+            }
+          } else {
+            posX.set(unit.ids[0], childrenCenter - width / 2);
+          }
+        }
+      } else {
+        initializeUnit(unit);
       }
     }
+
+    // Merge adjacent family units at this level from left to right.
+    let previousUnitContour = new Map<
+      number,
+      { left: number; right: number }
+    >();
+    units.forEach((unit, index) => {
+      initializeUnit(unit);
+      const subtree = collectSubtree(unit.ids, l);
+      if (index > 0) {
+        const shift = maxContourOverlap(
+          previousUnitContour,
+          computeContour(subtree),
+        );
+        shiftSubtreeNodes(subtree, shift);
+      }
+      mergeContourInto(previousUnitContour, computeContour(subtree));
+    });
   }
 
   let globalMinX = Infinity;
@@ -743,7 +824,9 @@ export function compareBirthOrder(personA: Person, personB: Person): number {
   if (dateA != null) return -1;
   if (dateB != null) return 1;
 
-  return (personA.createdAt || '').localeCompare(personB.createdAt || '');
+  return String(personA.createdAt || '').localeCompare(
+    String(personB.createdAt || ''),
+  );
 }
 
 export function compareSiblingHorizontalOrder(
@@ -802,6 +885,7 @@ export function buildCoupleFamilyPaths(
   nodeWidth: number,
   nodeHeight: number,
   family: CoupleFamily,
+  busOffset = 0,
 ): Map<string, FamilyPathInfo> {
   const result = new Map<string, FamilyPathInfo>();
   const leftPos = positions[family.leftParentId];
@@ -837,6 +921,7 @@ export function buildCoupleFamilyPaths(
   let yBus =
     minChildY - Math.max(28, Math.min(44, Math.round(gapY * 0.34)));
   if (yBus <= yJunction + 28) yBus = yJunction + 32;
+  yBus += busOffset;
 
   const childEntries = family.children
     .map((child) => {
@@ -869,7 +954,25 @@ export function buildCoupleFamilyPaths(
       (rel): rel is Relationship => Boolean(rel),
     );
 
-  if (confirmedEntries.length > 0) {
+  if (confirmedEntries.length === 1 && proposedEntries.length === 0) {
+    const entry = confirmedEntries[0];
+    const primaryRel = relsOf(entry).find((rel) => !isProposalRel(rel));
+
+    if (primaryRel) {
+      const stem =
+        Math.abs(entry.cX - midParentX) <= 6
+          ? `M ${midParentX} ${yJunction} L ${midParentX} ${entry.cY}`
+          : `M ${midParentX} ${yJunction} L ${midParentX} ${yBus} L ${entry.cX} ${yBus} L ${entry.cX} ${entry.cY}`;
+
+      result.set(primaryRel.id, {
+        path: joinPathSegments([parentFrame, stem]),
+        labelX: midParentX,
+        labelY: (yJunction + yBus) / 2,
+        sourceHandle: 'bottom-source',
+        targetHandle: 'top-target',
+      });
+    }
+  } else if (confirmedEntries.length > 0) {
     const confirmedBusMinX = Math.min(
       midParentX,
       ...confirmedEntries.map((entry) => entry.cX),
@@ -996,6 +1099,7 @@ export function buildSingleParentPaths(
   nodeWidth: number,
   nodeHeight: number,
   family: SingleParentFamily,
+  busOffset = 0,
 ): Map<string, FamilyPathInfo> {
   const result = new Map<string, FamilyPathInfo>();
   const parentPos = positions[family.parentId];
@@ -1020,6 +1124,7 @@ export function buildSingleParentPaths(
   const yJunction = pY + Math.max(28, Math.min(38, Math.round(gapY * 0.28)));
   let yBus = minChildY - Math.max(28, Math.min(44, Math.round(gapY * 0.34)));
   if (yBus <= yJunction + 28) yBus = yJunction + 32;
+  yBus += busOffset;
 
   const numChildren = entries.length;
   if (numChildren === 0) return result;
@@ -1029,7 +1134,21 @@ export function buildSingleParentPaths(
   );
   const proposedEntries = entries.filter((entry) => isProposalRel(entry.rel));
 
-  if (confirmedEntries.length > 0) {
+  if (confirmedEntries.length === 1 && proposedEntries.length === 0) {
+    const entry = confirmedEntries[0];
+    const path =
+      Math.abs(entry.cX - pX) <= 6
+        ? `M ${pX} ${pY} L ${pX} ${entry.cY}`
+        : `M ${pX} ${pY} L ${pX} ${yBus} L ${entry.cX} ${yBus} L ${entry.cX} ${entry.cY}`;
+
+    result.set(entry.rel.id, {
+      path,
+      labelX: pX,
+      labelY: (pY + yBus) / 2,
+      sourceHandle: 'bottom-source',
+      targetHandle: 'top-target',
+    });
+  } else if (confirmedEntries.length > 0) {
     const parentStem = `M ${pX} ${pY} L ${pX} ${yBus}`;
     const busMinX = Math.min(pX, ...confirmedEntries.map((entry) => entry.cX));
     const busMaxX = Math.max(pX, ...confirmedEntries.map((entry) => entry.cX));
@@ -1112,6 +1231,262 @@ export function buildSingleParentPaths(
   for (const entry of entries) {
     if (!result.has(entry.rel.id)) {
       result.set(entry.rel.id, suppressedPathInfo());
+    }
+  }
+
+  return result;
+}
+
+export function buildAllFamilyEdgePaths(
+  positions: Record<string, { x: number; y: number }>,
+  persons: Person[],
+  relationships: Relationship[],
+  nodeWidth = NODE_WIDTH,
+  nodeHeight = NODE_HEIGHT,
+): Map<string, FamilyPathInfo> {
+  const result = new Map<string, FamilyPathInfo>();
+  const personIds = new Set(persons.map((person) => person.id));
+  const validEdges = relationships.filter(
+    (relationship) =>
+      personIds.has(relationship.fromPersonId) &&
+      personIds.has(relationship.toPersonId),
+  );
+
+  const parentRelsByChild = new Map<string, Relationship[]>();
+  for (const relationship of validEdges) {
+    if (relationship.type === 'parent') {
+      const list = parentRelsByChild.get(relationship.toPersonId) ?? [];
+      list.push(relationship);
+      parentRelsByChild.set(relationship.toPersonId, list);
+    }
+  }
+
+  const isSpousePair = (idA: string, idB: string) =>
+    validEdges.some(
+      (relationship) =>
+        relationship.type === 'spouse' &&
+        ((relationship.fromPersonId === idA &&
+          relationship.toPersonId === idB) ||
+          (relationship.fromPersonId === idB &&
+            relationship.toPersonId === idA)),
+    );
+
+  const coupleFamilies = new Map<string, CoupleFamily>();
+  const parentToCoupleKeys = new Map<string, string[]>();
+
+  const registerCouple = (idA: string, idB: string) => {
+    const posA = positions[idA];
+    const posB = positions[idB];
+    if (!posA || !posB || Math.abs(posA.y - posB.y) > 120) return;
+
+    const leftParentId = posA.x <= posB.x ? idA : idB;
+    const rightParentId = posA.x <= posB.x ? idB : idA;
+    const coupleKey = `${leftParentId}:${rightParentId}`;
+
+    if (!coupleFamilies.has(coupleKey)) {
+      coupleFamilies.set(coupleKey, {
+        leftParentId,
+        rightParentId,
+        children: [],
+        childRels: new Map(),
+      });
+    }
+
+    for (const parentId of [leftParentId, rightParentId]) {
+      const keys = parentToCoupleKeys.get(parentId) ?? [];
+      if (!keys.includes(coupleKey)) {
+        keys.push(coupleKey);
+        parentToCoupleKeys.set(parentId, keys);
+      }
+    }
+  };
+
+  for (const relationship of validEdges) {
+    if (relationship.type === 'spouse') {
+      registerCouple(relationship.fromPersonId, relationship.toPersonId);
+    }
+  }
+
+  const addChildToFamily = (
+    family: CoupleFamily,
+    childId: string,
+    rels: Relationship[],
+  ) => {
+    const childPerson = persons.find((person) => person.id === childId);
+    if (childPerson && !family.children.some((child) => child.id === childId)) {
+      family.children.push(childPerson);
+    }
+
+    const leftRel = rels.find(
+      (rel) => rel.fromPersonId === family.leftParentId,
+    );
+    const rightRel = rels.find(
+      (rel) => rel.fromPersonId === family.rightParentId,
+    );
+    family.childRels.set(childId, { leftRel, rightRel });
+  };
+
+  for (const [childId, rels] of parentRelsByChild) {
+    if (rels.length >= 2) {
+      const parentIds = rels.map((rel) => rel.fromPersonId);
+      let spousePair: [string, string] | null = null;
+
+      for (let i = 0; i < parentIds.length; i += 1) {
+        for (let j = i + 1; j < parentIds.length; j += 1) {
+          if (isSpousePair(parentIds[i], parentIds[j])) {
+            spousePair = [parentIds[i], parentIds[j]];
+            break;
+          }
+        }
+        if (spousePair) break;
+      }
+
+      if (spousePair) {
+        const [parentA, parentB] = spousePair;
+        const posA = positions[parentA];
+        const posB = positions[parentB];
+        if (posA && posB && Math.abs(posA.y - posB.y) <= 120) {
+          const leftParentId = posA.x <= posB.x ? parentA : parentB;
+          const rightParentId = posA.x <= posB.x ? parentB : parentA;
+          const family = coupleFamilies.get(
+            `${leftParentId}:${rightParentId}`,
+          );
+          if (family) addChildToFamily(family, childId, rels);
+        }
+      }
+    } else if (rels.length === 1) {
+      const parentId = rels[0].fromPersonId;
+      const coupleKeys = parentToCoupleKeys.get(parentId);
+      if (coupleKeys && coupleKeys.length > 0) {
+        const family = coupleFamilies.get(coupleKeys[0]);
+        if (family) addChildToFamily(family, childId, rels);
+      }
+    }
+  }
+
+  const coveredRelIds = new Set<string>();
+  for (const family of coupleFamilies.values()) {
+    for (const rels of family.childRels.values()) {
+      if (rels.leftRel) coveredRelIds.add(rels.leftRel.id);
+      if (rels.rightRel) coveredRelIds.add(rels.rightRel.id);
+    }
+  }
+
+  interface PendingFamily {
+    minX: number;
+    maxX: number;
+    parentY: number;
+    couple?: CoupleFamily;
+    single?: SingleParentFamily;
+  }
+
+  const pending: PendingFamily[] = [];
+
+  for (const family of coupleFamilies.values()) {
+    const leftPos = positions[family.leftParentId];
+    const rightPos = positions[family.rightParentId];
+    if (!leftPos || !rightPos) continue;
+
+    const xs = [
+      leftPos.x + nodeWidth / 2,
+      rightPos.x + nodeWidth / 2,
+      ...family.children.map(
+        (child) => (positions[child.id]?.x ?? 0) + nodeWidth / 2,
+      ),
+    ];
+
+    pending.push({
+      minX: Math.min(...xs),
+      maxX: Math.max(...xs),
+      parentY: Math.max(leftPos.y, rightPos.y),
+      couple: family,
+    });
+  }
+
+  const parentToChildren = new Map<
+    string,
+    Array<{ childId: string; rel: Relationship }>
+  >();
+  for (const relationship of validEdges) {
+    if (
+      relationship.type === 'parent' &&
+      !coveredRelIds.has(relationship.id)
+    ) {
+      const list = parentToChildren.get(relationship.fromPersonId) ?? [];
+      list.push({ childId: relationship.toPersonId, rel: relationship });
+      parentToChildren.set(relationship.fromPersonId, list);
+    }
+  }
+
+  for (const [parentId, children] of parentToChildren) {
+    const parentPos = positions[parentId];
+    if (!parentPos) continue;
+
+    const xs = [
+      parentPos.x + nodeWidth / 2,
+      ...children.map(
+        (child) => (positions[child.childId]?.x ?? 0) + nodeWidth / 2,
+      ),
+    ];
+
+    pending.push({
+      minX: Math.min(...xs),
+      maxX: Math.max(...xs),
+      parentY: parentPos.y,
+      single: { parentId, children },
+    });
+  }
+
+  const busOffsets = [0, -14, 14, -28, 28];
+  const offsetForTier = (tier: number): number => {
+    if (tier < busOffsets.length) return busOffsets[tier];
+    const extra = tier - busOffsets.length + 1;
+    return (tier % 2 === 0 ? 1 : -1) * (28 + extra * 14);
+  };
+
+  const familiesByRank = new Map<number, PendingFamily[]>();
+  for (const family of pending) {
+    const rank = Math.round(family.parentY / 40);
+    const list = familiesByRank.get(rank) ?? [];
+    list.push(family);
+    familiesByRank.set(rank, list);
+  }
+
+  for (const families of familiesByRank.values()) {
+    families.sort((familyA, familyB) => familyA.minX - familyB.minX);
+
+    const tiers: Array<{ lastMaxX: number }> = [];
+    for (const family of families) {
+      let tier = tiers.findIndex((entry) => family.minX > entry.lastMaxX);
+      if (tier === -1) {
+        tier = tiers.length;
+        tiers.push({ lastMaxX: family.maxX });
+      } else {
+        tiers[tier].lastMaxX = family.maxX;
+      }
+
+      const busOffset = offsetForTier(tier);
+      const paths = family.couple
+        ? buildCoupleFamilyPaths(
+            positions,
+            nodeWidth,
+            nodeHeight,
+            family.couple,
+            busOffset,
+          )
+        : family.single
+          ? buildSingleParentPaths(
+              positions,
+              nodeWidth,
+              nodeHeight,
+              family.single,
+              busOffset,
+            )
+          : new Map<string, FamilyPathInfo>();
+
+      for (const [relationshipId, info] of paths) {
+        result.set(relationshipId, info);
+      }
     }
   }
 
