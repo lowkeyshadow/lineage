@@ -750,7 +750,8 @@ export function compareSiblingHorizontalOrder(
   personA: Person,
   personB: Person,
 ): number {
-  return -compareBirthOrder(personA, personB);
+  // Sibling canvas alignment: left to right, oldest to youngest
+  return compareBirthOrder(personA, personB);
 }
 
 export interface FamilyPathInfo {
