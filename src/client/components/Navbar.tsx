@@ -947,7 +947,7 @@ export function Navbar({
                             type="button"
                             onClick={() => runAndCloseSidebar(onEditLineage)}
                             title="Edit lineage name & settings"
-                            className="flex h-7 w-7 items-center justify-center rounded-lg text-ink/60 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                            className="relative flex h-8 w-8 min-h-[32px] min-w-[32px] items-center justify-center rounded-lg text-ink/60 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 touch-manipulation after:absolute after:-inset-1.5 after:content-['']"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>

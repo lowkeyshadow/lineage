@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   GitBranch,
@@ -10,23 +10,72 @@ import {
   Users,
 } from 'lucide-react';
 import { Navbar } from './components/Navbar';
-import { FamilyTreeCanvas } from './components/canvas/FamilyTreeCanvas';
-import { PersonInspectorDrawer } from './components/drawer/PersonInspectorDrawer';
-import { ExportModal } from './components/modals/ExportModal';
-import { LineageModal } from './components/modals/LineageModal';
-import { RecycleBinModal } from './components/modals/RecycleBinModal';
-import { ShareModal } from './components/modals/ShareModal';
-import { MyProposalsModal } from './components/proposals/MyProposalsModal';
-import { RelationshipProposalModal } from './components/proposals/RelationshipProposalModal';
-import { ManageAdminsModal } from './components/admin/ManageAdminsModal';
-import { HomeDashboard } from './components/dashboard/HomeDashboard';
-import { PricingPage } from './components/pricing/PricingPage';
-import { PlanComparisonModal } from './components/pricing/PlanComparisonModal';
 import { GoogleIcon } from './components/ui/GoogleButton';
 import { cn } from './lib/utils';
 import { useLocale } from './hooks/useLocale';
 import { api, ApiError } from './lib/api';
 import { createDemoData } from './lib/demo';
+
+const FamilyTreeCanvas = lazy(() =>
+  import('./components/canvas/FamilyTreeCanvas').then((m) => ({
+    default: m.FamilyTreeCanvas,
+  })),
+);
+const PersonInspectorDrawer = lazy(() =>
+  import('./components/drawer/PersonInspectorDrawer').then((m) => ({
+    default: m.PersonInspectorDrawer,
+  })),
+);
+const ExportModal = lazy(() =>
+  import('./components/modals/ExportModal').then((m) => ({
+    default: m.ExportModal,
+  })),
+);
+const LineageModal = lazy(() =>
+  import('./components/modals/LineageModal').then((m) => ({
+    default: m.LineageModal,
+  })),
+);
+const RecycleBinModal = lazy(() =>
+  import('./components/modals/RecycleBinModal').then((m) => ({
+    default: m.RecycleBinModal,
+  })),
+);
+const ShareModal = lazy(() =>
+  import('./components/modals/ShareModal').then((m) => ({
+    default: m.ShareModal,
+  })),
+);
+const MyProposalsModal = lazy(() =>
+  import('./components/proposals/MyProposalsModal').then((m) => ({
+    default: m.MyProposalsModal,
+  })),
+);
+const RelationshipProposalModal = lazy(() =>
+  import('./components/proposals/RelationshipProposalModal').then((m) => ({
+    default: m.RelationshipProposalModal,
+  })),
+);
+const ManageAdminsModal = lazy(() =>
+  import('./components/admin/ManageAdminsModal').then((m) => ({
+    default: m.ManageAdminsModal,
+  })),
+);
+const HomeDashboard = lazy(() =>
+  import('./components/dashboard/HomeDashboard').then((m) => ({
+    default: m.HomeDashboard,
+  })),
+);
+const PricingPage = lazy(() =>
+  import('./components/pricing/PricingPage').then((m) => ({
+    default: m.PricingPage,
+  })),
+);
+const PlanComparisonModal = lazy(() =>
+  import('./components/pricing/PlanComparisonModal').then((m) => ({
+    default: m.PlanComparisonModal,
+  })),
+);
 import {
   clearGuestHistory,
   getGuestHistory,
@@ -270,6 +319,43 @@ interface TreeCacheEntry {
   timestamp: number;
 }
 
+interface SsrInitialPayload {
+  lineage: Lineage;
+  persons: Person[];
+  relationships: Relationship[];
+  role: LineageRole;
+  permissions: AdminPermissions;
+  user?: User | null;
+  config?: AppConfig;
+}
+
+function getInitialHydratedData(
+  lineageId: string | null,
+): (TreeCacheEntry & { user?: User | null; config?: AppConfig }) | null {
+  if (typeof window === 'undefined') return null;
+  const script = document.getElementById('__LINEAGE_DATA__');
+  if (script && script.textContent) {
+    try {
+      const data = JSON.parse(script.textContent) as SsrInitialPayload;
+      if (data && data.lineage && (!lineageId || data.lineage.id === lineageId)) {
+        return {
+          lineage: data.lineage,
+          role: data.role ?? null,
+          permissions: data.permissions ?? NO_PERMISSIONS,
+          persons: data.persons ?? [],
+          relationships: data.relationships ?? [],
+          timestamp: Date.now(),
+          user: data.user,
+          config: data.config,
+        };
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return lineageId ? getTreeFromCache(lineageId) : null;
+}
+
 function getTreeFromCache(lineageId: string): TreeCacheEntry | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -431,14 +517,14 @@ export function App() {
   const initialRouteInfo = useRef(parseInitialRoute());
   const initialTargetId = useMemo(() => initialRouteInfo.current.lineageId, []);
   const cachedInitial = useMemo(() => {
-    return initialTargetId ? getTreeFromCache(initialTargetId) : null;
+    return initialTargetId ? getInitialHydratedData(initialTargetId) : null;
   }, [initialTargetId]);
 
   const [route, setRoute] = useState<AppRoute>(initialRouteInfo.current.route);
   const [guestHistory, setGuestHistory] = useState<GuestHistoryEntry[]>(() => getGuestHistory());
-  const [config, setConfig] = useState<AppConfig | null>(null);
-  const [user, setUser] = useState<User | null>(() => getCachedUser());
-  const [authChecking, setAuthChecking] = useState<boolean>(true);
+  const [config, setConfig] = useState<AppConfig | null>(() => cachedInitial?.config ?? null);
+  const [user, setUser] = useState<User | null>(() => cachedInitial?.user ?? getCachedUser());
+  const [authChecking, setAuthChecking] = useState<boolean>(() => cachedInitial?.user === undefined);
   const [lineages, setLineages] = useState<Lineage[]>(() => getCachedLineages());
   const [current, setCurrent] = useState<Lineage | null>(() => cachedInitial?.lineage ?? null);
   const [persons, setPersons] = useState<Person[]>(() => cachedInitial?.persons ?? []);
@@ -756,27 +842,61 @@ export function App() {
 
     (async () => {
       try {
-        const treePromise = param
-          ? api.getTree(param).catch((err) => {
-              console.debug('Failed to pre-fetch tree', err);
-              return null;
-            })
-          : Promise.resolve(null);
+        const hasHydratedTree = Boolean(
+          cachedInitial && (!param || cachedInitial.lineage.id === param),
+        );
+        const hasHydratedUser = cachedInitial?.user !== undefined;
+        const hasHydratedConfig = Boolean(cachedInitial?.config);
 
-        const [configResult, meResult, listResult, treeResult] = await Promise.all([
-          api.getConfig(),
-          api.getMe(),
-          api.listLineages().catch(() => ({ lineages: [] })),
+        const configPromise = hasHydratedConfig
+          ? Promise.resolve(cachedInitial!.config!)
+          : api.getConfig().catch(() => null);
+
+        const mePromise = hasHydratedUser
+          ? Promise.resolve({ user: cachedInitial!.user ?? null })
+          : api.getMe().catch(() => ({ user: null }));
+
+        const treePromise = hasHydratedTree
+          ? Promise.resolve({
+              lineage: cachedInitial!.lineage,
+              persons: cachedInitial!.persons,
+              relationships: cachedInitial!.relationships,
+              role: cachedInitial!.role,
+              permissions: cachedInitial!.permissions,
+              binCount: 0,
+            })
+          : param
+            ? api.getTree(param).catch((err) => {
+                console.debug('Failed to pre-fetch tree', err);
+                return null;
+              })
+            : Promise.resolve(null);
+
+        const [configResult, meResult, treeResult] = await Promise.all([
+          configPromise,
+          mePromise,
           treePromise,
         ]);
 
         if (cancelled) return;
-        setConfig(configResult);
+        if (configResult) setConfig(configResult);
         setUser(meResult.user);
         setCachedUser(meResult.user);
-        setLineages(meResult.user ? listResult.lineages : []);
-        setCachedLineages(meResult.user ? listResult.lineages : []);
         setAuthChecking(false);
+
+        if (meResult.user) {
+          api
+            .listLineages()
+            .then((r) => {
+              if (cancelled) return;
+              setLineages(r.lineages);
+              setCachedLineages(r.lineages);
+            })
+            .catch(() => {});
+        } else {
+          setLineages([]);
+          setCachedLineages([]);
+        }
 
         const signupParam = new URLSearchParams(window.location.search).get(
           'signup',
@@ -889,8 +1009,8 @@ export function App() {
             }
           }
         } else if (param) {
-          const initial = listResult.lineages.find(
-            (lineage) => lineage.id === param,
+          const initial = getCachedLineages().find(
+            (lineage: Lineage) => lineage.id === param,
           );
 
           if (initial) {
@@ -3525,36 +3645,52 @@ export function App() {
             </div>
           </div>
         ) : route === 'pricing' ? (
-          <PricingPage
-            currentPlan={user?.plan ?? 'free'}
-            user={user}
-            onPlanChange={handlePlanChange}
-            onGoBack={() => {
-              if (current) {
-                setRoute('tree');
-                setBrowserUrl(current.id);
-              } else if (user || guestHistory.length > 0) {
-                goHome();
-              } else {
-                goLanding();
-              }
-            }}
-            onSignIn={handleSignIn}
-          />
+          <Suspense
+            fallback={
+              <div className="flex h-full items-center justify-center">
+                <Loader2 className="h-6 w-6 animate-spin text-ink/40 dark:text-zinc-500" />
+              </div>
+            }
+          >
+            <PricingPage
+              currentPlan={user?.plan ?? 'free'}
+              user={user}
+              onPlanChange={handlePlanChange}
+              onGoBack={() => {
+                if (current) {
+                  setRoute('tree');
+                  setBrowserUrl(current.id);
+                } else if (user || guestHistory.length > 0) {
+                  goHome();
+                } else {
+                  goLanding();
+                }
+              }}
+              onSignIn={handleSignIn}
+            />
+          </Suspense>
         ) : route === 'home' ? (
-          <HomeDashboard
-            user={user}
-            authChecking={authChecking}
-            lineages={lineages}
-            guestHistory={guestHistory}
-            onStartLineage={() => {
-              setLineageToEdit(null);
-              setLineageModalOpen(true);
-            }}
-            onOpenLineage={(lineage) => selectLineage(lineage.id)}
-            onRemoveFromHistory={handleRemoveFromHistory}
-            onSignIn={handleSignIn}
-          />
+          <Suspense
+            fallback={
+              <div className="flex h-full items-center justify-center">
+                <Loader2 className="h-6 w-6 animate-spin text-ink/40 dark:text-zinc-500" />
+              </div>
+            }
+          >
+            <HomeDashboard
+              user={user}
+              authChecking={authChecking}
+              lineages={lineages}
+              guestHistory={guestHistory}
+              onStartLineage={() => {
+                setLineageToEdit(null);
+                setLineageModalOpen(true);
+              }}
+              onOpenLineage={(lineage) => selectLineage(lineage.id)}
+              onRemoveFromHistory={handleRemoveFromHistory}
+              onSignIn={handleSignIn}
+            />
+          </Suspense>
         ) : route === 'tree' && (demoMode || current) ? (
           loadingTree && !demoMode ? (
             <div className="flex h-full items-center justify-center">
@@ -3576,53 +3712,61 @@ export function App() {
               onSignIn={handleSignIn}
             />
           ) : (
-            <FamilyTreeCanvas
-              persons={canvasPersons}
-              relationships={canvasRelationships}
-              proposals={activeProposals}
-              canEdit={canEdit}
-              canApprove={canApprove}
-              autoAlignSignal={autoAlignSignal}
-              showRelationships={showRelationships}
-              showBirthOrder={showBirthOrder}
-              nameDisplayMode={nameDisplayMode}
-              onAddRelation={handleAddRelation}
-              onAddIndependent={handleAddIndependent}
-              onConnectRelative={handleConnectRelative}
-              connectPickMode={Boolean(canvasPick)}
-              onPickPerson={handlePickPerson}
-              onApproveProposal={canApprove ? handleApproveProposal : undefined}
-              onRejectProposal={canApprove ? handleRejectProposal : undefined}
-              onOpenPerson={handleOpenPerson}
-              onDismissProposal={handleDismissProposal}
-              onOpenRelationshipProposal={handleOpenRelationshipProposal}
-              onUpdateBirthOrder={handleUpdateBirthOrder}
-              onPositionChange={(personId, x, y) => {
-                setProposalPositions((prev) => ({ ...prev, [personId]: { x, y } }));
-                setPersons((currentPersons) =>
-                  currentPersons.map((person) =>
-                    person.id === personId
-                      ? { ...person, positionX: x, positionY: y }
-                      : person,
-                  ),
-                );
-              }}
-              onPositionsChange={(positions) => {
-                setProposalPositions((prev) => ({ ...prev, ...positions }));
-                setPersons((currentPersons) =>
-                  currentPersons.map((person) => {
-                    const position = positions[person.id];
-                    return position
-                      ? {
-                          ...person,
-                          positionX: position.x,
-                          positionY: position.y,
-                        }
-                      : person;
-                  }),
-                );
-              }}
-            />
+            <Suspense
+              fallback={
+                <div className="flex h-full items-center justify-center">
+                  <Loader2 className="h-6 w-6 animate-spin text-ink/40 dark:text-zinc-500" />
+                </div>
+              }
+            >
+              <FamilyTreeCanvas
+                persons={canvasPersons}
+                relationships={canvasRelationships}
+                proposals={activeProposals}
+                canEdit={canEdit}
+                canApprove={canApprove}
+                autoAlignSignal={autoAlignSignal}
+                showRelationships={showRelationships}
+                showBirthOrder={showBirthOrder}
+                nameDisplayMode={nameDisplayMode}
+                onAddRelation={handleAddRelation}
+                onAddIndependent={handleAddIndependent}
+                onConnectRelative={handleConnectRelative}
+                connectPickMode={Boolean(canvasPick)}
+                onPickPerson={handlePickPerson}
+                onApproveProposal={canApprove ? handleApproveProposal : undefined}
+                onRejectProposal={canApprove ? handleRejectProposal : undefined}
+                onOpenPerson={handleOpenPerson}
+                onDismissProposal={handleDismissProposal}
+                onOpenRelationshipProposal={handleOpenRelationshipProposal}
+                onUpdateBirthOrder={handleUpdateBirthOrder}
+                onPositionChange={(personId, x, y) => {
+                  setProposalPositions((prev) => ({ ...prev, [personId]: { x, y } }));
+                  setPersons((currentPersons) =>
+                    currentPersons.map((person) =>
+                      person.id === personId
+                        ? { ...person, positionX: x, positionY: y }
+                        : person,
+                    ),
+                  );
+                }}
+                onPositionsChange={(positions) => {
+                  setProposalPositions((prev) => ({ ...prev, ...positions }));
+                  setPersons((currentPersons) =>
+                    currentPersons.map((person) => {
+                      const position = positions[person.id];
+                      return position
+                        ? {
+                            ...person,
+                            positionX: position.x,
+                            positionY: position.y,
+                          }
+                        : person;
+                    }),
+                  );
+                }}
+              />
+            </Suspense>
           )
         ) : (
           <Landing
@@ -3672,129 +3816,163 @@ export function App() {
         )}
       </main>
 
-      <PersonInspectorDrawer
-        open={Boolean(inspector)}
-        onClose={() => setInspector(null)}
-        person={inspector?.person ?? null}
-        isDraft={Boolean(inspector?.isDraft)}
-        draftRelation={inspector?.relation ?? null}
-        anchorPerson={inspectorAnchor}
-        canEdit={canEdit}
-        canDelete={canDelete}
-        user={user}
-        lineageId={current?.id ?? null}
-        turnstileSiteKey={config?.turnstileSiteKey ?? null}
-        persons={persons}
-        relationships={relationships}
-        proposal={inspector?.proposal ?? null}
-        isAdminOrOwner={isAdminOrOwner}
-        isOwner={role === 'owner'}
-        onPersonUpdated={handlePersonUpdatedFromHistory}
-        onApproveProposal={handleApproveProposal}
-        onRejectProposal={handleRejectProposal}
-        onDismissProposal={handleDismissProposal}
-        onResendProposal={handleResendProposal}
-        onSavePerson={handleSavePerson}
-        onSaveEdits={handleSaveEdits}
-        onDeletePerson={canDelete ? handleDeletePerson : undefined}
-        onDiscardDraft={handleDiscardDraft}
-        onConnectRelative={handleConnectRelative}
-        onUnlinkRelative={handleUnlinkRelative}
-        onSelectOnCanvas={handleStartCanvasPick}
-      />
-
-      <RelationshipProposalModal
-        open={Boolean(viewingRelationshipProposal)}
-        onClose={() => setViewingRelationshipProposal(null)}
-        proposal={viewingRelationshipProposal}
-        persons={canvasPersons}
-        relationships={relationships}
-        canApprove={canApprove}
-        onApprove={handleApproveProposal}
-        onReject={handleRejectProposal}
-        onDismiss={handleDismissProposal}
-        onResubmit={handleResendRelationshipProposal}
-      />
-
-      <MyProposalsModal
-        open={myProposalsOpen}
-        onClose={() => setMyProposalsOpen(false)}
-        proposals={myProposals}
-        persons={persons}
-        busyId={proposalBusyId}
-        onViewOnCanvas={handleViewProposal}
-        onDismiss={handleDismissProposal}
-      />
-
-      <RecycleBinModal
-        open={binOpen}
-        onClose={() => setBinOpen(false)}
-        items={binItems}
-        isCreator={isCreator}
-        busyId={binBusyId}
-        emptying={binEmptying}
-        onLoad={demoMode ? () => setBinItems(demoBinned) : handleLoadBin}
-        onRestore={handleRestoreFromBin}
-        onPurge={handlePurgeFromBin}
-        onEmpty={handleEmptyBin}
-      />
-
-      <ShareModal
-        open={shareOpen}
-        onClose={() => setShareOpen(false)}
-        lineage={current}
-        canEdit={canEdit}
-        onVisibilityChange={handleVisibilityChange}
-        onCoverImageChange={handleCoverImageChange}
-      />
-
-      <ExportModal
-        open={exportOpen}
-        onClose={() => setExportOpen(false)}
-        lineage={current}
-        persons={canvasPersons}
-        relationships={canvasRelationships}
-        user={user}
-        onUpgradePlan={() => {
-          setExportOpen(false);
-          setPlanComparisonOpen(true);
-        }}
-      />
-
-      {showAdmins && (
-        <ManageAdminsModal
-          open={adminsOpen}
-          onClose={() => setAdminsOpen(false)}
-          lineage={current}
-          currentUserId={user?.id ?? null}
-          isOwner={role === 'owner'}
-          canInvite={role === 'owner' || permissions.canAddAdmin}
-          demoMode={demoMode}
-        />
+      {Boolean(inspector) && (
+        <Suspense fallback={null}>
+          <PersonInspectorDrawer
+            open={Boolean(inspector)}
+            onClose={() => setInspector(null)}
+            person={inspector?.person ?? null}
+            isDraft={Boolean(inspector?.isDraft)}
+            draftRelation={inspector?.relation ?? null}
+            anchorPerson={inspectorAnchor}
+            canEdit={canEdit}
+            canDelete={canDelete}
+            user={user}
+            lineageId={current?.id ?? null}
+            turnstileSiteKey={config?.turnstileSiteKey ?? null}
+            persons={persons}
+            relationships={relationships}
+            proposal={inspector?.proposal ?? null}
+            isAdminOrOwner={isAdminOrOwner}
+            isOwner={role === 'owner'}
+            onPersonUpdated={handlePersonUpdatedFromHistory}
+            onApproveProposal={handleApproveProposal}
+            onRejectProposal={handleRejectProposal}
+            onDismissProposal={handleDismissProposal}
+            onResendProposal={handleResendProposal}
+            onSavePerson={handleSavePerson}
+            onSaveEdits={handleSaveEdits}
+            onDeletePerson={canDelete ? handleDeletePerson : undefined}
+            onDiscardDraft={handleDiscardDraft}
+            onConnectRelative={handleConnectRelative}
+            onUnlinkRelative={handleUnlinkRelative}
+            onSelectOnCanvas={handleStartCanvasPick}
+          />
+        </Suspense>
       )}
 
-      <LineageModal
-        open={lineageModalOpen}
-        onClose={() => {
-          setLineageModalOpen(false);
-          setLineageToEdit(null);
-        }}
-        onCreate={handleCreateLineage}
-        onUpdate={handleUpdateLineage}
-        lineageToEdit={lineageToEdit}
-        signedIn={Boolean(user)}
-        onSignIn={handleSignIn}
-        onUpgradePlan={() => setPlanComparisonOpen(true)}
-      />
+      {Boolean(viewingRelationshipProposal) && (
+        <Suspense fallback={null}>
+          <RelationshipProposalModal
+            open={Boolean(viewingRelationshipProposal)}
+            onClose={() => setViewingRelationshipProposal(null)}
+            proposal={viewingRelationshipProposal}
+            persons={canvasPersons}
+            relationships={relationships}
+            canApprove={canApprove}
+            onApprove={handleApproveProposal}
+            onReject={handleRejectProposal}
+            onDismiss={handleDismissProposal}
+            onResubmit={handleResendRelationshipProposal}
+          />
+        </Suspense>
+      )}
 
-      <PlanComparisonModal
-        open={planComparisonOpen}
-        onClose={() => setPlanComparisonOpen(false)}
-        currentPlan={user?.plan ?? 'free'}
-        user={user}
-        onPlanChange={handlePlanChange}
-        onSignIn={handleSignIn}
-      />
+      {myProposalsOpen && (
+        <Suspense fallback={null}>
+          <MyProposalsModal
+            open={myProposalsOpen}
+            onClose={() => setMyProposalsOpen(false)}
+            proposals={myProposals}
+            persons={persons}
+            busyId={proposalBusyId}
+            onViewOnCanvas={handleViewProposal}
+            onDismiss={handleDismissProposal}
+          />
+        </Suspense>
+      )}
+
+      {binOpen && (
+        <Suspense fallback={null}>
+          <RecycleBinModal
+            open={binOpen}
+            onClose={() => setBinOpen(false)}
+            items={binItems}
+            isCreator={isCreator}
+            busyId={binBusyId}
+            emptying={binEmptying}
+            onLoad={demoMode ? () => setBinItems(demoBinned) : handleLoadBin}
+            onRestore={handleRestoreFromBin}
+            onPurge={handlePurgeFromBin}
+            onEmpty={handleEmptyBin}
+          />
+        </Suspense>
+      )}
+
+      {shareOpen && (
+        <Suspense fallback={null}>
+          <ShareModal
+            open={shareOpen}
+            onClose={() => setShareOpen(false)}
+            lineage={current}
+            canEdit={canEdit}
+            onVisibilityChange={handleVisibilityChange}
+            onCoverImageChange={handleCoverImageChange}
+          />
+        </Suspense>
+      )}
+
+      {exportOpen && (
+        <Suspense fallback={null}>
+          <ExportModal
+            open={exportOpen}
+            onClose={() => setExportOpen(false)}
+            lineage={current}
+            persons={canvasPersons}
+            relationships={canvasRelationships}
+            user={user}
+            onUpgradePlan={() => {
+              setExportOpen(false);
+              setPlanComparisonOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
+
+      {showAdmins && adminsOpen && (
+        <Suspense fallback={null}>
+          <ManageAdminsModal
+            open={adminsOpen}
+            onClose={() => setAdminsOpen(false)}
+            lineage={current}
+            currentUserId={user?.id ?? null}
+            isOwner={role === 'owner'}
+            canInvite={role === 'owner' || permissions.canAddAdmin}
+            demoMode={demoMode}
+          />
+        </Suspense>
+      )}
+
+      {lineageModalOpen && (
+        <Suspense fallback={null}>
+          <LineageModal
+            open={lineageModalOpen}
+            onClose={() => {
+              setLineageModalOpen(false);
+              setLineageToEdit(null);
+            }}
+            onCreate={handleCreateLineage}
+            onUpdate={handleUpdateLineage}
+            lineageToEdit={lineageToEdit}
+            signedIn={Boolean(user)}
+            onSignIn={handleSignIn}
+            onUpgradePlan={() => setPlanComparisonOpen(true)}
+          />
+        </Suspense>
+      )}
+
+      {planComparisonOpen && (
+        <Suspense fallback={null}>
+          <PlanComparisonModal
+            open={planComparisonOpen}
+            onClose={() => setPlanComparisonOpen(false)}
+            currentPlan={user?.plan ?? 'free'}
+            user={user}
+            onPlanChange={handlePlanChange}
+            onSignIn={handleSignIn}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

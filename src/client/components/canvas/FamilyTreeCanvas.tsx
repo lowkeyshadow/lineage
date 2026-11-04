@@ -1,3 +1,4 @@
+import '@xyflow/react/dist/style.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Background,
@@ -696,18 +697,18 @@ export function FamilyTreeCanvas({
                     onClick={() =>
                       flowRef.current?.fitView({ padding: 0.2, duration: 400 })
                     }
-                    className="flex h-6 w-6 items-center justify-center rounded-md text-ink/60 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                    className="relative flex h-8 w-8 min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-ink/60 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 touch-manipulation after:absolute after:-inset-1.5 after:content-['']"
                   >
-                    <Maximize2 className="h-3.5 w-3.5" strokeWidth={2} />
+                    <Maximize2 className="h-4 w-4" strokeWidth={2} />
                   </button>
                   <button
                     type="button"
                     title="Collapse navigator"
                     aria-label="Collapse navigator"
                     onClick={() => setMinimapOpen(false)}
-                    className="flex h-6 w-6 items-center justify-center rounded-md text-ink/60 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                    className="relative flex h-8 w-8 min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-ink/60 transition hover:bg-ink/5 hover:text-ink dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 touch-manipulation after:absolute after:-inset-1.5 after:content-['']"
                   >
-                    <ChevronDown className="h-3.5 w-3.5" strokeWidth={2} />
+                    <ChevronDown className="h-4 w-4" strokeWidth={2} />
                   </button>
                 </div>
               </div>

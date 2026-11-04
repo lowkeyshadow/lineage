@@ -12,8 +12,9 @@ import mediaRoutes from './routes/media';
 import personRoutes from './routes/persons';
 import billingRoutes from './routes/billing';
 import { createDb } from './db';
-import { lineages, persons } from './db/schema';
+import { lineages, persons, relationships } from './db/schema';
 import { SESSION_COOKIE, readSession } from './lib/auth';
+import { getLineageAccess, canViewLineage } from './lib/access';
 import { globalApiLimiter } from './lib/rateLimit';
 import type { AppEnv } from './types';
 
@@ -166,6 +167,9 @@ const ROOT_ICON_ASSETS = new Set([
   '/favicon-512x512.png',
   '/apple-touch-icon.png',
   '/site.webmanifest',
+  '/robots.txt',
+  '/llms.txt',
+  '/sitemap.xml',
 ]);
 
 function parseLineageId(pathname: string): string | null {
@@ -185,23 +189,15 @@ async function renderLineageHtml(c: any, lineageId: string): Promise<Response> {
       : url.origin.replace(/^http:\/\//, 'https://');
 
   const indexUrl = new URL('/index.html', url.origin);
-  const indexResp = await c.env.ASSETS.fetch(new Request(indexUrl.toString()));
+  const user = c.var.user;
 
-  const lineage = await c.var.db
-    .select({
-      id: lineages.id,
-      name: lineages.name,
-      description: lineages.description,
-      coverImageKey: lineages.coverImageKey,
-      visibility: lineages.visibility,
-      updatedAt: lineages.updatedAt,
-    })
-    .from(lineages)
-    .where(eq(lineages.id, lineageId))
-    .get();
+  // Concurrently fetch the SPA index HTML and lineage access check
+  const [indexResp, access] = await Promise.all([
+    c.env.ASSETS.fetch(new Request(indexUrl.toString())),
+    getLineageAccess(c.var.db, lineageId, user?.id ?? null),
+  ]);
 
   const headers = new Headers(indexResp.headers);
-  headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
   headers.set('Access-Control-Allow-Origin', '*');
   headers.set('Cross-Origin-Resource-Policy', 'cross-origin');
   headers.delete('x-frame-options');
@@ -209,7 +205,8 @@ async function renderLineageHtml(c: any, lineageId: string): Promise<Response> {
   headers.delete('access-control-allow-credentials');
   headers.delete('content-length');
 
-  if (!lineage) {
+  if (!access) {
+    headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
     const title = 'Lineage Not Found – Lineage';
     const description =
       'The requested family tree could not be found or has been removed.';
@@ -234,7 +231,40 @@ async function renderLineageHtml(c: any, lineageId: string): Promise<Response> {
     );
   }
 
-  const isPrivate = lineage.visibility === 'private';
+  const lineage = access.lineage;
+  const isAllowed = canViewLineage(access);
+  const isPrivate = lineage.visibility === 'private' && !isAllowed;
+
+  // Set optimal caching: public CDN caching for non-authenticated visitors viewing public trees
+  if (!user && (lineage.visibility === 'public' || lineage.visibility === 'unlisted')) {
+    headers.set('Cache-Control', 'public, max-age=0, s-maxage=30, stale-while-revalidate=120');
+  } else {
+    headers.set('Cache-Control', 'private, no-cache');
+  }
+
+  // Pre-fetch persons and relationships for authorized viewers so the client gets instant 0-delay SSR hydration
+  let treePersons: any[] = [];
+  let treeRelationships: any[] = [];
+  if (isAllowed) {
+    const [dbPersons, dbRelationships] = await Promise.all([
+      c.var.db
+        .select()
+        .from(persons)
+        .where(and(eq(persons.lineageId, lineageId), isNull(persons.deletedAt)))
+        .orderBy(persons.createdAt),
+      c.var.db
+        .select()
+        .from(relationships)
+        .where(eq(relationships.lineageId, lineageId))
+        .orderBy(relationships.createdAt),
+    ]);
+    const activePersonIds = new Set(dbPersons.map((p: any) => p.id));
+    treePersons = dbPersons;
+    treeRelationships = dbRelationships.filter(
+      (r: any) => activePersonIds.has(r.fromPersonId) && activePersonIds.has(r.toPersonId),
+    );
+  }
+
   const title = isPrivate
     ? 'Private Lineage – Lineage'
     : `${lineage.name} – Lineage`;
@@ -274,6 +304,41 @@ async function renderLineageHtml(c: any, lineageId: string): Promise<Response> {
 <meta name="twitter:description" content="${escapeHtml(description)}" />
 <meta name="twitter:image" content="${escapeHtml(imageUrl)}" />`;
 
+  const initialPayload = isAllowed
+    ? {
+        lineage: {
+          id: lineage.id,
+          name: lineage.name,
+          description: lineage.description,
+          coverImageKey: lineage.coverImageKey,
+          visibility: lineage.visibility,
+          updatedAt: lineage.updatedAt,
+          createdBy: lineage.createdBy,
+        },
+        persons: treePersons,
+        relationships: treeRelationships,
+        role: access.role,
+        permissions: access.permissions,
+        user: user
+          ? {
+              id: user.id,
+              name: user.name,
+              email: user.email,
+              picture: user.picture,
+              plan: user.plan,
+            }
+          : null,
+        config: {
+          environment: c.env.ENVIRONMENT,
+          turnstileSiteKey: c.env.TURNSTILE_SITE_KEY ?? null,
+        },
+      }
+    : null;
+
+  const safeJson = initialPayload
+    ? JSON.stringify(initialPayload).replace(/</g, '\\u003c')
+    : null;
+
   const rewriter = new HTMLRewriter()
     .on('title', {
       element(element) {
@@ -305,6 +370,17 @@ ${ogImageTags}`,
       },
     });
 
+  if (safeJson) {
+    rewriter.on('body', {
+      element(element) {
+        element.prepend(
+          `<script id="__LINEAGE_DATA__" type="application/json">${safeJson}</script>`,
+          { html: true },
+        );
+      },
+    });
+  }
+
   if (c.req.method === 'HEAD') {
     return new Response(null, { status: 200, headers });
   }
@@ -318,6 +394,39 @@ ${ogImageTags}`,
   );
 }
 
+app.get('/robots.txt', async (c) => {
+  const asset = await c.env.ASSETS.fetch(new Request(new URL('/robots.txt', c.req.url).toString()));
+  return new Response(asset.body, {
+    status: asset.status,
+    headers: {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'public, max-age=86400',
+    },
+  });
+});
+
+app.get('/llms.txt', async (c) => {
+  const asset = await c.env.ASSETS.fetch(new Request(new URL('/llms.txt', c.req.url).toString()));
+  return new Response(asset.body, {
+    status: asset.status,
+    headers: {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'public, max-age=86400',
+    },
+  });
+});
+
+app.get('/sitemap.xml', async (c) => {
+  const asset = await c.env.ASSETS.fetch(new Request(new URL('/sitemap.xml', c.req.url).toString()));
+  return new Response(asset.body, {
+    status: asset.status,
+    headers: {
+      'Content-Type': 'application/xml; charset=utf-8',
+      'Cache-Control': 'public, max-age=86400',
+    },
+  });
+});
+
 // Explicit routes for lineage pages to guarantee SSR OG metadata injection
 app.get('/l/:id', (c) => renderLineageHtml(c, c.req.param('id')));
 app.get('/tree/:id', (c) => renderLineageHtml(c, c.req.param('id')));
@@ -329,12 +438,17 @@ app.notFound(async (c) => {
     return c.json({ error: 'Not found' }, 404);
   }
 
-  // Handle root icon/manifest assets with explicit browser caching
+  // Handle root icon/manifest/SEO assets with explicit browser caching
   if (ROOT_ICON_ASSETS.has(url.pathname)) {
     const asset = await c.env.ASSETS.fetch(c.req.raw);
     const headers = new Headers(asset.headers);
     if (asset.status !== 404) {
       headers.set('Cache-Control', 'public, max-age=86400');
+      if (url.pathname === '/robots.txt' || url.pathname === '/llms.txt') {
+        headers.set('Content-Type', 'text/plain; charset=utf-8');
+      } else if (url.pathname === '/sitemap.xml') {
+        headers.set('Content-Type', 'application/xml; charset=utf-8');
+      }
     }
     return new Response(asset.body, {
       status: asset.status,

@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
-import Cropper, { type Area } from 'react-easy-crop';
+import { Suspense, lazy, useEffect, useState } from 'react';
+import type { Area } from 'react-easy-crop';
 import { Loader2 } from 'lucide-react';
 import { cropImage, type CroppedImage } from '../../lib/crop';
 import { Modal, ModalButton } from '../ui/Modal';
+
+const Cropper = lazy(() => import('react-easy-crop'));
 
 interface PhotoCropModalProps {
   open: boolean;
@@ -83,19 +85,27 @@ export function PhotoCropModal({
       <div className="space-y-4">
         <div className="relative h-[46vh] min-h-[320px] overflow-hidden rounded-2xl bg-ink dark:bg-zinc-950">
           {imageSrc ? (
-            <Cropper
-              image={imageSrc}
-              crop={crop}
-              zoom={zoom}
-              aspect={aspect}
-              cropShape="rect"
-              showGrid
-              onCropChange={setCrop}
-              onZoomChange={setZoom}
-              onCropComplete={(_croppedArea, croppedAreaPixels) =>
-                setArea(croppedAreaPixels)
+            <Suspense
+              fallback={
+                <div className="flex h-full items-center justify-center text-parchment/60">
+                  <Loader2 className="h-6 w-6 animate-spin" />
+                </div>
               }
-            />
+            >
+              <Cropper
+                image={imageSrc}
+                crop={crop}
+                zoom={zoom}
+                aspect={aspect}
+                cropShape="rect"
+                showGrid
+                onCropChange={setCrop}
+                onZoomChange={setZoom}
+                onCropComplete={(_croppedArea, croppedAreaPixels) =>
+                  setArea(croppedAreaPixels)
+                }
+              />
+            </Suspense>
           ) : (
             <div className="flex h-full items-center justify-center text-sm text-parchment/60">
               No image selected

@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Allow: /l/
+Disallow: /api/
+Disallow: /auth/
+
+Sitemap: https://lineage.touchwood.workers.dev/sitemap.xml

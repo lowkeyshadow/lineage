@@ -1,4 +1,3 @@
-import JSZip from 'jszip';
 import { layoutFamilyTree, buildAllFamilyEdgePaths } from './layout';
 import type { Lineage, Person, Relationship } from './types';
 import { getPhotoUrl } from './utils';
@@ -538,6 +537,7 @@ export async function generateMediaArchiveZip(
   relationships: Relationship[],
   onProgress?: (status: string) => void,
 ): Promise<Blob> {
+  const { default: JSZip } = await import('jszip');
   const zip = new JSZip();
 
   // 1. Add core data exports

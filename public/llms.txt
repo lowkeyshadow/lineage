@@ -1,0 +1,15 @@
+# Lineage
+
+> Collaborative, source-backed family trees preserved one story at a time.
+
+Lineage is a web application for creating, exploring, and collaborating on family trees. It features permanent shareable permalinks (/l/<uuid>), real-time visual canvas editing, proposal and approval workflows, and multi-format genealogical export.
+
+## Main Pages
+- [Home Dashboard](https://lineage.touchwood.workers.dev/home): Overview of personal and shared family trees
+- [Pricing](https://lineage.touchwood.workers.dev/pricing): Free and Pro plan features and details
+
+## Features
+- Interactive family tree canvas with generational leveling and auto-layout
+- Source citations, biographical notes, and high-resolution photo preservation
+- Genealogical data interchange: GEDCOM 5.5.1, SVG, JSON, and CSV export
+- Strict Role-Based Access Control: Owner, Admin, Member, and Guest
