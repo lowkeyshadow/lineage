@@ -1924,6 +1924,22 @@ export function App() {
     notify('Edit proposal submitted for review.', 'success');
   };
 
+  const handlePersonUpdatedFromHistory = useCallback((updated: Person) => {
+    setPersons((currentPersons) =>
+      currentPersons.map((existing) =>
+        existing.id === updated.id ? { ...existing, ...updated } : existing,
+      ),
+    );
+    setInspector((currentInspector) =>
+      currentInspector?.person?.id === updated.id
+        ? {
+            ...currentInspector,
+            person: { ...currentInspector.person, ...updated },
+          }
+        : currentInspector,
+    );
+  }, []);
+
   const handleDiscardDraft = () => {
     if (inspector?.isDraft && inspector.person?.id) {
       removeDraftPerson(inspector.person.id);
@@ -3661,6 +3677,8 @@ export function App() {
         relationships={relationships}
         proposal={inspector?.proposal ?? null}
         isAdminOrOwner={isAdminOrOwner}
+        isOwner={role === 'owner'}
+        onPersonUpdated={handlePersonUpdatedFromHistory}
         onApproveProposal={handleApproveProposal}
         onRejectProposal={handleRejectProposal}
         onDismissProposal={handleDismissProposal}

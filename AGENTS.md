@@ -178,6 +178,13 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
   - Author/submitter name or email.
   - Commit status badge (Approved / Pending / Rejected).
   - Granular field-level changes applied in that revision (only changed fields, old strikethrough $\rightarrow$ new bold).
+- **Creator-Exclusive Granular Historical Restoration (`POST /api/lineages/:id/persons/:personId/history/:changeId/apply`)**:
+  - The lineage creator (`owner`) has exclusive authority to cherry-pick or revive changes from past proposals (including those previously rejected by administrators, or older superseded revisions).
+  - Normal admins and members cannot see or execute historical application (strictly returns **HTTP 403 Forbidden**).
+  - **Granular Actions**: Individual historical entries provide distinct buttons:
+    - **Apply photo**: Extracts and applies strictly the `photoKey` from that revision without overriding textual details, adjusting storage quota accounting accordingly.
+    - **Apply info**: Extracts and applies strictly the biographical and vital fields (`name`, `birthDate`, `deathDate`, `birthPlace`, `deathPlace`, `bio`, etc.) while leaving the current live portrait untouched.
+  - Applying a historical change immediately updates the live relative on the canvas and in the inspector with zero data loss or re-uploading.
 
 ### In-Inspector Visual Diffs
 - The inspector drawer (`PersonInspectorDrawer.tsx`) displays:

@@ -772,6 +772,178 @@ personsRoute.get('/:lineageId/persons/:personId/history', async (c) => {
   return c.json({ history });
 });
 
+personsRoute.post(
+  '/:lineageId/persons/:personId/history/:changeId/apply',
+  treeMutationLimiter,
+  async (c) => {
+    const access = await getLineageAccess(
+      c.var.db,
+      c.req.param('lineageId'),
+      c.var.user?.id ?? null,
+    );
+    if (
+      !access ||
+      access.role !== 'owner' ||
+      access.lineage.createdBy !== c.var.user?.id
+    ) {
+      throw new HTTPException(403, {
+        message: 'Only the lineage creator can restore or apply historical changes',
+      });
+    }
+
+    const { db } = c.var;
+    const personId = c.req.param('personId');
+    const changeId = c.req.param('changeId');
+
+    const change = await db
+      .select({
+        id: proposalChanges.id,
+        proposalId: proposalChanges.proposalId,
+        entityId: proposalChanges.entityId,
+        payload: proposalChanges.payload,
+      })
+      .from(proposalChanges)
+      .innerJoin(proposals, eq(proposalChanges.proposalId, proposals.id))
+      .where(
+        and(
+          eq(proposals.lineageId, access.lineage.id),
+          eq(proposalChanges.id, changeId),
+          or(
+            eq(proposalChanges.entityId, personId),
+            eq(proposalChanges.proposalId, personId),
+          ),
+        ),
+      )
+      .get();
+    if (!change) {
+      throw new HTTPException(404, { message: 'Historical change not found' });
+    }
+
+    const existing = await db
+      .select()
+      .from(persons)
+      .where(
+        and(eq(persons.id, personId), eq(persons.lineageId, access.lineage.id)),
+      )
+      .get();
+    if (!existing) {
+      throw new HTTPException(404, { message: 'Person not found' });
+    }
+
+    const body = await c.req
+      .json<{ mode?: 'all' | 'photo' | 'info' }>()
+      .catch(() => ({}) as { mode?: 'all' | 'photo' | 'info' });
+    const mode = body.mode ?? 'all';
+    if (mode !== 'all' && mode !== 'photo' && mode !== 'info') {
+      throw new HTTPException(400, { message: 'Invalid apply mode' });
+    }
+
+    let payload: Record<string, unknown> = {};
+    const rawPayload = change.payload;
+    if (typeof rawPayload === 'string') {
+      try {
+        const parsed = JSON.parse(rawPayload);
+        if (isRecord(parsed)) payload = parsed;
+      } catch {
+        payload = {};
+      }
+    } else if (isRecord(rawPayload)) {
+      payload = rawPayload;
+    }
+
+    const changes: Partial<typeof persons.$inferInsert> = {};
+
+    if ((mode === 'photo' || mode === 'all') && 'photoKey' in payload) {
+      changes.photoKey = optionalString(
+        payload.photoKey,
+        'Photo key',
+        1_000_000,
+      );
+    }
+
+    if (mode === 'info' || mode === 'all') {
+      if ('name' in payload) changes.name = requiredString(payload.name, 'Name', 160);
+      if ('nameAlt' in payload)
+        changes.nameAlt = optionalString(payload.nameAlt, 'Secondary name', 160);
+      if ('maidenName' in payload)
+        changes.maidenName = optionalString(payload.maidenName, 'Maiden name', 160);
+      if ('maidenNameAlt' in payload)
+        changes.maidenNameAlt = optionalString(
+          payload.maidenNameAlt,
+          'Secondary maiden name',
+          160,
+        );
+      if ('gender' in payload)
+        changes.gender = normalizeGender(
+          payload.gender,
+        ) as typeof persons.$inferInsert.gender;
+      if ('birthDate' in payload)
+        changes.birthDate = optionalString(payload.birthDate, 'Birth date', 40);
+      if ('birthOrder' in payload)
+        changes.birthOrder = optionalNumber(payload.birthOrder, 'Birth order');
+      if ('deathDate' in payload)
+        changes.deathDate = optionalString(payload.deathDate, 'Death date', 40);
+      if ('birthPlace' in payload)
+        changes.birthPlace = optionalString(payload.birthPlace, 'Birth place', 240);
+      if ('deathPlace' in payload)
+        changes.deathPlace = optionalString(payload.deathPlace, 'Death place', 240);
+      if ('bio' in payload) changes.bio = optionalString(payload.bio, 'Bio', 4000);
+    }
+
+    if (Object.keys(changes).length === 0) {
+      throw new HTTPException(400, {
+        message:
+          mode === 'photo'
+            ? 'No photo found in this historical change'
+            : 'No applicable details found in this historical change',
+      });
+    }
+
+    changes.updatedAt = new Date();
+
+    if ('photoKey' in changes) {
+      const newBytes = estimatePhotoBytes(changes.photoKey ?? undefined);
+      const oldBytes = estimatePhotoBytes(existing.photoKey ?? undefined);
+      const delta = newBytes - oldBytes;
+      if (delta > 0) {
+        if (
+          access.lineage.storageUsedBytes + delta >
+          access.lineage.storageLimitBytes
+        ) {
+          throw new HTTPException(413, {
+            message:
+              'Lineage storage quota exceeded. Upgrade to Pro for more space.',
+          });
+        }
+        await db
+          .update(lineages)
+          .set({
+            storageUsedBytes: sql`${lineages.storageUsedBytes} + ${delta}`,
+            updatedAt: new Date(),
+          })
+          .where(eq(lineages.id, access.lineage.id));
+      } else if (delta < 0) {
+        await db
+          .update(lineages)
+          .set({
+            storageUsedBytes: sql`MAX(0, ${lineages.storageUsedBytes} + ${delta})`,
+            updatedAt: new Date(),
+          })
+          .where(eq(lineages.id, access.lineage.id));
+      }
+    }
+
+    const person = await db
+      .update(persons)
+      .set(changes)
+      .where(eq(persons.id, personId))
+      .returning()
+      .get();
+
+    return c.json({ person, appliedMode: mode });
+  },
+);
+
 personsRoute.delete('/:lineageId/persons/:personId', treeMutationLimiter, async (c) => {
   const access = requireLineagePermission(
     await getLineageAccess(

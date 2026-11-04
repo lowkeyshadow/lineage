@@ -45,6 +45,8 @@ interface PersonInspectorDrawerProps {
   relationships: Relationship[];
   proposal?: Proposal | null;
   isAdminOrOwner?: boolean;
+  isOwner?: boolean;
+  onPersonUpdated?: (updated: Person) => void;
   onApproveProposal?: (proposalId: string, note?: string) => Promise<void>;
   onRejectProposal?: (proposalId: string, reason?: string) => Promise<void>;
   onDismissProposal?: (proposalId: string) => Promise<void> | void;
@@ -147,6 +149,8 @@ export function PersonInspectorDrawer({
   relationships,
   proposal = null,
   isAdminOrOwner = false,
+  isOwner = false,
+  onPersonUpdated,
   onApproveProposal,
   onRejectProposal,
   onDismissProposal,
@@ -814,6 +818,8 @@ export function PersonInspectorDrawer({
               loading={historyLoading}
               error={historyError}
               person={person}
+              isOwner={isOwner}
+              onPersonUpdated={onPersonUpdated}
               onBack={() => setHistoryOpen(false)}
             />
           ) : (
@@ -1746,21 +1752,69 @@ function replayHistory(entries: PersonHistoryEntry[]): Map<string, HistoryDiff> 
   return diffs;
 }
 
+const APPLY_INFO_KEYS = [
+  'name',
+  'nameAlt',
+  'maidenName',
+  'maidenNameAlt',
+  'gender',
+  'birthDate',
+  'birthOrder',
+  'deathDate',
+  'birthPlace',
+  'deathPlace',
+  'bio',
+] as const;
+
 function HistoryTimeline({
   entries,
   loading,
   error,
   person,
+  isOwner = false,
+  onPersonUpdated,
+  onBack,
 }: {
   entries: PersonHistoryEntry[] | null;
   loading: boolean;
   error: string | null;
   person: Person;
+  isOwner?: boolean;
+  onPersonUpdated?: (updated: Person) => void;
   onBack?: () => void;
 }) {
   const { t } = useLocale();
   const rows = entries ?? [];
   const diffs = replayHistory([...rows].reverse());
+  const [applying, setApplying] = useState<string | null>(null);
+  const [applyMessage, setApplyMessage] = useState<string | null>(null);
+  const [applyError, setApplyError] = useState<string | null>(null);
+
+  const handleApply = async (
+    changeId: string,
+    mode: 'photo' | 'info',
+    label: string,
+  ) => {
+    setApplying(`${changeId}:${mode}`);
+    setApplyMessage(null);
+    setApplyError(null);
+    try {
+      const result = await api.applyPersonHistory(
+        person.lineageId,
+        person.id,
+        changeId,
+        mode,
+      );
+      onPersonUpdated?.(result.person);
+      setApplyMessage(`${label} applied successfully.`);
+    } catch (err) {
+      setApplyError(
+        err instanceof Error ? err.message : 'Could not apply historical change',
+      );
+    } finally {
+      setApplying(null);
+    }
+  };
 
   return (
     <div className="rounded-xl border border-ink/10 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-800/60">
@@ -1777,6 +1831,18 @@ function HistoryTimeline({
       {error && (
         <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
           {error}
+        </p>
+      )}
+
+      {applyMessage && (
+        <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+          {applyMessage}
+        </p>
+      )}
+
+      {applyError && (
+        <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
+          {applyError}
         </p>
       )}
 
@@ -1801,6 +1867,11 @@ function HistoryTimeline({
           };
           const hasChanges =
             diff.changedFields.length > 0 || diff.photoChanged;
+          const entryPayload = entry.payload ?? {};
+          const hasPhoto = diff.photoChanged || 'photoKey' in entryPayload;
+          const hasInfo =
+            diff.changedFields.length > 0 ||
+            APPLY_INFO_KEYS.some((key) => key in entryPayload);
 
           return (
             <article
@@ -1905,6 +1976,45 @@ function HistoryTimeline({
                 <p className="mt-1 text-[10px] text-red-600 dark:text-red-400">
                   Reason: {entry.rejectReason}
                 </p>
+              )}
+
+              {isOwner && (hasPhoto || hasInfo) && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {hasPhoto && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleApply(entry.changeId, 'photo', 'Photo')
+                      }
+                      disabled={applying !== null}
+                      className="inline-flex items-center gap-1 rounded-full border border-sky-300 bg-sky-50 px-2.5 py-1 text-[10px] font-medium text-sky-700 transition hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300 dark:hover:bg-sky-900/60"
+                    >
+                      {applying === `${entry.changeId}:photo` ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Camera className="h-3 w-3" />
+                      )}
+                      Apply photo
+                    </button>
+                  )}
+                  {hasInfo && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleApply(entry.changeId, 'info', 'Info')
+                      }
+                      disabled={applying !== null}
+                      className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[10px] font-medium text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
+                    >
+                      {applying === `${entry.changeId}:info` ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Check className="h-3 w-3" />
+                      )}
+                      Apply info
+                    </button>
+                  )}
+                </div>
               )}
             </article>
           );

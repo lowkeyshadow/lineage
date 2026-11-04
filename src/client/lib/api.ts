@@ -185,6 +185,20 @@ export const api = {
       `/api/lineages/${lineageId}/persons/${personId}/history`,
     ),
 
+  applyPersonHistory: (
+    lineageId: string,
+    personId: string,
+    changeId: string,
+    mode: 'all' | 'photo' | 'info',
+  ) =>
+    request<{ person: Person; appliedMode: string }>(
+      `/api/lineages/${lineageId}/persons/${personId}/history/${changeId}/apply`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ mode }),
+      },
+    ),
+
   listProposals: (lineageId: string, status = 'pending') =>
     request<{ proposals: Proposal[] }>(
       `/api/lineages/${lineageId}/proposals?status=${status}`,
