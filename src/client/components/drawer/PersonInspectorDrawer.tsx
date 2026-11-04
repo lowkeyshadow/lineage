@@ -1696,8 +1696,33 @@ function StatusBadge({ status }: { status: PersonHistoryEntry['status'] }) {
   );
 }
 
-const HISTORY_FIELDS = [
-  'name',
+function RoleBadge({
+  role,
+}: {
+  role?: 'owner' | 'admin' | 'contributor' | null;
+}) {
+  if (!role) return null;
+  const label =
+    role === 'owner' ? 'Creator' : role === 'admin' ? 'Admin' : 'Contributor';
+  const classes =
+    role === 'owner'
+      ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300'
+      : role === 'admin'
+        ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'
+        : 'bg-ink/5 text-ink/50 dark:bg-zinc-700 dark:text-zinc-400';
+  return (
+    <span
+      className={cn(
+        'shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide',
+        classes,
+      )}
+    >
+      {label}
+    </span>
+  );
+}
+
+const HISTORY_FIELDS = [  'name',
   'maidenName',
   'gender',
   'birthDate',
@@ -1880,9 +1905,12 @@ function HistoryTimeline({
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="truncate text-[11px] font-semibold text-ink dark:text-zinc-100">
-                    {author}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="truncate text-[11px] font-semibold text-ink dark:text-zinc-100">
+                      {author}
+                    </p>
+                    <RoleBadge role={entry.submitterRole} />
+                  </div>
                   <p className="text-[10px] text-ink/45 dark:text-zinc-500">
                     {when
                       ? new Date(when).toLocaleString(undefined, {
@@ -1894,7 +1922,7 @@ function HistoryTimeline({
                         })
                       : 'Unknown date'}
                   </p>
-                  {entry.submitterName && entry.submitterEmail && (
+                  {entry.submitterEmail && (
                     <p className="truncate text-[10px] text-ink/45 dark:text-zinc-500">
                       {entry.submitterEmail}
                     </p>
@@ -1969,6 +1997,26 @@ function HistoryTimeline({
               {entry.note && (
                 <p className="mt-1 rounded bg-parchment/70 px-2 py-1 text-[10px] italic text-ink/60 dark:bg-zinc-900/50 dark:text-zinc-300">
                   “{entry.note}”
+                </p>
+              )}
+
+              {(entry.reviewerName || entry.reviewerEmail) && (
+                <p className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-ink/50 dark:text-zinc-400">
+                  <span>
+                    {entry.status === 'rejected' ? 'Rejected by' : 'Approved by'}{' '}
+                    {entry.reviewerName ?? entry.reviewerEmail}
+                  </span>
+                  {entry.reviewerName && entry.reviewerEmail && (
+                    <span className="truncate">({entry.reviewerEmail})</span>
+                  )}
+                  <RoleBadge role={entry.reviewerRole} />
+                </p>
+              )}
+
+              {entry.reviewNote && entry.reviewNote !== entry.note && (
+                <p className="mt-1 text-[10px] text-ink/55 dark:text-zinc-400">
+                  <span className="font-medium">Reviewer note:</span>{' '}
+                  {entry.reviewNote}
                 </p>
               )}
 

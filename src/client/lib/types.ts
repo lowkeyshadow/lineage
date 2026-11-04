@@ -151,9 +151,14 @@ export interface PersonHistoryEntry {
   submitterName: string | null;
   submitterEmail: string | null;
   userId: string | null;
+  reviewerName?: string | null;
+  reviewerEmail?: string | null;
   reviewedAt: string | null;
+  reviewNote?: string | null;
   rejectReason: string | null;
   proposalCreatedAt: string | null;
+  submitterRole?: 'owner' | 'admin' | 'contributor' | null;
+  reviewerRole?: 'owner' | 'admin' | null;
 }
 
 export interface BinnedPerson {

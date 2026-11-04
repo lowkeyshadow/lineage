@@ -175,9 +175,12 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 - Clicking **History** fetches the person's revision timeline via `GET /api/lineages/:id/persons/:id/history`.
 - Displays commit cards detailing:
   - Date and exact timestamp.
-  - Author/submitter name or email.
+  - Submitter name, email address, and role badge (`Creator`, `Admin`, or `Contributor`).
   - Commit status badge (Approved / Pending / Rejected).
+  - Reviewer attribution: Displays reviewer's full name, email address, role badge, and review/rejection notes (`Approved by ...` or `Rejected by ...`).
   - Granular field-level changes applied in that revision (only changed fields, old strikethrough $\rightarrow$ new bold).
+- **Universal Direct Action Audit Logging**:
+  - Direct updates by Admins/Creators (`PATCH /api/lineages/:id/persons/:id`), new relative creations (`POST /api/lineages/:id/persons`), and historical restorations (`POST /api/lineages/:id/persons/:id/history/:changeId/apply`) automatically generate approved audit log records with author email attribution, guaranteeing zero blind spots in tree history.
 - **Creator-Exclusive Granular Historical Restoration (`POST /api/lineages/:id/persons/:personId/history/:changeId/apply`)**:
   - The lineage creator (`owner`) has exclusive authority to cherry-pick or revive changes from past proposals (including those previously rejected by administrators, or older superseded revisions).
   - Normal admins and members cannot see or execute historical application (strictly returns **HTTP 403 Forbidden**).

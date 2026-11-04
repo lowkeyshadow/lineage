@@ -1,6 +1,18 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { and, count, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
+import {
+  aliasedTable,
+  and,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 import {
   lineages,
   persons,
@@ -616,6 +628,37 @@ personsRoute.post('/:lineageId/persons', treeMutationLimiter, async (c) => {
     .where(eq(persons.id, personId))
     .get();
 
+  const isOwner = access.role === 'owner';
+  const roleLabel = isOwner ? 'Creator' : 'Admin';
+  const auditProposalId = crypto.randomUUID();
+  const now = new Date();
+  await db.batch([
+    db.insert(proposals).values({
+      id: auditProposalId,
+      lineageId,
+      userId: actor?.id ?? null,
+      submitterName: actor?.name ?? roleLabel,
+      submitterEmail: actor?.email ?? null,
+      note: `Direct addition by ${roleLabel}`,
+      status: 'approved',
+      turnstileVerified: true,
+      reviewedBy: actor?.id ?? null,
+      reviewedAt: now,
+      reviewNote: `Applied directly by ${roleLabel}`,
+      createdAt: now,
+      updatedAt: now,
+    }),
+    db.insert(proposalChanges).values({
+      id: crypto.randomUUID(),
+      proposalId: auditProposalId,
+      entity: 'person',
+      action: 'create',
+      entityId: personId,
+      payload: input as Record<string, unknown>,
+      createdAt: now,
+    }),
+  ]);
+
   return c.json({ person }, 201);
 });
 
@@ -629,6 +672,7 @@ personsRoute.patch('/:lineageId/persons/:personId', treeMutationLimiter, async (
     'canEdit',
   );
   const { db } = c.var;
+  const actor = c.var.user;
   const personId = c.req.param('personId');
 
   const existing = await db
@@ -703,6 +747,37 @@ personsRoute.patch('/:lineageId/persons/:personId', treeMutationLimiter, async (
     .returning()
     .get();
 
+  const isOwner = access.role === 'owner';
+  const roleLabel = isOwner ? 'Creator' : 'Admin';
+  const auditProposalId = crypto.randomUUID();
+  const now = new Date();
+  await db.batch([
+    db.insert(proposals).values({
+      id: auditProposalId,
+      lineageId: access.lineage.id,
+      userId: actor?.id ?? null,
+      submitterName: actor?.name ?? roleLabel,
+      submitterEmail: actor?.email ?? null,
+      note: `Direct edit by ${roleLabel}`,
+      status: 'approved',
+      turnstileVerified: true,
+      reviewedBy: actor?.id ?? null,
+      reviewedAt: now,
+      reviewNote: `Applied directly by ${roleLabel}`,
+      createdAt: now,
+      updatedAt: now,
+    }),
+    db.insert(proposalChanges).values({
+      id: crypto.randomUUID(),
+      proposalId: auditProposalId,
+      entity: 'person',
+      action: 'update',
+      entityId: personId,
+      payload: changes as Record<string, unknown>,
+      createdAt: now,
+    }),
+  ]);
+
   return c.json({ person });
 });
 
@@ -715,6 +790,8 @@ personsRoute.get('/:lineageId/persons/:personId/history', async (c) => {
     ),
   );
   const personId = c.req.param('personId');
+  const submitterUser = aliasedTable(users, 'submitter_users');
+  const reviewerUser = aliasedTable(users, 'reviewer_users');
 
   const rows = await c.var.db
     .select({
@@ -727,15 +804,27 @@ personsRoute.get('/:lineageId/persons/:personId/history', async (c) => {
       changeCreatedAt: proposalChanges.createdAt,
       status: proposals.status,
       note: proposals.note,
-      submitterName: proposals.submitterName,
-      submitterEmail: proposals.submitterEmail,
+      submitterName: sql`COALESCE(${submitterUser.name}, ${proposals.submitterName})`,
+      submitterEmail: sql`COALESCE(${submitterUser.email}, ${proposals.submitterEmail})`,
       userId: proposals.userId,
+      reviewerName: reviewerUser.name,
+      reviewerEmail: reviewerUser.email,
+      reviewedBy: proposals.reviewedBy,
       reviewedAt: proposals.reviewedAt,
+      reviewNote: proposals.reviewNote,
       rejectReason: proposals.rejectReason,
       proposalCreatedAt: proposals.createdAt,
+      submitterRole: sql<
+        'owner' | 'admin' | 'contributor'
+      >`CASE WHEN ${proposals.userId} = ${access.lineage.createdBy} THEN 'owner' WHEN ${proposals.userId} IS NOT NULL THEN 'admin' ELSE 'contributor' END`,
+      reviewerRole: sql<
+        'owner' | 'admin' | null
+      >`CASE WHEN ${proposals.reviewedBy} = ${access.lineage.createdBy} THEN 'owner' WHEN ${proposals.reviewedBy} IS NOT NULL THEN 'admin' ELSE NULL END`,
     })
     .from(proposalChanges)
     .innerJoin(proposals, eq(proposalChanges.proposalId, proposals.id))
+    .leftJoin(submitterUser, eq(proposals.userId, submitterUser.id))
+    .leftJoin(reviewerUser, eq(proposals.reviewedBy, reviewerUser.id))
     .where(
       and(
         eq(proposals.lineageId, access.lineage.id),
@@ -939,6 +1028,36 @@ personsRoute.post(
       .where(eq(persons.id, personId))
       .returning()
       .get();
+
+    const actor = c.var.user;
+    const auditProposalId = crypto.randomUUID();
+    const now = new Date();
+    await db.batch([
+      db.insert(proposals).values({
+        id: auditProposalId,
+        lineageId: access.lineage.id,
+        userId: actor?.id ?? null,
+        submitterName: actor?.name ?? 'Creator',
+        submitterEmail: actor?.email ?? null,
+        note: 'Restored from history by Creator',
+        status: 'approved',
+        turnstileVerified: true,
+        reviewedBy: actor?.id ?? null,
+        reviewedAt: now,
+        reviewNote: 'Applied directly by Creator',
+        createdAt: now,
+        updatedAt: now,
+      }),
+      db.insert(proposalChanges).values({
+        id: crypto.randomUUID(),
+        proposalId: auditProposalId,
+        entity: 'person',
+        action: 'update',
+        entityId: personId,
+        payload: changes as Record<string, unknown>,
+        createdAt: now,
+      }),
+    ]);
 
     return c.json({ person, appliedMode: mode });
   },
