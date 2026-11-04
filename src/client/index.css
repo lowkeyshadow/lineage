@@ -20,6 +20,25 @@ body {
   @apply bg-parchment text-ink dark:bg-[#090909] dark:text-zinc-100 antialiased;
 }
 
+/* React Flow Zoom / Pan Controls (Light & Dark Mode Parity) */
+:root {
+  --xy-controls-button-background-color: rgba(255, 255, 255, 0.95);
+  --xy-controls-button-background-color-hover: rgba(244, 244, 245, 1);
+  --xy-controls-button-color: rgba(27, 26, 23, 0.75);
+  --xy-controls-button-color-hover: rgba(27, 26, 23, 0.95);
+  --xy-controls-button-border-color: rgba(27, 26, 23, 0.1);
+}
+
+.dark,
+.dark .react-flow,
+.dark .react-flow__controls {
+  --xy-controls-button-background-color: #18181b !important;
+  --xy-controls-button-background-color-hover: #27272a !important;
+  --xy-controls-button-color: #d4d4d8 !important;
+  --xy-controls-button-color-hover: #f4f4f5 !important;
+  --xy-controls-button-border-color: rgba(63, 63, 70, 0.6) !important;
+}
+
 .react-flow__controls {
   overflow: hidden !important;
   border-radius: 0.75rem !important;
@@ -30,7 +49,8 @@ body {
 
 .dark .react-flow__controls {
   border-color: rgba(63, 63, 70, 0.8) !important;
-  background-color: rgba(24, 24, 27, 0.95) !important;
+  background-color: #18181b !important;
+  background: #18181b !important;
   box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5) !important;
 }
 
@@ -48,20 +68,33 @@ body {
 }
 
 .dark .react-flow__controls-button {
-  background-color: transparent !important;
+  background-color: #18181b !important;
+  background: #18181b !important;
   border-color: rgba(63, 63, 70, 0.6) !important;
+  border-bottom-color: rgba(63, 63, 70, 0.6) !important;
   color: #d4d4d8 !important;
   fill: #d4d4d8 !important;
 }
 
 .dark .react-flow__controls-button:hover {
-  background-color: rgba(39, 39, 42, 0.9) !important;
+  background-color: #27272a !important;
+  background: #27272a !important;
   color: #f4f4f5 !important;
   fill: #f4f4f5 !important;
 }
 
 .react-flow__controls-button svg {
   fill: currentColor !important;
+}
+
+.dark .react-flow__controls-button svg {
+  fill: #d4d4d8 !important;
+  color: #d4d4d8 !important;
+}
+
+.dark .react-flow__controls-button:hover svg {
+  fill: #f4f4f5 !important;
+  color: #f4f4f5 !important;
 }
 
 .react-flow__minimap {

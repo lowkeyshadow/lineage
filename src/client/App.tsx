@@ -333,6 +333,7 @@ function getInitialHydratedData(
   lineageId: string | null,
 ): (TreeCacheEntry & { user?: User | null; config?: AppConfig }) | null {
   if (typeof window === 'undefined') return null;
+  const sessionCached = lineageId ? getTreeFromCache(lineageId) : null;
   const script = document.getElementById('__LINEAGE_DATA__');
   if (script && script.textContent) {
     try {
@@ -340,11 +341,15 @@ function getInitialHydratedData(
       if (data && data.lineage && (!lineageId || data.lineage.id === lineageId)) {
         return {
           lineage: data.lineage,
-          role: data.role ?? null,
-          permissions: data.permissions ?? NO_PERMISSIONS,
-          persons: data.persons ?? [],
-          relationships: data.relationships ?? [],
-          timestamp: Date.now(),
+          role: sessionCached?.role ?? data.role ?? null,
+          permissions: sessionCached?.permissions ?? data.permissions ?? NO_PERMISSIONS,
+          persons: sessionCached?.persons && sessionCached.persons.length > 0
+            ? sessionCached.persons
+            : (data.persons ?? []),
+          relationships: sessionCached?.relationships && sessionCached.relationships.length > 0
+            ? sessionCached.relationships
+            : (data.relationships ?? []),
+          timestamp: sessionCached?.timestamp ?? Date.now(),
           user: data.user,
           config: data.config,
         };
@@ -353,7 +358,7 @@ function getInitialHydratedData(
       // ignore
     }
   }
-  return lineageId ? getTreeFromCache(lineageId) : null;
+  return sessionCached;
 }
 
 function getTreeFromCache(lineageId: string): TreeCacheEntry | null {
@@ -379,9 +384,15 @@ function setTreeInCache(
 ) {
   if (typeof window === 'undefined') return;
   try {
+    const sanitizedPersons = entry.persons.map((p) => {
+      if (p.photoKey && p.photoKey.startsWith('data:') && p.photoKey.length > 50000) {
+        return { ...p, photoKey: null };
+      }
+      return p;
+    });
     sessionStorage.setItem(
       `lineage_tree_${lineageId}`,
-      JSON.stringify({ ...entry, timestamp: Date.now() }),
+      JSON.stringify({ ...entry, persons: sanitizedPersons, timestamp: Date.now() }),
     );
   } catch {
     // storage quota or private window
@@ -541,8 +552,14 @@ export function App() {
     () => cachedInitial?.permissions ?? NO_PERMISSIONS,
   );
   const [demoMode, setDemoMode] = useState(false);
-  const [booting, setBooting] = useState(() => !cachedInitial);
-  const [loadingTree, setLoadingTree] = useState(false);
+  const [booting, setBooting] = useState(() => !cachedInitial?.lineage);
+  const [loadingTree, setLoadingTree] = useState(
+    () =>
+      Boolean(
+        initialTargetId &&
+          (!cachedInitial?.persons || cachedInitial.persons.length === 0),
+      ),
+  );
   const [autoAlignSignal, setAutoAlignSignal] = useState(0);
   const [showRelationships, setShowRelationships] = useState(false);
   const [showBirthOrder, setShowBirthOrder] = useState(true);
@@ -564,7 +581,9 @@ export function App() {
   const unseenBinCount = Math.max(0, binCount - effectiveSeenBinCount);
 
   const lastLoadedTreeIdRef = useRef<string | null>(
-    cachedInitial ? cachedInitial.lineage.id : null,
+    cachedInitial && cachedInitial.persons && cachedInitial.persons.length > 0
+      ? cachedInitial.lineage.id
+      : null,
   );
 
   const [inspector, setInspector] = useState<InspectorTarget | null>(null);
@@ -1036,6 +1055,27 @@ export function App() {
         } else {
           setRoute('landing');
         }
+
+        if (hasCachedPersons && param) {
+          api
+            .getTree(param)
+            .then((fresh) => {
+              if (cancelled || !fresh) return;
+              setPersons(fresh.persons);
+              setRelationships(fresh.relationships);
+              setRole(fresh.role ?? null);
+              setPermissions(fresh.permissions ?? NO_PERMISSIONS);
+              setBinCount(fresh.binCount ?? 0);
+              setTreeInCache(param, {
+                lineage: fresh.lineage,
+                role: fresh.role ?? null,
+                permissions: fresh.permissions ?? NO_PERMISSIONS,
+                persons: fresh.persons,
+                relationships: fresh.relationships,
+              });
+            })
+            .catch(() => {});
+        }
       } catch (error) {
         if (!cancelled) {
           setNotice({ kind: 'error', text: errorMessage(error) });
@@ -1043,6 +1083,7 @@ export function App() {
       } finally {
         if (!cancelled) {
           setBooting(false);
+          setLoadingTree(false);
           setAuthChecking(false);
         }
       }
@@ -3702,8 +3743,8 @@ export function App() {
               onSignIn={handleSignIn}
             />
           </Suspense>
-        ) : route === 'tree' && (demoMode || current) ? (
-          loadingTree && !demoMode ? (
+        ) : route === 'tree' ? (
+          (loadingTree || (!current && !demoMode)) ? (
             <div className="flex h-full items-center justify-center">
               <Loader2 className="h-6 w-6 animate-spin text-ink/40 dark:text-zinc-500" />
             </div>

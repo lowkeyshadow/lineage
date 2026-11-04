@@ -661,7 +661,7 @@ export function FamilyTreeCanvas({
         />
         <Controls
           showInteractive={false}
-          className="!rounded-xl !border !border-ink/10 !bg-white/90 !shadow-lg dark:!border-zinc-700 dark:!bg-zinc-900/90"
+          className="!rounded-xl !border !border-ink/10 !bg-white/95 !shadow-lg dark:!border-zinc-700 dark:!bg-zinc-900/95 [&>.react-flow__controls-button]:!border-ink/10 [&>.react-flow__controls-button]:!bg-white/95 [&>.react-flow__controls-button]:!text-ink/75 [&>.react-flow__controls-button]:hover:!bg-black/5 dark:[&>.react-flow__controls-button]:!border-zinc-800 dark:[&>.react-flow__controls-button]:!bg-zinc-900 dark:[&>.react-flow__controls-button]:!text-zinc-200 dark:[&>.react-flow__controls-button]:hover:!bg-zinc-800 dark:[&>.react-flow__controls-button_svg]:!fill-zinc-200"
         />
         {onAddIndependent && (
           <Panel position="top-left" className="!m-3">
