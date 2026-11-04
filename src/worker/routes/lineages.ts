@@ -90,7 +90,11 @@ lineagesRoute.get('/', async (c) => {
         } else {
           role = 'shared';
         }
-        return { ...lineage, role };
+        const coverImageKey =
+          lineage.coverImageKey && lineage.coverImageKey.startsWith('data:')
+            ? `/api/lineages/${lineage.id}/cover.jpg`
+            : lineage.coverImageKey;
+        return { ...lineage, coverImageKey, role };
       }),
   });
 });
@@ -564,8 +568,16 @@ lineagesRoute.get('/:id/tree', async (c) => {
     });
   }
 
+  const sanitizedLineage = {
+    ...access!.lineage,
+    coverImageKey:
+      access!.lineage.coverImageKey && access!.lineage.coverImageKey.startsWith('data:')
+        ? `/api/lineages/${access!.lineage.id}/cover.jpg`
+        : access!.lineage.coverImageKey,
+  };
+
   const payload = {
-    lineage: access!.lineage,
+    lineage: sanitizedLineage,
     role: access!.role,
     permissions: access!.permissions,
     persons: treePersons,

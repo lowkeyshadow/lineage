@@ -242,29 +242,6 @@ async function renderLineageHtml(c: any, lineageId: string): Promise<Response> {
     headers.set('Cache-Control', 'private, no-cache');
   }
 
-  // Pre-fetch persons and relationships for authorized viewers so the client gets instant 0-delay SSR hydration
-  let treePersons: any[] = [];
-  let treeRelationships: any[] = [];
-  if (isAllowed) {
-    const [dbPersons, dbRelationships] = await Promise.all([
-      c.var.db
-        .select()
-        .from(persons)
-        .where(and(eq(persons.lineageId, lineageId), isNull(persons.deletedAt)))
-        .orderBy(persons.createdAt),
-      c.var.db
-        .select()
-        .from(relationships)
-        .where(eq(relationships.lineageId, lineageId))
-        .orderBy(relationships.createdAt),
-    ]);
-    const activePersonIds = new Set(dbPersons.map((p: any) => p.id));
-    treePersons = dbPersons;
-    treeRelationships = dbRelationships.filter(
-      (r: any) => activePersonIds.has(r.fromPersonId) && activePersonIds.has(r.toPersonId),
-    );
-  }
-
   const title = isPrivate
     ? 'Private Lineage – Lineage'
     : `${lineage.name} – Lineage`;
@@ -310,13 +287,14 @@ async function renderLineageHtml(c: any, lineageId: string): Promise<Response> {
           id: lineage.id,
           name: lineage.name,
           description: lineage.description,
-          coverImageKey: lineage.coverImageKey,
+          coverImageKey:
+            lineage.coverImageKey && lineage.coverImageKey.startsWith('data:')
+              ? `/api/lineages/${lineage.id}/cover.jpg`
+              : lineage.coverImageKey,
           visibility: lineage.visibility,
           updatedAt: lineage.updatedAt,
           createdBy: lineage.createdBy,
         },
-        persons: treePersons,
-        relationships: treeRelationships,
         role: access.role,
         permissions: access.permissions,
         user: user

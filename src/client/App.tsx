@@ -842,8 +842,11 @@ export function App() {
 
     (async () => {
       try {
-        const hasHydratedTree = Boolean(
-          cachedInitial && (!param || cachedInitial.lineage.id === param),
+        const hasCachedPersons = Boolean(
+          cachedInitial &&
+            cachedInitial.persons &&
+            cachedInitial.persons.length > 0 &&
+            (!param || cachedInitial.lineage.id === param),
         );
         const hasHydratedUser = cachedInitial?.user !== undefined;
         const hasHydratedConfig = Boolean(cachedInitial?.config);
@@ -856,11 +859,11 @@ export function App() {
           ? Promise.resolve({ user: cachedInitial!.user ?? null })
           : api.getMe().catch(() => ({ user: null }));
 
-        const treePromise = hasHydratedTree
+        const treePromise = hasCachedPersons
           ? Promise.resolve({
               lineage: cachedInitial!.lineage,
-              persons: cachedInitial!.persons,
-              relationships: cachedInitial!.relationships,
+              persons: cachedInitial!.persons!,
+              relationships: cachedInitial!.relationships!,
               role: cachedInitial!.role,
               permissions: cachedInitial!.permissions,
               binCount: 0,
@@ -884,15 +887,23 @@ export function App() {
         setCachedUser(meResult.user);
         setAuthChecking(false);
 
+        // Defer lineage list fetching to idle time so it never competes with initial tree paint
         if (meResult.user) {
-          api
-            .listLineages()
-            .then((r) => {
-              if (cancelled) return;
-              setLineages(r.lineages);
-              setCachedLineages(r.lineages);
-            })
-            .catch(() => {});
+          const fetchList = () => {
+            api
+              .listLineages()
+              .then((r) => {
+                if (cancelled) return;
+                setLineages(r.lineages);
+                setCachedLineages(r.lineages);
+              })
+              .catch(() => {});
+          };
+          if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+            (window as any).requestIdleCallback(fetchList, { timeout: 3000 });
+          } else {
+            setTimeout(fetchList, 1500);
+          }
         } else {
           setLineages([]);
           setCachedLineages([]);
