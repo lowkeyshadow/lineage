@@ -590,12 +590,19 @@ export function FamilyTreeCanvas({
       relationships,
     );
 
+    const hasNewNodes = persons.some((p) => !livePositionsRef.current[p.id]);
     const activePositions: Record<string, { x: number; y: number }> = {};
-    for (const person of persons) {
-      if (livePositionsRef.current[person.id]) {
-        activePositions[person.id] = livePositionsRef.current[person.id];
-      } else {
+    if (hasNewNodes) {
+      for (const person of persons) {
         activePositions[person.id] = autoAligned[person.id] ?? { x: 0, y: 0 };
+      }
+    } else {
+      for (const person of persons) {
+        if (livePositionsRef.current[person.id]) {
+          activePositions[person.id] = livePositionsRef.current[person.id];
+        } else {
+          activePositions[person.id] = autoAligned[person.id] ?? { x: 0, y: 0 };
+        }
       }
     }
 

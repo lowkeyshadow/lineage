@@ -268,12 +268,12 @@ function layoutConnectedComponent(
               }
             }
 
-            // Order siblings from left to right (first born leftmost)
+            // Order siblings from left to right (younger/smaller leftmost, older rightmost)
             cluster.sort((a, b) => {
               const personA = personById.get(a);
               const personB = personById.get(b);
               if (!personA || !personB) return 0;
-              return compareBirthOrder(personA, personB);
+              return compareSiblingHorizontalOrder(personA, personB);
             });
 
             appendClusterWithSpouses(cluster);
@@ -297,7 +297,7 @@ function layoutConnectedComponent(
           const personA = personById.get(a);
           const personB = personById.get(b);
           if (!personA || !personB) return 0;
-          return compareBirthOrder(personA, personB);
+          return compareSiblingHorizontalOrder(personA, personB);
         });
 
         appendClusterWithSpouses(cluster);
@@ -467,15 +467,6 @@ function layoutConnectedComponent(
   for (let pass = 0; pass < 3; pass += 1) {
     for (let l = 0; l <= maxGen; l += 1) {
       const nodes = orderedByGen.get(l) ?? [];
-      nodes.sort((a, b) => {
-        const diff = (posX.get(a) ?? 0) - (posX.get(b) ?? 0);
-        if (Math.abs(diff) > 0.01) return diff;
-        const pA = personById.get(a);
-        const pB = personById.get(b);
-        if (isMale(pA) && isFemale(pB)) return -1;
-        if (isFemale(pA) && isMale(pB)) return 1;
-        return 0;
-      });
       for (let i = 1; i < nodes.length; i += 1) {
         const prevId = nodes[i - 1];
         const currId = nodes[i];
@@ -498,7 +489,7 @@ function layoutConnectedComponent(
     }
   }
 
-  // Final invariant check: Guarantee wife is always to the right of husband
+  // Final invariant check: Guarantee wife is always immediately to the right of husband
   for (const r of validEdges) {
     if (r.type === 'spouse') {
       const [hId, wId] = orderCoupleNodes(
@@ -506,39 +497,9 @@ function layoutConnectedComponent(
         personById,
       );
       const hX = posX.get(hId);
-      const wX = posX.get(wId);
-      if (hX !== undefined && wX !== undefined && wX < hX) {
-        posX.set(hId, wX);
-        posX.set(wId, hX);
+      if (hX !== undefined) {
+        posX.set(wId, Math.max(posX.get(wId) ?? 0, hX + step));
       }
-    }
-  }
-
-  // Final invariant check: Guarantee first born are on left side always (from left to right)
-  // whether their parents are added or not.
-  const checkedSiblings = new Set<string>();
-  for (const p of connectedPersons) {
-    if (checkedSiblings.has(p.id)) continue;
-    const sibSet = siblingsOf.get(p.id);
-    if (!sibSet || sibSet.size === 0) continue;
-
-    const group = [p.id, ...sibSet];
-    for (const id of group) checkedSiblings.add(id);
-
-    const sortedSiblings = group
-      .map((id) => personById.get(id))
-      .filter((person): person is Person => Boolean(person))
-      .sort(compareBirthOrder);
-
-    const sibXs = sortedSiblings
-      .map((person) => posX.get(person.id))
-      .filter((x): x is number => x !== undefined)
-      .sort((a, b) => a - b);
-
-    if (sibXs.length === sortedSiblings.length) {
-      sortedSiblings.forEach((person, index) => {
-        posX.set(person.id, sibXs[index]);
-      });
     }
   }
 
@@ -783,6 +744,13 @@ export function compareBirthOrder(personA: Person, personB: Person): number {
   if (dateB != null) return 1;
 
   return (personA.createdAt || '').localeCompare(personB.createdAt || '');
+}
+
+export function compareSiblingHorizontalOrder(
+  personA: Person,
+  personB: Person,
+): number {
+  return -compareBirthOrder(personA, personB);
 }
 
 export interface FamilyPathInfo {
@@ -1546,12 +1514,18 @@ export function resolveOverlappingPositions(
   const parentsByChild = new Map<string, Set<string>>();
   for (const p of persons) parentsByChild.set(p.id, new Set());
 
+  const spouseMap = new Map<string, Set<string>>();
+  for (const p of persons) spouseMap.set(p.id, new Set());
+
   for (const r of relationships) {
     if (r.type === 'parent') {
       parentsByChild.get(r.toPersonId)?.add(r.fromPersonId);
     } else if (r.type === 'sibling') {
       siblingSet.get(r.fromPersonId)?.add(r.toPersonId);
       siblingSet.get(r.toPersonId)?.add(r.fromPersonId);
+    } else if (r.type === 'spouse') {
+      spouseMap.get(r.fromPersonId)?.add(r.toPersonId);
+      spouseMap.get(r.toPersonId)?.add(r.fromPersonId);
     }
   }
 
@@ -1561,11 +1535,20 @@ export function resolveOverlappingPositions(
     if (!parents1 || parents1.size === 0) continue;
     for (const p2 of persons) {
       if (p1.id === p2.id) continue;
+      if (spouseMap.get(p1.id)?.has(p2.id)) continue;
       const parents2 = parentsByChild.get(p2.id);
       if (parents2 && [...parents1].some((parent) => parents2.has(parent))) {
         siblingSet.get(p1.id)?.add(p2.id);
         siblingSet.get(p2.id)?.add(p1.id);
       }
+    }
+  }
+
+  // Never consider spouses as siblings
+  for (const [pId, sps] of spouseMap) {
+    for (const spId of sps) {
+      siblingSet.get(pId)?.delete(spId);
+      siblingSet.get(spId)?.delete(pId);
     }
   }
 
@@ -1601,34 +1584,98 @@ export function resolveOverlappingPositions(
     });
   }
 
-  // For each row, enforce that firstborn are always on the left side (from left to right)
-  for (const row of rows) {
-    row.sort((a, b) => {
-      const isSibling = siblingSet.get(a.id)?.has(b.id);
-      if (isSibling) {
-        const pA = personById.get(a.id);
-        const pB = personById.get(b.id);
-        if (pA && pB) {
-          const birthDiff = compareBirthOrder(pA, pB);
-          if (birthDiff !== 0) return birthDiff;
-        }
-      }
-      return a.x - b.x;
-    });
+  interface FamilyUnit {
+    id: string;
+    allPersons: Person[];
+    currentMinX: number;
+  }
 
-    for (let i = 0; i < row.length - 1; i += 1) {
-      const current = row[i];
-      const next = row[i + 1];
-      const minRequiredX = current.x + nodeWidth + minGapX;
-      if (next.x < minRequiredX) {
-        const shift = minRequiredX - next.x;
-        // Shift next and all subsequent nodes in this row to the right
-        for (let j = i + 1; j < row.length; j += 1) {
-          row[j].x += shift;
-          if (result[row[j].id]) {
-            result[row[j].id].x = row[j].x;
+  // Process each row as atomic family units. A couple [husband, wife] always stays
+  // together (husband left, wife right), and singles are their own unit.
+  for (const row of rows) {
+    const rowPersonIds = new Set(row.map((item) => item.id));
+    const visitedInRow = new Set<string>();
+    const units: FamilyUnit[] = [];
+
+    for (const item of row) {
+      if (visitedInRow.has(item.id)) continue;
+      const p = personById.get(item.id);
+      if (!p) continue;
+
+      const spousesInRow = [...(spouseMap.get(p.id) ?? [])].filter((spId) =>
+        rowPersonIds.has(spId),
+      );
+
+      if (spousesInRow.length > 0) {
+        const spouseId = spousesInRow[0];
+        visitedInRow.add(p.id);
+        visitedInRow.add(spouseId);
+
+        const [husbandId, wifeId] = orderCoupleNodes(
+          [p.id, spouseId],
+          personById,
+        );
+        const husband = personById.get(husbandId)!;
+        const wife = personById.get(wifeId)!;
+
+        const posX1 = result[husbandId]?.x ?? item.x;
+        const posX2 = result[wifeId]?.x ?? item.x;
+
+        units.push({
+          id: `couple:${husbandId}:${wifeId}`,
+          allPersons: [husband, wife],
+          currentMinX: Math.min(posX1, posX2),
+        });
+      } else {
+        visitedInRow.add(p.id);
+        units.push({
+          id: `single:${p.id}`,
+          allPersons: [p],
+          currentMinX: result[p.id]?.x ?? item.x,
+        });
+      }
+    }
+
+    // Sibling units are ordered younger/smaller left, older right. Otherwise use X.
+    units.sort((uA, uB) => {
+      let siblingA: Person | undefined;
+      let siblingB: Person | undefined;
+
+      for (const pA of uA.allPersons) {
+        for (const pB of uB.allPersons) {
+          if (siblingSet.get(pA.id)?.has(pB.id)) {
+            siblingA = pA;
+            siblingB = pB;
+            break;
           }
         }
+        if (siblingA) break;
+      }
+
+      if (siblingA && siblingB) {
+        const orderDiff = compareSiblingHorizontalOrder(siblingA, siblingB);
+        if (orderDiff !== 0) return orderDiff;
+      }
+
+      return uA.currentMinX - uB.currentMinX;
+    });
+
+    let cursorX = units.length > 0 ? units[0].currentMinX : 0;
+    for (const unit of units) {
+      if (unit.allPersons.length === 2) {
+        const [husband, wife] = unit.allPersons;
+        const targetHX = Math.max(cursorX, unit.currentMinX);
+        const targetWX = targetHX + nodeWidth + minGapX;
+
+        if (result[husband.id]) result[husband.id].x = targetHX;
+        if (result[wife.id]) result[wife.id].x = targetWX;
+
+        cursorX = targetWX + nodeWidth + minGapX;
+      } else {
+        const person = unit.allPersons[0];
+        const targetX = Math.max(cursorX, unit.currentMinX);
+        if (result[person.id]) result[person.id].x = targetX;
+        cursorX = targetX + nodeWidth + minGapX;
       }
     }
   }
@@ -1673,7 +1720,18 @@ export function resolveOverlappingPositions(
             nodeToShift = idA;
           }
 
-          result[nodeToShift].x += overlapX;
+          const shiftPos = result[nodeToShift];
+          const spouseInSameRow = [...(spouseMap.get(nodeToShift) ?? [])].filter(
+            (spId) => {
+              const spPos = result[spId];
+              return spPos && Math.abs(spPos.y - shiftPos.y) < nodeHeight * 0.6;
+            },
+          );
+
+          shiftPos.x += overlapX;
+          for (const spId of spouseInSameRow) {
+            result[spId].x += overlapX;
+          }
         }
       }
     }

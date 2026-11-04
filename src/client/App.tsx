@@ -1305,6 +1305,7 @@ export function App() {
       ...currentRelationships,
       draftRelationship,
     ]);
+    setAutoAlignSignal((s) => s + 1);
     setInspector({
       person: draftPerson,
       isDraft: true,
@@ -1345,6 +1346,7 @@ export function App() {
       draftLabel: '+ Add Details',
     };
     setPersons((currentPersons) => [...currentPersons, draftPerson]);
+    setAutoAlignSignal((s) => s + 1);
     setInspector({
       person: draftPerson,
       isDraft: true,
@@ -1370,6 +1372,7 @@ export function App() {
       ),
     );
     setInspector(null);
+    setAutoAlignSignal((s) => s + 1);
     notify('Draft branch discarded.', 'info');
   };
 
@@ -1461,6 +1464,7 @@ export function App() {
         } else {
           await loadTreeData(current.id);
         }
+        setAutoAlignSignal((s) => s + 1);
 
         setInspector(null);
         notify(
@@ -1538,6 +1542,7 @@ export function App() {
       });
 
       handleDiscardBranch();
+      setAutoAlignSignal((s) => s + 1);
       notify(
         `Branch proposal with ${drafts.length} relative${drafts.length === 1 ? '' : 's'} submitted for review.`,
         'success',
@@ -1724,6 +1729,7 @@ export function App() {
       );
       if (draftId) removeDraftPerson(draftId);
       await loadTreeData(current.id);
+      setAutoAlignSignal((s) => s + 1);
       notify(`${draft.name} added to the tree.`, 'success');
       return;
     }
@@ -1789,6 +1795,7 @@ export function App() {
     });
 
     setInspector(null);
+    setAutoAlignSignal((s) => s + 1);
     notify(
       'Proposal submitted. It will appear on your canvas and will be permanently shared once approved.',
       'success',
@@ -1921,6 +1928,7 @@ export function App() {
     });
 
     setInspector(null);
+    setAutoAlignSignal((s) => s + 1);
     notify('Edit proposal submitted for review.', 'success');
   };
 
@@ -2622,6 +2630,7 @@ export function App() {
       setProposals((currentProposals) =>
         currentProposals.filter((item) => item.id !== proposalId),
       );
+      setAutoAlignSignal((s) => s + 1);
       notify('Proposal approved and applied to the demo tree.', 'success');
       return;
     }
@@ -2633,6 +2642,7 @@ export function App() {
       return next;
     });
     if (current) await loadTreeData(current.id);
+    setAutoAlignSignal((s) => s + 1);
     notify('Proposal approved and applied.', 'success');
   };
 
@@ -2790,6 +2800,7 @@ export function App() {
     });
 
     setInspector(null);
+    setAutoAlignSignal((s) => s + 1);
     notify('Proposal resubmitted for review.', 'success');
   };
 
