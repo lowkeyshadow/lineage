@@ -842,7 +842,7 @@ export function FamilyTreeCanvas({
             <button
               type="button"
               onClick={onAddIndependent}
-              className="inline-flex items-center gap-1.5 rounded-full border border-ink/10 bg-white/90 px-3 py-2 text-[11px] font-semibold text-ink shadow-lg backdrop-blur-xl transition hover:bg-white dark:border-zinc-700/80 dark:bg-zinc-900/90 dark:text-zinc-100 dark:hover:bg-zinc-800"
+              className="nodrag nopan inline-flex items-center gap-1.5 rounded-full border border-ink/10 bg-white/90 px-3 py-2 text-[11px] font-semibold text-ink shadow-lg backdrop-blur-xl transition hover:bg-white dark:border-zinc-700/80 dark:bg-zinc-900/90 dark:text-zinc-100 dark:hover:bg-zinc-800"
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
               {t('canvas.newBranch')}

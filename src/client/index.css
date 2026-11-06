@@ -159,7 +159,6 @@ body {
 }
 
 .react-flow__node {
-  contain: layout style paint;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }

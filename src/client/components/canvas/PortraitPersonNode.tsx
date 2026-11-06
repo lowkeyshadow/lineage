@@ -239,14 +239,16 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
                       ? 'Add spouse or partner'
                       : 'Add sibling'
               }
+              onPointerDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
               onClick={(event) => {
                 event.stopPropagation();
                 setOpenMenu((current) => (current === side ? null : side));
               }}
               className={cn(
-                'absolute z-20 flex h-6 w-6 items-center justify-center rounded-full border border-ink/15 bg-parchment text-ink shadow-md transition dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 touch-manipulation',
+                'nodrag nopan absolute z-30 flex h-6 w-6 items-center justify-center rounded-full border border-ink/15 bg-parchment text-ink shadow-md transition dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 touch-manipulation',
                 'after:absolute after:-inset-2.5 after:content-[\'\']',
-                'opacity-90 lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100 group-focus-within:opacity-100',
+                'opacity-90 lg:opacity-85 lg:hover:opacity-100 group-hover:opacity-100 focus:opacity-100',
                 (selected || openMenu === side) && '!opacity-100 scale-105',
                 SIDE_BUTTON[side],
               )}
@@ -259,9 +261,10 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
             <div
               data-no-open="true"
               className={cn(
-                'absolute z-30 flex min-w-[150px] flex-col gap-1 rounded-xl border border-ink/10 bg-white/95 p-1.5 shadow-xl backdrop-blur dark:border-zinc-700 dark:bg-zinc-800/95',
+                'nodrag nopan absolute z-50 flex min-w-[150px] flex-col gap-1 rounded-xl border border-ink/10 bg-white/95 p-1.5 shadow-xl backdrop-blur dark:border-zinc-700 dark:bg-zinc-800/95',
                 SIDE_MENU[openMenu],
               )}
+              onPointerDown={(e) => e.stopPropagation()}
               onClick={(event) => event.stopPropagation()}
             >
               {getRelationOptions(openMenu).map((option) => (
@@ -270,8 +273,12 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
                   type="button"
                   data-action-btn="true"
                   data-no-open="true"
-                  onClick={() => choose(openMenu, option)}
-                   className="inline-flex shrink-0 min-h-[38px] items-center gap-1.5 rounded-lg px-3 sm:px-2.5 py-2 sm:py-1.5 text-xs font-medium text-ink transition hover:bg-parchment dark:text-zinc-100 dark:hover:bg-zinc-700 touch-manipulation"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    choose(openMenu, option);
+                  }}
+                   className="nodrag nopan inline-flex shrink-0 min-h-[38px] items-center gap-1.5 rounded-lg px-3 sm:px-2.5 py-2 sm:py-1.5 text-xs font-medium text-ink transition hover:bg-parchment dark:text-zinc-100 dark:hover:bg-zinc-700 touch-manipulation"
                 >
                   {option.label}
                 </button>
@@ -301,11 +308,12 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
             data-no-open="true"
             title={t('common.dismiss')}
             aria-label={t('common.dismiss')}
+            onPointerDown={(e) => e.stopPropagation()}
             onClick={(event) => {
               event.stopPropagation();
               void onDismissProposal(pendingProposal.id);
             }}
-            className="absolute -right-2 -top-2 z-30 flex h-6 w-6 items-center justify-center rounded-full bg-rose-600 text-white shadow-md ring-2 ring-parchment transition hover:scale-110 hover:bg-rose-700 active:scale-95 dark:ring-zinc-900 after:absolute after:-inset-2.5 after:content-[''] touch-manipulation"
+            className="nodrag nopan absolute -right-2 -top-2 z-30 flex h-6 w-6 items-center justify-center rounded-full bg-rose-600 text-white shadow-md ring-2 ring-parchment transition hover:scale-110 hover:bg-rose-700 active:scale-95 dark:ring-zinc-900 after:absolute after:-inset-2.5 after:content-[''] touch-manipulation"
           >
             <X className="h-3.5 w-3.5" strokeWidth={2.5} />
           </button>
