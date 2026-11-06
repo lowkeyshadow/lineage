@@ -23,6 +23,7 @@ interface ShareModalProps {
   onClose: () => void;
   lineage: Lineage | null;
   canEdit: boolean;
+  isOwner?: boolean;
   onVisibilityChange: (visibility: Visibility) => Promise<void>;
   onCoverImageChange?: (coverImageKey: string | null) => Promise<void>;
 }
@@ -58,6 +59,7 @@ export function ShareModal({
   onClose,
   lineage,
   canEdit,
+  isOwner = false,
   onVisibilityChange,
   onCoverImageChange,
 }: ShareModalProps) {
@@ -69,6 +71,8 @@ export function ShareModal({
   const [localCoverPreview, setLocalCoverPreview] = useState<string | null>(null);
   const [uploadingCover, setUploadingCover] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const canModifySettings = Boolean(isOwner);
 
   useEffect(() => {
     if (open) {
@@ -104,7 +108,7 @@ export function ShareModal({
   };
 
   const changeVisibility = async (visibility: Visibility) => {
-    if (!canEdit || visibility === lineage.visibility) return;
+    if (!canModifySettings || visibility === lineage.visibility) return;
     setUpdating(visibility);
     setError(null);
     try {
@@ -210,7 +214,7 @@ export function ShareModal({
             <div className="absolute inset-0 bg-gradient-to-t from-ink/50 via-transparent to-black/20" />
 
             {/* Quick action pill on the card itself */}
-            {canEdit && (
+            {canModifySettings && (
               <button
                 type="button"
                 onClick={triggerFileInput}
@@ -257,7 +261,7 @@ export function ShareModal({
           </div>
         </div>
 
-        {canEdit && (
+        {canModifySettings && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-ink/10 bg-white/70 p-3.5 shadow-sm dark:border-zinc-800 dark:bg-zinc-800/40">
             <div className="space-y-0.5">
               <p className="text-xs font-semibold text-ink dark:text-zinc-100">
@@ -335,14 +339,14 @@ export function ShareModal({
                 <button
                   key={option.value}
                   type="button"
-                  disabled={!canEdit || updating !== null}
+                  disabled={!canModifySettings || updating !== null}
                   onClick={() => changeVisibility(option.value)}
                   className={cn(
                     'flex flex-col gap-1 rounded-xl border p-3 text-left transition',
                     active
                       ? 'border-sepia bg-white shadow-sm dark:bg-zinc-800'
                       : 'border-ink/10 bg-white/50 hover:border-sepia/40 dark:border-zinc-700 dark:bg-zinc-800/40 dark:hover:border-sepia/50',
-                    !canEdit && 'cursor-not-allowed opacity-60',
+                    !canModifySettings && 'cursor-not-allowed opacity-60',
                   )}
                 >
                   <span className="flex items-center gap-1.5 text-xs font-semibold text-ink dark:text-zinc-100">
@@ -359,9 +363,9 @@ export function ShareModal({
               );
             })}
           </div>
-          {!canEdit && (
+          {!canModifySettings && (
             <p className="text-[11px] text-ink/45 dark:text-zinc-500">
-              Only lineage admins with edit permission can change visibility.
+              Only the lineage creator/owner can change the share link type or visibility.
             </p>
           )}
         </div>

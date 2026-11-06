@@ -3,7 +3,7 @@ import { Image as ImageIcon, Loader2, Trash2, Upload } from 'lucide-react';
 import type { Lineage, Visibility } from '../../lib/types';
 import { api } from '../../lib/api';
 import { checkImageNsfw } from '../../lib/nsfwCheck';
-import { getPhotoUrl } from '../../lib/utils';
+import { cn, getPhotoUrl } from '../../lib/utils';
 import type { CroppedImage } from '../../lib/crop';
 import { Modal, ModalButton } from '../ui/Modal';
 import { GoogleButton } from '../ui/GoogleButton';
@@ -43,6 +43,7 @@ interface LineageModalProps {
   }) => Promise<void>;
   lineageToEdit?: Lineage | null;
   signedIn: boolean;
+  isOwner?: boolean;
   onSignIn?: () => void;
   onUpgradePlan?: () => void;
 }
@@ -54,6 +55,7 @@ export function LineageModal({
   onUpdate,
   lineageToEdit,
   signedIn,
+  isOwner = false,
   onSignIn,
   onUpgradePlan,
 }: LineageModalProps) {
@@ -71,6 +73,7 @@ export function LineageModal({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isEditing = Boolean(lineageToEdit);
+  const isOwnerAllowed = !isEditing || Boolean(isOwner);
 
   useEffect(() => {
     if (!open) return;
@@ -153,10 +156,10 @@ export function LineageModal({
         await onUpdate({
           name: name.trim(),
           description: description.trim(),
-          visibility,
+          visibility: isOwnerAllowed ? visibility : (lineageToEdit?.visibility ?? 'private'),
           primaryLanguage: primaryLanguage.trim() || 'Primary',
           secondaryLanguage: secondaryLanguage.trim(),
-          coverImageKey,
+          coverImageKey: isOwnerAllowed ? coverImageKey : (lineageToEdit?.coverImageKey ?? null),
         });
       } else {
         await onCreate({
@@ -275,29 +278,37 @@ export function LineageModal({
                   Shown on home dashboard and when sharing on WhatsApp or Twitter.
                 </p>
                 <div className="flex items-center gap-2 pt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={uploadingImage}
-                    className="inline-flex items-center gap-1 rounded-lg border border-ink/15 bg-white px-2.5 py-1 text-[11px] font-medium text-ink transition hover:bg-ink/5 active:scale-[0.98] disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700 touch-manipulation"
-                  >
-                    {uploadingImage ? (
-                      <Loader2 className="h-3 w-3 animate-spin" />
-                    ) : (
-                      <Upload className="h-3 w-3" />
-                    )}
-                    {coverUrl ? 'Change photo' : 'Upload photo'}
-                  </button>
-                  {coverUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setCoverImageKey(null)}
-                      disabled={uploadingImage}
-                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-rose-600 transition hover:bg-rose-50 active:scale-[0.98] disabled:opacity-50 dark:text-rose-400 dark:hover:bg-rose-950/40 touch-manipulation"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                      Remove
-                    </button>
+                  {isOwnerAllowed ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={uploadingImage}
+                        className="inline-flex items-center gap-1 rounded-lg border border-ink/15 bg-white px-2.5 py-1 text-[11px] font-medium text-ink transition hover:bg-ink/5 active:scale-[0.98] disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700 touch-manipulation"
+                      >
+                        {uploadingImage ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Upload className="h-3 w-3" />
+                        )}
+                        {coverUrl ? 'Change photo' : 'Upload photo'}
+                      </button>
+                      {coverUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setCoverImageKey(null)}
+                          disabled={uploadingImage}
+                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-rose-600 transition hover:bg-rose-50 active:scale-[0.98] disabled:opacity-50 dark:text-rose-400 dark:hover:bg-rose-950/40 touch-manipulation"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          Remove
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-[11px] text-ink/45 dark:text-zinc-500">
+                      Only the lineage creator/owner can change the lineage photo.
+                    </p>
                   )}
                 </div>
               </div>
@@ -318,13 +329,19 @@ export function LineageModal({
             </span>
             <select
               value={visibility}
+              disabled={!isOwnerAllowed}
               onChange={(event) => setVisibility(event.target.value as Visibility)}
-              className={inputClass}
+              className={cn(inputClass, !isOwnerAllowed && 'cursor-not-allowed opacity-60')}
             >
               <option value="private">Private — only invited members and admins</option>
               <option value="unlisted">Unlisted — anyone with the unguessable link</option>
               <option value="public">Public — open to everyone</option>
             </select>
+            {!isOwnerAllowed && (
+              <p className="text-[11px] text-ink/45 dark:text-zinc-500">
+                Only the lineage creator/owner can change visibility.
+              </p>
+            )}
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1">

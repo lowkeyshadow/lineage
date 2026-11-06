@@ -50,7 +50,8 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 1. **`owner` (Original Creator)**:
    - The user who created the lineage (`createdBy === userId`).
    - The sole owner of the lineage.
-   - Has full direct edit permissions, member invitations, role management, lineage renaming, visibility changing, soft-delete, and lineage deletion.
+   - Has full direct edit permissions, member invitations, role management, lineage renaming, visibility changing (`public` / `unlisted` / `private`), lineage photo / cover image editing, soft-delete, and lineage deletion.
+   - Has exclusive authority to change the share link type (visibility) and lineage preview photo.
    - Has exclusive authority to permanently purge the Recycle Bin (`DELETE /api/lineages/:id/bin`).
    - Has exclusive authority to edit the permissions of every admin however they like.
    - Immutable: cannot be removed or demoted.
@@ -62,6 +63,7 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
      - `canAddAdmin`: Invite other admins and members to the lineage (delegable invitation authority).
    - Any combination of permissions can be granted or revoked by the owner at any time.
    - **Delegated Invitation Rules**: An admin with `canAddAdmin` may invite new collaborators, but may only grant `canApprove` and `canEdit` (defaults to true). `canDelete` and `canAddAdmin` are forcibly set to `false` for invitations created by non-owner admins, preventing privilege escalation.
+   - **Creator-Exclusive Exclusions**: Admins CANNOT change lineage visibility/share link type (`public` / `unlisted` / `private`) or change the lineage cover/social preview photo. Those privileges are strictly reserved for the owner/creator.
    - Cannot modify member roles or other collaborators' permissions.
 3. **`member` (Registered User)**:
    - Invited to private or shared lineages.

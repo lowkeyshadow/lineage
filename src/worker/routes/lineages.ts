@@ -203,6 +203,9 @@ lineagesRoute.patch('/:id', async (c) => {
     await getLineageAccess(c.var.db, c.req.param('id'), c.var.user?.id ?? null),
     'canEdit',
   );
+  const isOwner =
+    access.role === 'owner' ||
+    (Boolean(c.var.user?.id) && access.lineage.createdBy === c.var.user?.id);
   const { db } = c.var;
 
   const body = await c.req.json<{
@@ -229,6 +232,11 @@ lineagesRoute.patch('/:id', async (c) => {
         : null;
   }
   if (body.visibility !== undefined) {
+    if (!isOwner) {
+      throw new HTTPException(403, {
+        message: 'Only the lineage creator/owner can change the share link type or visibility',
+      });
+    }
     if (
       typeof body.visibility !== 'string' ||
       !VISIBILITIES.includes(body.visibility as Visibility)
@@ -238,6 +246,11 @@ lineagesRoute.patch('/:id', async (c) => {
     patch.visibility = body.visibility as Visibility;
   }
   if (body.coverImageKey !== undefined) {
+    if (!isOwner) {
+      throw new HTTPException(403, {
+        message: 'Only the lineage creator/owner can change the lineage photo',
+      });
+    }
     patch.coverImageKey =
       typeof body.coverImageKey === 'string' ? body.coverImageKey : null;
   }

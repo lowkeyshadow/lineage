@@ -318,6 +318,7 @@ interface TreeCacheEntry {
   persons: Person[];
   relationships: Relationship[];
   timestamp: number;
+  binCount?: number;
 }
 
 interface SsrInitialPayload {
@@ -328,11 +329,12 @@ interface SsrInitialPayload {
   permissions: AdminPermissions;
   user?: User | null;
   config?: AppConfig;
+  binCount?: number;
 }
 
 function getInitialHydratedData(
   lineageId: string | null,
-): (TreeCacheEntry & { user?: User | null; config?: AppConfig }) | null {
+): (TreeCacheEntry & { user?: User | null; config?: AppConfig; binCount?: number }) | null {
   if (typeof window === 'undefined') return null;
   const sessionCached = lineageId ? getTreeFromCache(lineageId) : null;
   const script = document.getElementById('__LINEAGE_DATA__');
@@ -353,6 +355,7 @@ function getInitialHydratedData(
           timestamp: sessionCached?.timestamp ?? Date.now(),
           user: data.user,
           config: data.config,
+          binCount: sessionCached?.binCount ?? data.binCount ?? 0,
         };
       }
     } catch {
@@ -381,6 +384,7 @@ function setTreeInCache(
     permissions: AdminPermissions;
     persons: Person[];
     relationships: Relationship[];
+    binCount?: number;
   },
 ) {
   if (typeof window === 'undefined') return;
@@ -502,6 +506,12 @@ function loadSeenBinCount(
       const parsed = parseInt(raw, 10);
       if (!Number.isNaN(parsed)) return Math.max(0, parsed);
     }
+    // Fallback across auth shifts
+    const fallback = localStorage.getItem(`lineage_bin_seen_${lineageId}`);
+    if (fallback !== null) {
+      const parsed = parseInt(fallback, 10);
+      if (!Number.isNaN(parsed)) return Math.max(0, parsed);
+    }
   } catch {
     // storage quota or private window
   }
@@ -514,11 +524,10 @@ function persistSeenBinCount(
   count: number,
 ) {
   if (typeof window === 'undefined' || !lineageId) return;
+  const val = String(Math.max(0, count));
   try {
-    localStorage.setItem(
-      getSeenBinKey(lineageId, userId),
-      String(Math.max(0, count)),
-    );
+    localStorage.setItem(getSeenBinKey(lineageId, userId), val);
+    localStorage.setItem(`lineage_bin_seen_${lineageId}`, val);
   } catch {
     // storage quota or private window
   }
@@ -577,8 +586,10 @@ export function App() {
   const [notice, setNotice] = useState<Notice>(null);
   const [binOpen, setBinOpen] = useState(false);
   const [binItems, setBinItems] = useState<BinnedPerson[]>([]);
-  const [binCount, setBinCount] = useState(0);
-  const [seenBinCount, setSeenBinCount] = useState(0);
+  const [binCount, setBinCount] = useState<number>(() => cachedInitial?.binCount ?? 0);
+  const [seenBinCount, setSeenBinCount] = useState<number>(() =>
+    loadSeenBinCount(initialTargetId, getCachedUser()?.id ?? null),
+  );
   const [binBusyId, setBinBusyId] = useState<string | null>(null);
   const [binEmptying, setBinEmptying] = useState(false);
   const [demoBinned, setDemoBinned] = useState<BinnedPerson[]>([]);
@@ -794,7 +805,7 @@ export function App() {
         .catch(() => {});
     } else {
       const storedSeen = loadSeenBinCount(lineageId, user?.id ?? null);
-      setSeenBinCount(Math.min(storedSeen, bCount));
+      setSeenBinCount(storedSeen);
     }
     if (!user) {
       saveGuestHistory(data.lineage);
@@ -814,6 +825,7 @@ export function App() {
       permissions: data.permissions ?? NO_PERMISSIONS,
       persons: data.persons,
       relationships: data.relationships,
+      binCount: bCount,
     });
     if (data.role === 'owner' || data.role === 'admin') {
       const result = await api.listProposals(lineageId);
@@ -891,7 +903,7 @@ export function App() {
               relationships: cachedInitial!.relationships!,
               role: cachedInitial!.role,
               permissions: cachedInitial!.permissions,
-              binCount: 0,
+              binCount: cachedInitial?.binCount ?? 0,
             })
           : param
             ? api.getTree(param).catch((err) => {
@@ -963,7 +975,7 @@ export function App() {
             treeResult.lineage.id,
             meResult.user?.id ?? null,
           );
-          setSeenBinCount(Math.min(storedSeen, bCount));
+          setSeenBinCount(storedSeen);
           pruneFulfilledProposals(
             treeResult.persons,
             treeResult.lineage.id,
@@ -989,6 +1001,7 @@ export function App() {
             permissions: treeResult.permissions ?? NO_PERMISSIONS,
             persons: treeResult.persons,
             relationships: treeResult.relationships,
+            binCount: bCount,
           });
 
           if (treeResult.role === 'owner' || treeResult.role === 'admin') {
@@ -1071,13 +1084,20 @@ export function App() {
               setRelationships(fresh.relationships);
               setRole(fresh.role ?? null);
               setPermissions(fresh.permissions ?? NO_PERMISSIONS);
-              setBinCount(fresh.binCount ?? 0);
+              const freshBinCount = fresh.binCount ?? 0;
+              setBinCount(freshBinCount);
+              const storedSeen = loadSeenBinCount(
+                param,
+                meResult.user?.id ?? user?.id ?? null,
+              );
+              setSeenBinCount(storedSeen);
               setTreeInCache(param, {
                 lineage: fresh.lineage,
                 role: fresh.role ?? null,
                 permissions: fresh.permissions ?? NO_PERMISSIONS,
                 persons: fresh.persons,
                 relationships: fresh.relationships,
+                binCount: freshBinCount,
               });
             })
             .catch(() => {});
@@ -1222,8 +1242,8 @@ export function App() {
       }
 
       setBinItems([]);
-      setBinCount(0);
-      setSeenBinCount(0);
+      setBinCount(cached?.binCount ?? 0);
+      setSeenBinCount(loadSeenBinCount(lineageId, user?.id ?? null));
       setDemoBinned([]);
       setBinOpen(false);
       setInspector(null);
@@ -2167,12 +2187,19 @@ export function App() {
         ]);
       }
       setBinCount((value) => value + 1);
+      setSeenBinCount((value) => value + 1);
       setInspector(null);
       notify('Person moved to the recycle bin.', 'success');
       return;
     }
     await api.deletePerson(current.id, personId);
     setInspector(null);
+    setBinCount((prev) => prev + 1);
+    setSeenBinCount((prev) => {
+      const next = prev + 1;
+      persistSeenBinCount(current.id, user?.id ?? null, next);
+      return next;
+    });
     await loadTreeData(current.id);
     notify('Person moved to the recycle bin.', 'success');
   };
@@ -2984,6 +3011,11 @@ export function App() {
 
   const handleVisibilityChange = async (visibility: Visibility) => {
     if (!current) return;
+    const isOwnerUser = role === 'owner' || Boolean(user?.id && current.createdBy === user.id);
+    if (!isOwnerUser) {
+      notify('Only the lineage creator/owner can change the share link type.', 'error');
+      return;
+    }
     if (demoMode) {
       setCurrent((previous) =>
         previous ? { ...previous, visibility } : previous,
@@ -3008,6 +3040,11 @@ export function App() {
   const handleCoverImageChange = useCallback(
     async (coverImageKey: string | null) => {
       if (!current) return;
+      const isOwnerUser = role === 'owner' || Boolean(user?.id && current.createdBy === user.id);
+      if (!isOwnerUser) {
+        notify('Only the lineage creator/owner can change the lineage photo.', 'error');
+        return;
+      }
       if (demoMode) {
         setCurrent((previous) =>
           previous ? { ...previous, coverImageKey } : previous,
@@ -3030,7 +3067,7 @@ export function App() {
         notify(errorMessage(error), 'error');
       }
     },
-    [current, demoMode, notify],
+    [current, demoMode, notify, role, user?.id],
   );
 
   const isAdminOrOwner = role === 'owner' || role === 'admin';
@@ -3970,6 +4007,7 @@ export function App() {
             onClose={() => setShareOpen(false)}
             lineage={current}
             canEdit={canEdit}
+            isOwner={role === 'owner' || isCreator}
             onVisibilityChange={handleVisibilityChange}
             onCoverImageChange={handleCoverImageChange}
           />
@@ -4019,6 +4057,11 @@ export function App() {
             onUpdate={handleUpdateLineage}
             lineageToEdit={lineageToEdit}
             signedIn={Boolean(user)}
+            isOwner={
+              !lineageToEdit ||
+              lineageToEdit.role === 'owner' ||
+              (Boolean(user?.id) && lineageToEdit.createdBy === user?.id)
+            }
             onSignIn={handleSignIn}
             onUpgradePlan={() => setPlanComparisonOpen(true)}
           />
