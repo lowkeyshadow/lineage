@@ -34,17 +34,17 @@ export interface FamilyEdgeData extends Record<string, unknown> {
 export type FamilyEdgeType = Edge<FamilyEdgeData, 'family'>;
 
 const STYLES: Record<FamilyEdgeData['kind'], CSSProperties> = {
-  parent: { stroke: '#8b6f47', strokeWidth: 2 },
-  spouse: { stroke: '#b06a6a', strokeWidth: 2, strokeDasharray: '6 4' },
-  sibling: { stroke: '#6b7f8b', strokeWidth: 2, strokeDasharray: '2 5' },
-  guardian: { stroke: '#6b7f8b', strokeWidth: 2, strokeDasharray: '1 4' },
+  parent: { stroke: '#8b6f47', strokeWidth: 2.75 },
+  spouse: { stroke: '#b06a6a', strokeWidth: 2.5, strokeDasharray: '6 4' },
+  sibling: { stroke: '#6b7f8b', strokeWidth: 2.5, strokeDasharray: '2 5' },
+  guardian: { stroke: '#6b7f8b', strokeWidth: 2.5, strokeDasharray: '1 4' },
 };
 
 const DARK_STYLES: Record<FamilyEdgeData['kind'], CSSProperties> = {
-  parent: { stroke: '#c4a373', strokeWidth: 2 },
-  spouse: { stroke: '#d99a9a', strokeWidth: 2, strokeDasharray: '6 4' },
-  sibling: { stroke: '#9fb4c0', strokeWidth: 2, strokeDasharray: '2 5' },
-  guardian: { stroke: '#9fb4c0', strokeWidth: 2, strokeDasharray: '1 4' },
+  parent: { stroke: '#ffffff', strokeWidth: 2.75 },
+  spouse: { stroke: '#d99a9a', strokeWidth: 2.5, strokeDasharray: '6 4' },
+  sibling: { stroke: '#9fb4c0', strokeWidth: 2.5, strokeDasharray: '2 5' },
+  guardian: { stroke: '#9fb4c0', strokeWidth: 2.5, strokeDasharray: '1 4' },
 };
 
 export function FamilyEdge({
@@ -137,8 +137,8 @@ export function FamilyEdge({
         path={path}
         style={{
           ...style,
-          strokeWidth: selected ? 3.5 : style.strokeWidth,
-          opacity: 0.88,
+          strokeWidth: selected ? 4 : style.strokeWidth,
+          opacity: 0.96,
           cursor: isProposal ? 'pointer' : undefined,
         }}
         interactionWidth={isProposal ? 20 : 10}

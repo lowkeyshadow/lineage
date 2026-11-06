@@ -823,6 +823,10 @@ export function FamilyTreeCanvas({
         nodesDraggable={isInteractive}
         nodesConnectable={isInteractive}
         elementsSelectable={isInteractive}
+        connectionLineStyle={{
+          stroke: isDark ? '#ffffff' : '#8b6f47',
+          strokeWidth: 2.75,
+        }}
         proOptions={{ hideAttribution: true }}
         style={{ width: '100%', height: '100%', touchAction: 'none' }}
         className="bg-[#f6f1e7] dark:bg-[#090909]"
