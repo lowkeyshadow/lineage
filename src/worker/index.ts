@@ -4,7 +4,7 @@ import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 import { secureHeaders } from 'hono/secure-headers';
 import { getCookie } from 'hono/cookie';
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, count, eq, isNotNull, isNull } from 'drizzle-orm';
 import authRoutes from './routes/auth';
 import lineageRoutes from './routes/lineages';
 import proposalRoutes from './routes/proposals';
@@ -237,8 +237,9 @@ async function renderLineageHtml(c: any, lineageId: string): Promise<Response> {
 
   let treePersons: any[] = [];
   let treeRelationships: any[] = [];
+  let binCount = 0;
   if (isAllowed) {
-    const [dbPersons, dbRelationships] = await Promise.all([
+    const [dbPersons, dbRelationships, binResult] = await Promise.all([
       c.var.db
         .select()
         .from(persons)
@@ -249,7 +250,12 @@ async function renderLineageHtml(c: any, lineageId: string): Promise<Response> {
         .from(relationships)
         .where(eq(relationships.lineageId, lineageId))
         .orderBy(relationships.createdAt),
+      c.var.db
+        .select({ total: count() })
+        .from(persons)
+        .where(and(eq(persons.lineageId, lineageId), isNotNull(persons.deletedAt))),
     ]);
+    binCount = Number(binResult[0]?.total ?? 0);
     const activePersonIds = new Set(dbPersons.map((p: any) => p.id));
     treePersons = dbPersons.map((p: any) => {
       if (p.photoKey && p.photoKey.startsWith('data:') && p.photoKey.length > 20000) {
@@ -324,6 +330,7 @@ async function renderLineageHtml(c: any, lineageId: string): Promise<Response> {
         },
         persons: treePersons,
         relationships: treeRelationships,
+        binCount: access.permissions?.canDelete ? binCount : 0,
         role: access.role,
         permissions: access.permissions,
         user: user
@@ -331,7 +338,8 @@ async function renderLineageHtml(c: any, lineageId: string): Promise<Response> {
               id: user.id,
               name: user.name,
               email: user.email,
-              picture: user.picture,
+              avatarUrl: user.avatarUrl,
+              role: user.role,
               plan: user.plan,
             }
           : null,

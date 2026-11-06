@@ -355,7 +355,7 @@ function getInitialHydratedData(
           timestamp: sessionCached?.timestamp ?? Date.now(),
           user: data.user,
           config: data.config,
-          binCount: sessionCached?.binCount ?? data.binCount ?? 0,
+          binCount: data.binCount ?? sessionCached?.binCount ?? 0,
         };
       }
     } catch {
@@ -500,22 +500,26 @@ function loadSeenBinCount(
   userId: string | null,
 ): number {
   if (typeof window === 'undefined' || !lineageId) return 0;
+  let maxSeen = 0;
   try {
-    const raw = localStorage.getItem(getSeenBinKey(lineageId, userId));
-    if (raw !== null) {
-      const parsed = parseInt(raw, 10);
-      if (!Number.isNaN(parsed)) return Math.max(0, parsed);
-    }
-    // Fallback across auth shifts
-    const fallback = localStorage.getItem(`lineage_bin_seen_${lineageId}`);
-    if (fallback !== null) {
-      const parsed = parseInt(fallback, 10);
-      if (!Number.isNaN(parsed)) return Math.max(0, parsed);
+    const keys = [
+      getSeenBinKey(lineageId, userId),
+      `lineage_bin_seen_${lineageId}`,
+      `lineage_bin_seen_${lineageId}_guest`,
+    ];
+    for (const key of keys) {
+      const raw = localStorage.getItem(key);
+      if (raw !== null) {
+        const parsed = parseInt(raw, 10);
+        if (!Number.isNaN(parsed) && parsed > maxSeen) {
+          maxSeen = parsed;
+        }
+      }
     }
   } catch {
     // storage quota or private window
   }
-  return 0;
+  return maxSeen;
 }
 
 function persistSeenBinCount(
@@ -528,6 +532,9 @@ function persistSeenBinCount(
   try {
     localStorage.setItem(getSeenBinKey(lineageId, userId), val);
     localStorage.setItem(`lineage_bin_seen_${lineageId}`, val);
+    if (userId) {
+      localStorage.setItem(`lineage_bin_seen_${lineageId}_guest`, val);
+    }
   } catch {
     // storage quota or private window
   }
@@ -588,7 +595,10 @@ export function App() {
   const [binItems, setBinItems] = useState<BinnedPerson[]>([]);
   const [binCount, setBinCount] = useState<number>(() => cachedInitial?.binCount ?? 0);
   const [seenBinCount, setSeenBinCount] = useState<number>(() =>
-    loadSeenBinCount(initialTargetId, getCachedUser()?.id ?? null),
+    loadSeenBinCount(
+      initialTargetId,
+      cachedInitial?.user?.id ?? getCachedUser()?.id ?? null,
+    ),
   );
   const [binBusyId, setBinBusyId] = useState<string | null>(null);
   const [binEmptying, setBinEmptying] = useState(false);
@@ -805,7 +815,7 @@ export function App() {
         .catch(() => {});
     } else {
       const storedSeen = loadSeenBinCount(lineageId, user?.id ?? null);
-      setSeenBinCount(storedSeen);
+      setSeenBinCount((prev) => Math.max(prev, storedSeen));
     }
     if (!user) {
       saveGuestHistory(data.lineage);
@@ -975,7 +985,7 @@ export function App() {
             treeResult.lineage.id,
             meResult.user?.id ?? null,
           );
-          setSeenBinCount(storedSeen);
+          setSeenBinCount((prev) => Math.max(prev, storedSeen));
           pruneFulfilledProposals(
             treeResult.persons,
             treeResult.lineage.id,
@@ -1090,7 +1100,7 @@ export function App() {
                 param,
                 meResult.user?.id ?? user?.id ?? null,
               );
-              setSeenBinCount(storedSeen);
+              setSeenBinCount((prev) => Math.max(prev, storedSeen));
               setTreeInCache(param, {
                 lineage: fresh.lineage,
                 role: fresh.role ?? null,
@@ -2219,16 +2229,17 @@ export function App() {
 
   const handleOpenBin = useCallback(() => {
     setBinOpen(true);
-    setSeenBinCount(binCount);
+    const targetCount = Math.max(binCount, seenBinCount);
+    setSeenBinCount(targetCount);
     if (current) {
-      persistSeenBinCount(current.id, user?.id ?? null, binCount);
+      persistSeenBinCount(current.id, user?.id ?? null, targetCount);
     }
     if (demoMode) {
       setBinItems(demoBinned);
       return;
     }
     handleLoadBin();
-  }, [binCount, current, demoBinned, demoMode, handleLoadBin, user?.id]);
+  }, [binCount, current, demoBinned, demoMode, handleLoadBin, seenBinCount, user?.id]);
 
   const handleRestoreFromBin = async (personId: string) => {
     if (!current) return;

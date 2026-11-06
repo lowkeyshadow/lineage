@@ -595,7 +595,7 @@ lineagesRoute.get('/:id/tree', async (c) => {
     permissions: access!.permissions,
     persons: treePersons,
     relationships: treeRelationships,
-    binCount,
+    binCount: access!.permissions?.canDelete ? binCount : 0,
   };
 
   const response = c.json(payload);
