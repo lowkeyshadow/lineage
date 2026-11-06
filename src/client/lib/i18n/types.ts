@@ -62,6 +62,8 @@ export interface TranslationDictionary {
     proposedRelative: string;
     proposedEdit: string;
     newBranch: string;
+    edit: string;
+    doneEditing: string;
     connectTitle: string;
     chooseRelationship: string;
     pickTarget: string;

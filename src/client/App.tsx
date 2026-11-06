@@ -562,6 +562,11 @@ export function App() {
   );
   const [autoAlignSignal, setAutoAlignSignal] = useState(0);
   const [showRelationships, setShowRelationships] = useState(false);
+  const [nonAdminEditMode, setNonAdminEditMode] = useState(false);
+
+  useEffect(() => {
+    setNonAdminEditMode(false);
+  }, [current?.id]);
   const [showBirthOrder, setShowBirthOrder] = useState(true);
   const [viewingRelationshipProposal, setViewingRelationshipProposal] =
     useState<Proposal | null>(null);
@@ -3651,6 +3656,9 @@ export function App() {
         environment={config?.environment ?? 'production'}
         canEdit={canEdit && Boolean(current)}
         canDelete={canDelete && Boolean(current)}
+        isNonAdmin={!isAdminOrOwner}
+        editMode={nonAdminEditMode}
+        onToggleEditMode={() => setNonAdminEditMode((prev) => !prev)}
         binCount={binCount}
         unseenBinCount={unseenBinCount}
         myProposalPendingCount={myProposalPendingCount}
@@ -3777,6 +3785,9 @@ export function App() {
                 proposals={activeProposals}
                 canEdit={canEdit}
                 canApprove={canApprove}
+                isAdminOrOwner={isAdminOrOwner}
+                nonAdminEditMode={nonAdminEditMode}
+                onToggleEditMode={() => setNonAdminEditMode((prev) => !prev)}
                 autoAlignSignal={autoAlignSignal}
                 showRelationships={showRelationships}
                 showBirthOrder={showBirthOrder}

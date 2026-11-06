@@ -62,6 +62,8 @@ export const en: TranslationDictionary = {
     proposedRelative: 'Proposed relative',
     proposedEdit: 'Proposed edit',
     newBranch: 'New branch',
+    edit: 'Edit',
+    doneEditing: 'Done',
     connectTitle: 'Connect {source} with {target}',
     chooseRelationship: 'Choose how these relatives are related.',
     pickTarget: 'Click any relative on the canvas to connect with {name}',

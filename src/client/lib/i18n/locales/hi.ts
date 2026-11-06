@@ -62,6 +62,8 @@ export const hi: TranslationDictionary = {
     proposedRelative: 'प्रस्तावित रिश्तेदार',
     proposedEdit: 'प्रस्तावित संशोधन',
     newBranch: 'नई शाखा',
+    edit: 'संपादित करें',
+    doneEditing: 'पूर्ण',
     connectTitle: '{source} को {target} से जोड़ें',
     chooseRelationship: 'चुनें कि ये रिश्तेदार किस प्रकार जुड़े हैं।',
     pickTarget: 'जिस रिश्तेदार से जोड़ना है उसे कैनवास पर क्लिक करें: {name}',

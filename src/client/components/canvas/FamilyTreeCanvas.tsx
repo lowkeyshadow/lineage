@@ -46,6 +46,9 @@ export interface FamilyTreeCanvasProps {
   proposals: Proposal[];
   canEdit: boolean;
   canApprove?: boolean;
+  isAdminOrOwner?: boolean;
+  nonAdminEditMode?: boolean;
+  onToggleEditMode?: () => void;
   autoAlignSignal: number;
   showRelationships: boolean;
   showBirthOrder?: boolean;
@@ -79,6 +82,8 @@ export function FamilyTreeCanvas({
   proposals,
   canEdit,
   canApprove = false,
+  isAdminOrOwner = false,
+  nonAdminEditMode = false,
   autoAlignSignal,
   showRelationships,
   showBirthOrder = true,
@@ -103,6 +108,8 @@ export function FamilyTreeCanvas({
   const { t } = useLocale();
   const isDark = theme === 'dark';
   const [minimapOpen, setMinimapOpen] = useState(true);
+  const isInteractive = Boolean(isAdminOrOwner || nonAdminEditMode);
+  const isReadOnly = !isInteractive;
   const [pendingConnection, setPendingConnection] = useState<{
     source: string;
     target: string;
@@ -142,6 +149,7 @@ export function FamilyTreeCanvas({
           isProposedNew: person.isProposedNew,
           isProposedRejected: person.isProposedRejected,
           hasRejectedUpdate: person.hasRejectedUpdate,
+          isReadOnly,
           pendingProposal: person.pendingProposal,
           birthOrder: birthOrderMap.get(person.id),
           showBirthOrder,
@@ -150,7 +158,7 @@ export function FamilyTreeCanvas({
           onOpenPerson,
           onDismissProposal,
         },
-        draggable: true,
+        draggable: isInteractive,
       }));
     },
     [
@@ -159,6 +167,8 @@ export function FamilyTreeCanvas({
       proposals,
       canEdit,
       canApprove,
+      isInteractive,
+      isReadOnly,
       nameDisplayMode,
       showBirthOrder,
       onUpdateBirthOrder,
@@ -458,7 +468,11 @@ export function FamilyTreeCanvas({
 
     const hasNewNodes = persons.some((p) => !livePositionsRef.current[p.id]);
     const activePositions: Record<string, { x: number; y: number }> = {};
-    if (hasNewNodes) {
+    if (isReadOnly) {
+      for (const person of persons) {
+        activePositions[person.id] = autoAligned[person.id] ?? { x: 0, y: 0 };
+      }
+    } else if (hasNewNodes) {
       for (const person of persons) {
         activePositions[person.id] = autoAligned[person.id] ?? { x: 0, y: 0 };
       }
@@ -475,7 +489,7 @@ export function FamilyTreeCanvas({
     livePositionsRef.current = activePositions;
     setNodes(buildNodes(activePositions));
     setEdges(buildEdges(activePositions));
-  }, [buildNodes, buildEdges, persons, relationships, currentLineageId, setNodes, setEdges]);
+  }, [buildNodes, buildEdges, persons, relationships, currentLineageId, setNodes, setEdges, isReadOnly]);
 
   useEffect(() => {
     if (autoAlignSignal === lastLayoutSignal.current) return;
@@ -609,6 +623,7 @@ export function FamilyTreeCanvas({
           onPositionChange?.(node.id, node.position.x, node.position.y);
         }}
         onNodeClick={(event, node) => {
+          if (isReadOnly) return;
           const target = event.target as HTMLElement | null;
           if (target?.closest?.('[data-no-open="true"]')) {
             return;
@@ -647,8 +662,9 @@ export function FamilyTreeCanvas({
         selectNodesOnDrag={false}
         autoPanOnNodeDrag={true}
         autoPanOnConnect={true}
-        nodesConnectable={true}
-        elementsSelectable
+        nodesDraggable={isInteractive}
+        nodesConnectable={isInteractive}
+        elementsSelectable={isInteractive}
         proOptions={{ hideAttribution: true }}
         style={{ width: '100%', height: '100%', touchAction: 'none' }}
         className="bg-[#f6f1e7] dark:bg-[#090909]"
@@ -663,7 +679,7 @@ export function FamilyTreeCanvas({
           showInteractive={false}
           className="!rounded-xl !border !border-ink/10 !bg-white/95 !shadow-lg dark:!border-zinc-700 dark:!bg-zinc-900/95 [&>.react-flow__controls-button]:!border-ink/10 [&>.react-flow__controls-button]:!bg-white/95 [&>.react-flow__controls-button]:!text-ink/75 [&>.react-flow__controls-button]:hover:!bg-black/5 dark:[&>.react-flow__controls-button]:!border-zinc-800 dark:[&>.react-flow__controls-button]:!bg-zinc-900 dark:[&>.react-flow__controls-button]:!text-zinc-200 dark:[&>.react-flow__controls-button]:hover:!bg-zinc-800 dark:[&>.react-flow__controls-button_svg]:!fill-zinc-200"
         />
-        {onAddIndependent && (
+        {isInteractive && onAddIndependent && (
           <Panel position="top-left" className="!m-3">
             <button
               type="button"

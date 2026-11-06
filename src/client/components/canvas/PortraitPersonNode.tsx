@@ -18,6 +18,7 @@ export interface PersonNodeData extends Record<string, unknown> {
   isProposedNew?: boolean;
   isProposedRejected?: boolean;
   hasRejectedUpdate?: boolean;
+  isReadOnly?: boolean;
   pendingProposal?: Proposal;
   birthOrder?: PersonBirthOrderInfo;
   showBirthOrder?: boolean;
@@ -94,6 +95,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
     isProposedNew,
     isProposedRejected: dataIsProposedRejected,
     hasRejectedUpdate: dataHasRejectedUpdate,
+    isReadOnly = false,
     pendingProposal,
     birthOrder,
     showBirthOrder,
@@ -175,7 +177,10 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
 
   return (
     <div
-      className="group relative w-[236px]"
+      className={cn(
+        'group relative w-[236px]',
+        isReadOnly && 'pointer-events-none select-none',
+      )}
       onMouseLeave={() => setOpenMenu(null)}
     >
       {(['top', 'bottom', 'left', 'right'] as Side[]).map((side) => {
@@ -195,20 +200,20 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
               type="target"
               position={pos}
               style={handleStyle()}
-              isConnectable={true}
+              isConnectable={!isReadOnly}
             />
             <Handle
               id={`${side}-source`}
               type="source"
               position={pos}
               style={handleStyle()}
-              isConnectable={true}
+              isConnectable={!isReadOnly}
             />
           </div>
         );
       })}
 
-      {!isProposedNew && (
+      {!isReadOnly && !isProposedNew && (
         <>
           {(['top', 'bottom', 'left', 'right'] as Side[]).map((side) => (
             <button
