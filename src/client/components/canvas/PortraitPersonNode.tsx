@@ -315,8 +315,8 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
         type="button"
         onClick={() => onOpenPerson(person)}
         className={cn(
-          'relative flex w-full flex-col overflow-hidden rounded-2xl border bg-white text-left transition dark:bg-zinc-900',
-          'shadow-[0_10px_30px_-18px_rgba(27,26,23,0.55)] hover:shadow-[0_18px_40px_-20px_rgba(27,26,23,0.6)] dark:shadow-black/40',
+          'relative flex w-full flex-col overflow-hidden rounded-2xl border bg-white text-left transition-colors dark:bg-zinc-900',
+          'shadow-sm sm:shadow-[0_10px_30px_-18px_rgba(27,26,23,0.55)] hover:shadow-md sm:hover:shadow-[0_18px_40px_-20px_rgba(27,26,23,0.6)] dark:shadow-black/40',
           (isProposedRejected || hasRejectedUpdate) &&
             'border-rose-500 ring-2 ring-rose-400/50 shadow-rose-500/30 bg-rose-50/40 dark:bg-rose-950/30',
           !isProposedRejected &&

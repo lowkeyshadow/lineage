@@ -498,10 +498,10 @@ export function FamilyTreeCanvas({
     const container = containerRef.current;
     if (!container) return;
 
-    const SAMPLE_WINDOW_MS = 90;
-    const MIN_SPEED = 0.15;
-    const MAX_SPEED = 3.5;
-    const STOP_SPEED = 0.02;
+    const SAMPLE_WINDOW_MS = 60;
+    const MIN_SPEED = 0.05;
+    const MAX_SPEED = 4.2;
+    const STOP_SPEED = 0.015;
 
     let isPinching = false;
     let samples: { t: number; x: number; y: number }[] = [];
@@ -572,8 +572,8 @@ export function FamilyTreeCanvas({
         return;
       }
 
-      let vx = (last.x - first.x) / dt;
-      let vy = (last.y - first.y) / dt;
+      let vx = ((last.x - first.x) / dt) * 1.35;
+      let vy = ((last.y - first.y) / dt) * 1.35;
       const speed = Math.hypot(vx, vy);
       samples = [];
 
@@ -598,7 +598,7 @@ export function FamilyTreeCanvas({
             zoom: viewport.zoom,
           });
         }
-        const friction = Math.pow(0.935, frameDt / 16);
+        const friction = Math.pow(0.962, frameDt / 16);
         vx *= friction;
         vy *= friction;
         if (Math.hypot(vx, vy) < STOP_SPEED) {

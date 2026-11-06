@@ -147,7 +147,6 @@ body {
 }
 
 
-/* GPU compositing for silky smooth 60fps/120fps canvas panning */
 .react-flow__viewport {
   will-change: transform;
   transform-origin: 0 0;
@@ -157,12 +156,10 @@ body {
 
 .react-flow__pane {
   touch-action: none;
-  -webkit-overflow-scrolling: touch;
 }
 
 .react-flow__node {
-  will-change: transform;
-  transform: translate3d(0, 0, 0);
+  contain: layout style paint;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
