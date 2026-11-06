@@ -119,6 +119,9 @@ export function FamilyTreeCanvas({
     null,
   );
   const livePositionsRef = useRef<Record<string, { x: number; y: number }>>({});
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const isDraggingNodeRef = useRef(false);
+  const momentumRafRef = useRef<number | null>(null);
   const lastLayoutSignal = useRef(0);
   const currentLineageId = persons[0]?.lineageId ?? null;
   const lastLineageIdRef = useRef<string | null>(null);
@@ -492,6 +495,150 @@ export function FamilyTreeCanvas({
   }, [buildNodes, buildEdges, persons, relationships, currentLineageId, setNodes, setEdges, isReadOnly]);
 
   useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const SAMPLE_WINDOW_MS = 90;
+    const MIN_SPEED = 0.15;
+    const MAX_SPEED = 3.5;
+    const STOP_SPEED = 0.02;
+
+    let isPinching = false;
+    let samples: { t: number; x: number; y: number }[] = [];
+
+    const cancelMomentum = () => {
+      if (momentumRafRef.current) {
+        cancelAnimationFrame(momentumRafRef.current);
+        momentumRafRef.current = null;
+      }
+    };
+
+    const pruneSamples = (now: number) => {
+      const cutoff = now - SAMPLE_WINDOW_MS;
+      samples = samples.filter((sample) => sample.t >= cutoff);
+    };
+
+    const handleTouchStart = (event: TouchEvent) => {
+      cancelMomentum();
+      if (event.touches.length > 1) {
+        isPinching = true;
+        samples = [];
+        return;
+      }
+      isPinching = false;
+      const touch = event.touches[0];
+      if (!touch) return;
+      samples = [
+        { t: performance.now(), x: touch.clientX, y: touch.clientY },
+      ];
+    };
+
+    const handleTouchMove = (event: TouchEvent) => {
+      if (isPinching) return;
+      if (event.touches.length !== 1) {
+        isPinching = true;
+        samples = [];
+        return;
+      }
+      const touch = event.touches[0];
+      if (!touch) return;
+      const now = performance.now();
+      samples.push({ t: now, x: touch.clientX, y: touch.clientY });
+      pruneSamples(now);
+    };
+
+    const handleTouchEnd = (event: TouchEvent) => {
+      if (isPinching) {
+        if (event.touches.length < 2) isPinching = false;
+        return;
+      }
+      if (isDraggingNodeRef.current || samples.length < 2) {
+        samples = [];
+        return;
+      }
+
+      const now = performance.now();
+      pruneSamples(now);
+      if (samples.length < 2) {
+        samples = [];
+        return;
+      }
+
+      const first = samples[0];
+      const last = samples[samples.length - 1];
+      const dt = last.t - first.t;
+      if (dt <= 0) {
+        samples = [];
+        return;
+      }
+
+      let vx = (last.x - first.x) / dt;
+      let vy = (last.y - first.y) / dt;
+      const speed = Math.hypot(vx, vy);
+      samples = [];
+
+      if (speed <= MIN_SPEED) return;
+
+      if (speed > MAX_SPEED) {
+        const scale = MAX_SPEED / speed;
+        vx *= scale;
+        vy *= scale;
+      }
+
+      let lastFrame = performance.now();
+      const step = (frameNow: number) => {
+        const frameDt = Math.min(frameNow - lastFrame, 32);
+        lastFrame = frameNow;
+        const instance = flowRef.current;
+        if (instance) {
+          const viewport = instance.getViewport();
+          instance.setViewport({
+            x: viewport.x + vx * frameDt,
+            y: viewport.y + vy * frameDt,
+            zoom: viewport.zoom,
+          });
+        }
+        const friction = Math.pow(0.935, frameDt / 16);
+        vx *= friction;
+        vy *= friction;
+        if (Math.hypot(vx, vy) < STOP_SPEED) {
+          momentumRafRef.current = null;
+          return;
+        }
+        momentumRafRef.current = requestAnimationFrame(step);
+      };
+      momentumRafRef.current = requestAnimationFrame(step);
+    };
+
+    const handleTouchCancel = () => {
+      cancelMomentum();
+      samples = [];
+      isPinching = false;
+    };
+
+    container.addEventListener('touchstart', handleTouchStart, {
+      passive: true,
+    });
+    container.addEventListener('touchmove', handleTouchMove, {
+      passive: true,
+    });
+    container.addEventListener('touchend', handleTouchEnd, {
+      passive: true,
+    });
+    container.addEventListener('touchcancel', handleTouchCancel, {
+      passive: true,
+    });
+
+    return () => {
+      cancelMomentum();
+      container.removeEventListener('touchstart', handleTouchStart);
+      container.removeEventListener('touchmove', handleTouchMove);
+      container.removeEventListener('touchend', handleTouchEnd);
+      container.removeEventListener('touchcancel', handleTouchCancel);
+    };
+  }, []);
+
+  useEffect(() => {
     if (autoAlignSignal === lastLayoutSignal.current) return;
     lastLayoutSignal.current = autoAlignSignal;
     if (autoAlignSignal === 0) return;
@@ -592,7 +739,10 @@ export function FamilyTreeCanvas({
   };
 
   return (
-    <div className="relative h-full w-full select-none touch-none overscroll-none">
+    <div
+      ref={containerRef}
+      className="relative h-full w-full select-none touch-none overscroll-none"
+    >
       <ReactFlow<PersonNode, FamilyEdgeType>
         nodes={nodes}
         edges={edges}
@@ -607,6 +757,13 @@ export function FamilyTreeCanvas({
             80,
           );
         }}
+        onNodeDragStart={() => {
+          isDraggingNodeRef.current = true;
+          if (momentumRafRef.current) {
+            cancelAnimationFrame(momentumRafRef.current);
+            momentumRafRef.current = null;
+          }
+        }}
         onNodeDrag={(_event, node) => {
           livePositionsRef.current[node.id] = {
             x: node.position.x,
@@ -615,6 +772,7 @@ export function FamilyTreeCanvas({
           setEdges(buildEdges(livePositionsRef.current));
         }}
         onNodeDragStop={(_event, node) => {
+          isDraggingNodeRef.current = false;
           livePositionsRef.current[node.id] = {
             x: node.position.x,
             y: node.position.y,
@@ -653,7 +811,7 @@ export function FamilyTreeCanvas({
         panOnDrag={true}
         panOnScroll={true}
         panOnScrollMode={PanOnScrollMode.Free}
-        panOnScrollSpeed={0.8}
+        panOnScrollSpeed={1.25}
         zoomOnPinch={true}
         zoomOnScroll={true}
         zoomOnDoubleClick={false}
