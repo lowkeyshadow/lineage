@@ -2983,7 +2983,7 @@ export function App() {
         return next;
       });
       setInspector(null);
-      notify('Proposal resubmitted for review.', 'success');
+      notify(targetProposal.status === 'pending' ? 'Proposal updated.' : 'Proposal resubmitted for review.', 'success');
       return;
     }
 
@@ -3017,7 +3017,7 @@ export function App() {
 
     setInspector(null);
     setAutoAlignSignal((s) => s + 1);
-    notify('Proposal resubmitted for review.', 'success');
+    notify(targetProposal.status === 'pending' ? 'Proposal updated.' : 'Proposal resubmitted for review.', 'success');
   };
 
   const handleVisibilityChange = async (visibility: Visibility) => {

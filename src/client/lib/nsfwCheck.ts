@@ -60,7 +60,7 @@ async function getModel(): Promise<NSFWJS | null> {
           await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
         }
         if (!win.nsfwjs) {
-          await loadScript('https://cdn.jsdelivr.net/npm/nsfwjs@4.4.0/dist/nsfwjs.min.js');
+          await loadScript('https://cdn.jsdelivr.net/npm/nsfwjs@4.4.0/dist/browser/nsfwjs.min.js');
         }
         if (win.nsfwjs?.load) {
           return await win.nsfwjs.load('MobileNetV2');

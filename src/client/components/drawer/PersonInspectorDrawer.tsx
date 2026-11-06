@@ -25,9 +25,11 @@ import type {
 } from '../../lib/types';
 import { cn, getPhotoUrl, initials, lifeSpan } from '../../lib/utils';
 import { PhotoCropModal } from '../modals/PhotoCropModal';
+import { PhotoViewerModal } from '../modals/PhotoViewerModal';
 import { TurnstileWidget } from '../ui/TurnstileWidget';
 import { useLocale } from '../../hooks/useLocale';
 import { getScriptNotice } from '../../lib/scriptCheck';
+import { checkImageNsfw, warmupNsfwModel } from '../../lib/nsfwCheck';
 
 interface PersonInspectorDrawerProps {
   open: boolean;
@@ -182,6 +184,7 @@ export function PersonInspectorDrawer({
   const [history, setHistory] = useState<PersonHistoryEntry[] | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [linkKind, setLinkKind] = useState<
     'parent' | 'child' | 'spouse' | 'sibling' | 'guardian'
@@ -195,6 +198,10 @@ export function PersonInspectorDrawer({
 
   const primaryNotice = getScriptNotice('primary', draft.name, isHindi);
   const secondaryNotice = getScriptNotice('secondary', draft.nameAlt, isHindi);
+
+  useEffect(() => {
+    if (open) warmupNsfwModel();
+  }, [open]);
 
   const connectedRelationships = useMemo(() => {
     if (!person || isDraft) return [];
@@ -453,6 +460,17 @@ export function PersonInspectorDrawer({
     setPhotoPreview(image.dataUrl);
     setField('photoKey', image.dataUrl);
     setError(null);
+    try {
+      const result = await checkImageNsfw(image.dataUrl);
+      if (result.isNsfw) {
+        setPhotoPreview(null);
+        setField('photoKey', null);
+        setError('This photo appears to contain explicit content and cannot be uploaded. Please choose a different portrait.');
+        return;
+      }
+    } catch {
+      // pass-through on error
+    }
     if (!lineageId || lineageId === 'demo' || lineageId === 'demo-lineage') return;
     setUploading(true);
     try {
@@ -729,10 +747,13 @@ export function PersonInspectorDrawer({
   const isPhotoModified = isFieldModified('photoKey');
 
   const isRejected = proposal?.status === 'rejected';
-  const canResubmitProposal = Boolean(
-    isRejected && !isAdminOrOwner && onResendProposal,
+  const isPending = proposal?.status === 'pending';
+  const canEditOwnProposal = Boolean(
+    (isRejected || isPending) && !isAdminOrOwner && onResendProposal,
   );
-  const isFieldReadOnly = Boolean(proposal && !canResubmitProposal);
+  // Keep canResubmitProposal as alias for backward compat
+  const canResubmitProposal = canEditOwnProposal;
+  const isFieldReadOnly = Boolean(proposal && !canEditOwnProposal);
 
   return (
     <>
@@ -946,12 +967,29 @@ export function PersonInspectorDrawer({
               )}
 
               <div className="space-y-3">
-                <div className="relative mx-auto aspect-[3/4] w-full max-w-[180px] overflow-hidden rounded-2xl border border-ink/10 bg-gradient-to-br from-[#e7ddca] to-[#c4b395] shadow-inner dark:border-zinc-700 dark:from-zinc-800 dark:to-zinc-700">
+                <div
+                  className={cn(
+                    "relative mx-auto aspect-[3/4] w-full max-w-[180px] overflow-hidden rounded-2xl border border-ink/10 bg-gradient-to-br from-[#e7ddca] to-[#c4b395] shadow-inner dark:border-zinc-700 dark:from-zinc-800 dark:to-zinc-700",
+                    photoPreview && !uploading && "cursor-zoom-in group",
+                  )}
+                  onClick={() => {
+                    if (photoPreview && !uploading) setPhotoViewerOpen(true);
+                  }}
+                  role={photoPreview && !uploading ? "button" : undefined}
+                  aria-label={photoPreview && !uploading ? "View full photo" : undefined}
+                  tabIndex={photoPreview && !uploading ? 0 : undefined}
+                  onKeyDown={(e) => {
+                    if ((e.key === 'Enter' || e.key === ' ') && photoPreview && !uploading) {
+                      e.preventDefault();
+                      setPhotoViewerOpen(true);
+                    }
+                  }}
+                >
                   {photoPreview ? (
                     <img
                       src={photoPreview}
                       alt="Portrait preview"
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center font-display text-3xl text-ink/35 dark:text-zinc-500">
@@ -961,6 +999,13 @@ export function PersonInspectorDrawer({
                   {uploading && (
                     <div className="absolute inset-0 flex items-center justify-center bg-ink/40 text-parchment">
                       <Loader2 className="h-5 w-5 animate-spin" />
+                    </div>
+                  )}
+                  {photoPreview && !uploading && (
+                    <div className="absolute inset-0 flex items-end justify-center bg-gradient-to-t from-black/30 to-transparent pb-2 opacity-0 transition-opacity duration-200 group-hover:opacity-100 pointer-events-none">
+                      <span className="rounded-full bg-black/50 px-2 py-0.5 text-[9px] font-medium text-white/90 backdrop-blur-sm">
+                        View full photo
+                      </span>
                     </div>
                   )}
                 </div>
@@ -1402,11 +1447,11 @@ export function PersonInspectorDrawer({
                   </div>
                 )}
 
-                {(!proposal || (canResubmitProposal && !user)) && (
+                {(!proposal || (canEditOwnProposal && !user)) && (
                   <TurnstileWidget siteKey={turnstileSiteKey} onToken={handleToken} />
                 )}
 
-                {!canEdit && !proposal && user && (
+                {!canEdit && (!proposal || canEditOwnProposal) && user && (
                   <p className="text-[11px] text-ink/45 dark:text-zinc-500">
                     Submitting as {user.name}.
                   </p>
@@ -1538,17 +1583,46 @@ export function PersonInspectorDrawer({
                 </div>
               </>
             ) : (
-              <div className="flex w-full items-center justify-between">
+              <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-600 dark:text-amber-400">
                   <Clock className="h-3.5 w-3.5" /> {t('drawer.pendingReview')}
                 </span>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="min-h-[38px] touch-manipulation rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
-                >
-                  {t('common.close')}
-                </button>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    disabled={submitting}
+                    className="min-h-[38px] touch-manipulation rounded-full border border-ink/15 bg-white px-4 py-2 text-xs font-medium text-ink transition hover:bg-white/70 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                  >
+                    {t('common.close')}
+                  </button>
+                  {canEditOwnProposal && (
+                    <button
+                      type="button"
+                      onClick={handleResend}
+                      disabled={
+                        !hasChanged ||
+                        !draft.name.trim() ||
+                        submitting ||
+                        uploading ||
+                        (Boolean(turnstileSiteKey) && !user && !turnstileToken)
+                      }
+                      title={
+                        !hasChanged
+                          ? t('drawer.makeChangesToResend')
+                          : undefined
+                      }
+                      className="inline-flex min-h-[38px] touch-manipulation items-center gap-1.5 rounded-full bg-amber-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {submitting ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5" />
+                      )}
+                      Update proposal
+                    </button>
+                  )}
+                </div>
               </div>
             )
           ) : isDraft ? (
@@ -1630,6 +1704,13 @@ export function PersonInspectorDrawer({
         onClose={() => setCropOpen(false)}
         onSave={handleCropSave}
       />
+      {photoViewerOpen && photoPreview && (
+        <PhotoViewerModal
+          src={photoPreview}
+          alt={draft.name || 'Portrait'}
+          onClose={() => setPhotoViewerOpen(false)}
+        />
+      )}
     </>
   );
 }

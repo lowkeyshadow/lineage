@@ -936,9 +936,9 @@ proposalsRoute.post(
       throw new HTTPException(404, { message: 'Proposal not found' });
     }
 
-    if (existing.status !== 'rejected') {
+    if (existing.status !== 'rejected' && existing.status !== 'pending') {
       throw new HTTPException(400, {
-        message: 'Only rejected proposals can be resubmitted',
+        message: 'Only pending or rejected proposals can be updated',
       });
     }
 

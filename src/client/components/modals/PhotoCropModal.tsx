@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type { Area } from 'react-easy-crop';
 import { Loader2 } from 'lucide-react';
 import { cropImage, type CroppedImage } from '../../lib/crop';
@@ -39,21 +39,33 @@ export function PhotoCropModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Keep a ref so apply() always reads the latest area even if re-render
+  // hasn't flushed yet (race between zoom slider change and onCropComplete).
+  const areaRef = useRef<Area | null>(null);
+
   useEffect(() => {
     if (!open) return;
     setCrop({ x: 0, y: 0 });
     setZoom(1);
     setArea(null);
+    areaRef.current = null;
     setBusy(false);
     setError(null);
   }, [open, imageSrc]);
 
+  const handleCropComplete = (_: Area, pixels: Area) => {
+    areaRef.current = pixels;
+    setArea(pixels);
+  };
+
   const apply = async () => {
-    if (!imageSrc || !area) return;
+    if (!imageSrc) return;
+    // Use the ref value first (most up-to-date), fall back to state.
+    const cropArea = areaRef.current ?? area;
     setBusy(true);
     setError(null);
     try {
-      const cropped = await cropImage(imageSrc, area, outputWidth, outputHeight, mimeType, quality);
+      const cropped = await cropImage(imageSrc, cropArea ?? undefined, outputWidth, outputHeight, mimeType, quality);
       onSave(cropped);
       onClose();
     } catch (caught) {
@@ -101,9 +113,8 @@ export function PhotoCropModal({
                 showGrid
                 onCropChange={setCrop}
                 onZoomChange={setZoom}
-                onCropComplete={(_croppedArea, croppedAreaPixels) =>
-                  setArea(croppedAreaPixels)
-                }
+                onCropAreaChange={handleCropComplete}
+                onCropComplete={handleCropComplete}
               />
             </Suspense>
           ) : (

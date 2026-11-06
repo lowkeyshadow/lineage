@@ -53,6 +53,12 @@ export async function cropImage(
     }
   }
 
+  // Defensively clamp source rectangle within image natural dimensions
+  sx = Math.max(0, Math.min(sx, image.naturalWidth - 1));
+  sy = Math.max(0, Math.min(sy, image.naturalHeight - 1));
+  sWidth = Math.max(1, Math.min(sWidth, image.naturalWidth - sx));
+  sHeight = Math.max(1, Math.min(sHeight, image.naturalHeight - sy));
+
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
   context.drawImage(
