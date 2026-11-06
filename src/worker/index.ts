@@ -235,9 +235,36 @@ async function renderLineageHtml(c: any, lineageId: string): Promise<Response> {
   const isAllowed = canViewLineage(access);
   const isPrivate = lineage.visibility === 'private' && !isAllowed;
 
+  let treePersons: any[] = [];
+  let treeRelationships: any[] = [];
+  if (isAllowed) {
+    const [dbPersons, dbRelationships] = await Promise.all([
+      c.var.db
+        .select()
+        .from(persons)
+        .where(and(eq(persons.lineageId, lineageId), isNull(persons.deletedAt)))
+        .orderBy(persons.createdAt),
+      c.var.db
+        .select()
+        .from(relationships)
+        .where(eq(relationships.lineageId, lineageId))
+        .orderBy(relationships.createdAt),
+    ]);
+    const activePersonIds = new Set(dbPersons.map((p: any) => p.id));
+    treePersons = dbPersons.map((p: any) => {
+      if (p.photoKey && p.photoKey.startsWith('data:') && p.photoKey.length > 20000) {
+        return { ...p, photoKey: null };
+      }
+      return p;
+    });
+    treeRelationships = dbRelationships.filter(
+      (r: any) => activePersonIds.has(r.fromPersonId) && activePersonIds.has(r.toPersonId),
+    );
+  }
+
   // Set optimal caching: public CDN caching for non-authenticated visitors viewing public trees
   if (!user && (lineage.visibility === 'public' || lineage.visibility === 'unlisted')) {
-    headers.set('Cache-Control', 'public, max-age=0, s-maxage=30, stale-while-revalidate=120');
+    headers.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
   } else {
     headers.set('Cache-Control', 'private, no-cache');
   }
@@ -295,6 +322,8 @@ async function renderLineageHtml(c: any, lineageId: string): Promise<Response> {
           updatedAt: lineage.updatedAt,
           createdBy: lineage.createdBy,
         },
+        persons: treePersons,
+        relationships: treeRelationships,
         role: access.role,
         permissions: access.permissions,
         user: user

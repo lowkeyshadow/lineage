@@ -16,8 +16,9 @@ import { useLocale } from './hooks/useLocale';
 import { api, ApiError } from './lib/api';
 import { createDemoData } from './lib/demo';
 
+const canvasImportPromise = import('./components/canvas/FamilyTreeCanvas');
 const FamilyTreeCanvas = lazy(() =>
-  import('./components/canvas/FamilyTreeCanvas').then((m) => ({
+  canvasImportPromise.then((m) => ({
     default: m.FamilyTreeCanvas,
   })),
 );
