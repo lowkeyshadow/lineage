@@ -368,9 +368,9 @@ export function Navbar({
   );
 
   return (
-    <header className="relative z-30 flex items-center justify-between border-b border-ink/10 bg-parchment/90 px-3 py-2 backdrop-blur-md dark:border-zinc-800 dark:bg-[#0c0c0e]/90 sm:px-4">
+    <header className="relative z-30 flex items-center justify-between gap-2 border-b border-ink/10 bg-parchment/90 px-3 py-2 backdrop-blur-md dark:border-zinc-800 dark:bg-[#0c0c0e]/90 sm:px-4">
       {/* Brand & Contextual Navigation */}
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2 lg:min-w-0 lg:shrink">
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
@@ -396,7 +396,7 @@ export function Navbar({
           <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-ink/5 bg-ink/5 text-ink transition-colors hover:bg-ink/10 dark:border-zinc-700/60 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700">
             <Trees className="h-4 w-4" />
           </span>
-          <span className="font-display text-lg font-semibold tracking-tight text-ink dark:text-zinc-100">
+          <span className="hidden min-[360px]:inline font-display text-lg font-semibold tracking-tight text-ink dark:text-zinc-100">
             Lineage
           </span>
         </button>
@@ -838,20 +838,22 @@ export function Navbar({
               type="button"
               onClick={onToggleEditMode}
               title={editMode ? t('canvas.doneEditing') : t('canvas.edit')}
+              aria-label={editMode ? t('canvas.doneEditing') : t('canvas.edit')}
               aria-pressed={editMode}
               className={cn(
-                'inline-flex h-8 touch-manipulation items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition',
+                'inline-flex h-8 touch-manipulation items-center justify-center gap-1 rounded-lg border text-xs font-semibold transition',
+                'w-8 sm:w-auto px-0 sm:px-2.5',
                 editMode
                   ? 'border-sepia/40 bg-sepia text-parchment shadow-sm dark:border-sepia/60 dark:bg-sepia dark:text-parchment'
                   : 'border-ink/10 bg-white/70 text-ink hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:border-zinc-700 dark:hover:bg-zinc-800',
               )}
             >
               {editMode ? (
-                <Check className="h-3.5 w-3.5" />
+                <Check className="h-3.5 w-3.5 shrink-0" />
               ) : (
-                <Pencil className="h-3.5 w-3.5 text-sepia dark:text-sepia-400" />
+                <Pencil className="h-3.5 w-3.5 shrink-0 text-sepia dark:text-sepia-400" />
               )}
-              <span className="text-[11px] font-semibold">
+              <span className="hidden sm:inline text-[11px] font-semibold">
                 {editMode ? t('canvas.doneEditing') : t('canvas.edit')}
               </span>
             </button>
@@ -862,10 +864,10 @@ export function Navbar({
             onClick={() => setLocale(locale === 'hi' ? 'en' : 'hi')}
             title={t('navbar.language')}
             aria-label={t('navbar.language')}
-            className="inline-flex h-8 touch-manipulation items-center gap-1 rounded-lg border border-ink/10 bg-white/70 px-2 text-xs font-semibold text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:border-zinc-700 dark:hover:bg-zinc-800"
+            className="inline-flex h-8 w-8 sm:w-auto touch-manipulation items-center justify-center gap-1 rounded-lg border border-ink/10 bg-white/70 px-0 sm:px-2 text-xs font-semibold text-ink transition hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:border-zinc-700 dark:hover:bg-zinc-800"
           >
-            <Languages className="h-3.5 w-3.5 text-ink/60 dark:text-zinc-400" />
-            <span className="text-[11px] font-semibold">
+            <Languages className="h-3.5 w-3.5 shrink-0 text-ink/60 dark:text-zinc-400" />
+            <span className="hidden sm:inline text-[11px] font-semibold">
               {isHindi ? 'हिन्दी' : 'EN'}
             </span>
           </button>
