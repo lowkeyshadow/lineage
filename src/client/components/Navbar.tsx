@@ -614,7 +614,7 @@ export function Navbar({
             <div className="mx-1 hidden h-4 w-px bg-ink/10 dark:bg-zinc-800 lg:block" />
           )}
 
-          {route === 'tree' && current && isNonAdmin && onToggleEditMode && (
+          {route === 'tree' && current && onToggleEditMode && (
             <button
               type="button"
               onClick={onToggleEditMode}
@@ -833,7 +833,7 @@ export function Navbar({
 
         {/* Mobile controls */}
         <div className="flex items-center gap-1.5 lg:hidden">
-          {route === 'tree' && current && isNonAdmin && onToggleEditMode && (
+          {route === 'tree' && current && onToggleEditMode && (
             <button
               type="button"
               onClick={onToggleEditMode}

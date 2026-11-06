@@ -47,7 +47,7 @@ export interface FamilyTreeCanvasProps {
   canEdit: boolean;
   canApprove?: boolean;
   isAdminOrOwner?: boolean;
-  nonAdminEditMode?: boolean;
+  editMode?: boolean;
   onToggleEditMode?: () => void;
   autoAlignSignal: number;
   showRelationships: boolean;
@@ -83,7 +83,7 @@ export function FamilyTreeCanvas({
   canEdit,
   canApprove = false,
   isAdminOrOwner = false,
-  nonAdminEditMode = false,
+  editMode = false,
   autoAlignSignal,
   showRelationships,
   showBirthOrder = true,
@@ -108,7 +108,7 @@ export function FamilyTreeCanvas({
   const { t } = useLocale();
   const isDark = theme === 'dark';
   const [minimapOpen, setMinimapOpen] = useState(true);
-  const isInteractive = Boolean(isAdminOrOwner || nonAdminEditMode);
+  const isInteractive = Boolean(editMode);
   const isReadOnly = !isInteractive;
   const [pendingConnection, setPendingConnection] = useState<{
     source: string;
