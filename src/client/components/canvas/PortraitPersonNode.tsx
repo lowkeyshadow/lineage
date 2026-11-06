@@ -3,7 +3,7 @@ import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { Plus, UserRound, X } from 'lucide-react';
 import type { Person, Proposal, RelationKind } from '../../lib/types';
 import type { PersonBirthOrderInfo } from '../../lib/layout';
-import { cn, getPhotoUrl, initials, lifeSpan, personImage } from '../../lib/utils';
+import { cn, getPhotoUrl, initials, personImage } from '../../lib/utils';
 import { useLocale } from '../../hooks/useLocale';
 
 export interface PersonNodeData extends Record<string, unknown> {
@@ -138,14 +138,32 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
   };
   const image = resolvePhoto();
   const isDeceased = Boolean(person.deathDate);
-  const isAltActive = isHindi || nameDisplayMode === 'secondary';
-  const displayName =
-    isAltActive && person.nameAlt
-      ? person.nameAlt
-      : person.name;
-  const subtitleName = isAltActive
-    ? (person.nameAlt && person.name !== person.nameAlt ? person.name : null)
-    : (nameDisplayMode === 'both' ? (person.nameAlt ?? null) : null);
+  let displayName = person.name;
+  let subtitleName: string | null = null;
+
+  if (nameDisplayMode === 'secondary') {
+    displayName = person.nameAlt?.trim() || person.name;
+    subtitleName = null;
+  } else if (nameDisplayMode === 'both') {
+    if (isHindi) {
+      displayName = person.nameAlt?.trim() || person.name;
+      subtitleName =
+        person.nameAlt?.trim() && person.name !== person.nameAlt.trim()
+          ? person.name
+          : null;
+    } else {
+      displayName = person.name;
+      subtitleName = person.nameAlt?.trim() || null;
+    }
+  } else {
+    // 'primary'
+    if (isHindi && person.nameAlt?.trim()) {
+      displayName = person.nameAlt.trim();
+    } else {
+      displayName = person.name;
+    }
+    subtitleName = null;
+  }
   const isProposedRejected =
     Boolean(dataIsProposedRejected) || Boolean(person.isProposedRejected);
   const hasRejectedUpdate =
@@ -395,18 +413,10 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
             {displayName}
           </h3>
           {subtitleName && (
-            <p className="truncate text-[11px] text-ink/50 dark:text-zinc-400">
+            <p className="mt-0.5 truncate text-[11px] text-ink/50 dark:text-zinc-400">
               ({subtitleName})
             </p>
           )}
-          {person.maidenName && (
-            <p className="truncate text-[11px] italic text-ink/50 dark:text-zinc-400">
-              née {person.maidenName}
-            </p>
-          )}
-          <p className="mt-1 text-[11px] tracking-wide text-ink/60 dark:text-zinc-400">
-            {lifeSpan(person)}
-          </p>
           {isProposedRejected && (
             <p className="mt-1.5 inline-flex rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-medium text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
               {t('canvas.proposalRejected')}
