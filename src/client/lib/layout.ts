@@ -471,15 +471,34 @@ function layoutConnectedComponent(
     }
   };
 
+  const branchSep = Math.max(132, Math.round(nodeSep * 2.3));
+
+  const areUnitsDirectSiblings = (unitA: FamilyUnit, unitB: FamilyUnit): boolean => {
+    for (const idA of unitA.ids) {
+      const parentsA = parentsByChild.get(idA);
+      if (!parentsA || parentsA.size === 0) continue;
+      for (const idB of unitB.ids) {
+        const parentsB = parentsByChild.get(idB);
+        if (!parentsB || parentsB.size === 0) continue;
+        for (const p of parentsA) {
+          if (parentsB.has(p)) return true;
+        }
+      }
+    }
+    return false;
+  };
+
   const maxContourOverlap = (
     previous: Map<number, { left: number; right: number }>,
     current: Map<number, { left: number; right: number }>,
+    getSeparation?: (level: number) => number,
   ): number => {
     let maxOverlap = 0;
     for (const [level, value] of current) {
       const prev = previous.get(level);
       if (!prev) continue;
-      const overlap = prev.right + nodeSep - value.left;
+      const sep = getSeparation ? getSeparation(level) : nodeSep;
+      const overlap = prev.right + sep - value.left;
       if (overlap > maxOverlap) maxOverlap = overlap;
     }
     return maxOverlap;
@@ -527,6 +546,7 @@ function layoutConnectedComponent(
             const shift = maxContourOverlap(
               previousChildContour,
               computeContour(subtree),
+              (level) => (level === l + 1 ? nodeSep : branchSep),
             );
             shiftSubtreeNodes(subtree, shift);
           }
@@ -566,6 +586,8 @@ function layoutConnectedComponent(
     }
 
     // Merge adjacent family units at this level from left to right.
+    // If adjacent units share a parent (direct siblings), use nodeSep at level l.
+    // Descendants (cousins) and separate branches maintain branchSep.
     let previousUnitContour = new Map<
       number,
       { left: number; right: number }
@@ -574,9 +596,12 @@ function layoutConnectedComponent(
       initializeUnit(unit);
       const subtree = collectSubtree(unit.ids, l);
       if (index > 0) {
+        const prevUnit = units[index - 1];
+        const areSiblings = areUnitsDirectSiblings(prevUnit, unit);
         const shift = maxContourOverlap(
           previousUnitContour,
           computeContour(subtree),
+          (level) => (level === l && areSiblings ? nodeSep : branchSep),
         );
         shiftSubtreeNodes(subtree, shift);
       }
@@ -2036,8 +2061,27 @@ export function resolveOverlappingPositions(
       return uA.currentMinX - uB.currentMinX;
     });
 
+    const branchSep = Math.max(132, Math.round(minGapX * 2.3));
     let cursorX = units.length > 0 ? units[0].currentMinX : 0;
-    for (const unit of units) {
+    for (let uIdx = 0; uIdx < units.length; uIdx += 1) {
+      const unit = units[uIdx];
+      const nextUnit = uIdx + 1 < units.length ? units[uIdx + 1] : null;
+
+      let nextGap = minGapX;
+      if (nextUnit) {
+        let areSiblings = false;
+        for (const pA of unit.allPersons) {
+          for (const pB of nextUnit.allPersons) {
+            if (siblingSet.get(pA.id)?.has(pB.id)) {
+              areSiblings = true;
+              break;
+            }
+          }
+          if (areSiblings) break;
+        }
+        nextGap = areSiblings ? minGapX : branchSep;
+      }
+
       if (unit.allPersons.length === 2) {
         const [husband, wife] = unit.allPersons;
         const targetHX = Math.max(cursorX, unit.currentMinX);
@@ -2046,12 +2090,12 @@ export function resolveOverlappingPositions(
         if (result[husband.id]) result[husband.id].x = targetHX;
         if (result[wife.id]) result[wife.id].x = targetWX;
 
-        cursorX = targetWX + nodeWidth + minGapX;
+        cursorX = targetWX + nodeWidth + nextGap;
       } else {
         const person = unit.allPersons[0];
         const targetX = Math.max(cursorX, unit.currentMinX);
         if (result[person.id]) result[person.id].x = targetX;
-        cursorX = targetX + nodeWidth + minGapX;
+        cursorX = targetX + nodeWidth + nextGap;
       }
     }
   }

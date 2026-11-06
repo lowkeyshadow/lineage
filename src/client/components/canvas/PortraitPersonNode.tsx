@@ -408,12 +408,12 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
           )}
         </div>
 
-        <div className="px-3.5 pb-3.5 pt-3">
-          <h3 className="truncate font-display text-[15px] font-semibold leading-tight text-ink dark:text-zinc-100">
+        <div className="px-3.5 pb-3.5 pt-2.5">
+          <h3 className="truncate font-display text-[17px] sm:text-[18px] font-bold leading-snug tracking-tight text-ink dark:text-zinc-100">
             {displayName}
           </h3>
           {subtitleName && (
-            <p className="mt-0.5 truncate text-[11px] text-ink/50 dark:text-zinc-400">
+            <p className="mt-0.5 truncate text-[12px] font-medium text-ink/60 dark:text-zinc-400">
               ({subtitleName})
             </p>
           )}
