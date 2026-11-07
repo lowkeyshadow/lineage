@@ -41,8 +41,6 @@ interface NavbarProps {
   canEdit: boolean;
   canDelete: boolean;
   isNonAdmin?: boolean;
-  editMode?: boolean;
-  onToggleEditMode?: () => void;
   binCount: number;
   unseenBinCount?: number;
   myProposalPendingCount?: number;
@@ -83,8 +81,6 @@ export function Navbar({
   canEdit,
   canDelete,
   isNonAdmin = false,
-  editMode = false,
-  onToggleEditMode,
   binCount,
   unseenBinCount = 0,
   myProposalPendingCount = 0,
@@ -614,28 +610,6 @@ export function Navbar({
             <div className="mx-1 hidden h-4 w-px bg-ink/10 dark:bg-zinc-800 lg:block" />
           )}
 
-          {route === 'tree' && current && onToggleEditMode && (
-            <button
-              type="button"
-              onClick={onToggleEditMode}
-              title={editMode ? t('canvas.doneEditing') : t('canvas.edit')}
-              aria-pressed={editMode}
-              className={cn(
-                'inline-flex h-8 touch-manipulation items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition',
-                editMode
-                  ? 'border-sepia/40 bg-sepia text-parchment shadow-sm dark:border-sepia/60 dark:bg-sepia dark:text-parchment'
-                  : 'border-ink/10 bg-white/70 text-ink hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:border-zinc-700 dark:hover:bg-zinc-800',
-              )}
-            >
-              {editMode ? (
-                <Check className="h-3.5 w-3.5" />
-              ) : (
-                <Pencil className="h-3.5 w-3.5 text-sepia dark:text-sepia-400" />
-              )}
-              <span>{editMode ? t('canvas.doneEditing') : t('canvas.edit')}</span>
-            </button>
-          )}
-
           {route === 'tree' && current && (
             /* Custom Language Switcher Popover */
             <div className="relative" ref={langRef}>
@@ -833,32 +807,6 @@ export function Navbar({
 
         {/* Mobile controls */}
         <div className="flex items-center gap-1.5 lg:hidden">
-          {route === 'tree' && current && onToggleEditMode && (
-            <button
-              type="button"
-              onClick={onToggleEditMode}
-              title={editMode ? t('canvas.doneEditing') : t('canvas.edit')}
-              aria-label={editMode ? t('canvas.doneEditing') : t('canvas.edit')}
-              aria-pressed={editMode}
-              className={cn(
-                'inline-flex h-8 touch-manipulation items-center justify-center gap-1 rounded-lg border text-xs font-semibold transition',
-                'w-8 sm:w-auto px-0 sm:px-2.5',
-                editMode
-                  ? 'border-sepia/40 bg-sepia text-parchment shadow-sm dark:border-sepia/60 dark:bg-sepia dark:text-parchment'
-                  : 'border-ink/10 bg-white/70 text-ink hover:border-ink/20 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-100 dark:hover:border-zinc-700 dark:hover:bg-zinc-800',
-              )}
-            >
-              {editMode ? (
-                <Check className="h-3.5 w-3.5 shrink-0" />
-              ) : (
-                <Pencil className="h-3.5 w-3.5 shrink-0 text-sepia dark:text-sepia-400" />
-              )}
-              <span className="hidden sm:inline text-[11px] font-semibold">
-                {editMode ? t('canvas.doneEditing') : t('canvas.edit')}
-              </span>
-            </button>
-          )}
-
           <button
             type="button"
             onClick={() => setLocale(locale === 'hi' ? 'en' : 'hi')}

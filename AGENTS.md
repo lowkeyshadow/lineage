@@ -94,6 +94,18 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 - **Backend Data Gating**: `GET /api/lineages/:id/proposals` strictly requires `requireLineageAdmin()`. Returns **HTTP 403 Forbidden** to non-admins.
 - **Client Memory Protection**: If `role` is not `owner` or `admin`, `api.listProposals` is never invoked, and client proposals state remains `[]`. Proposals data never leaks into the client memory of untrusted users.
 
+### Canvas Interaction & Viewport Pan Model (Zero Edit Toggle)
+- **Zero Edit Toggle Button**: The artificial Edit/Done toggle button has been removed from the navbar and canvas. Canvas interaction is seamless and unified across all roles.
+- **Mobile & Tablet Interaction Contract**:
+  - Cards are **not draggable** on mobile and tablet (`nodesDraggable={false}`, `draggable={false}`). They strictly remain in their clean, auto-aligned positions.
+  - Touching and dragging anywhere on the screen (including on top of cards) scrolls/pans the canvas with fluid inertia momentum.
+  - Strict Drag vs Tap Differentiation: Card clicks track pointer displacement. Any movement exceeding 7px is classified as canvas pan/scroll and will NEVER open the person inspector drawer. Only clean taps open the detail drawer.
+  - Directional `+` handles are **permanently visible** on mobile and tablet (`opacity-90 hover:opacity-100`) because touch screens lack hover capability.
+- **Desktop PC Interaction Contract**:
+  - Cards are **draggable** on PC (`nodesDraggable={true}`, `draggable={true}`) allowing users to arrange custom positions.
+  - Directional `+` handles are **revealed on hover** (`opacity-0 group-hover:opacity-100 group-focus-within:opacity-100`).
+  - Clicking a card opens the person inspector drawer.
+
 ### Delete Concealment & Recycle Bin (Soft Delete) Architecture
 - **Strict Delete Concealment**: Normal members (`member`) and anonymous visitors (`guest`), as well as admins without the `canDelete` permission, must NEVER see any Delete buttons, Bin triggers, or deleted content. The Delete action and Recycle Bin are completely concealed from their UI and client memory.
 - **Recycle Bin in Profile Bar**: The Recycle Bin is housed directly in the user profile menu with a real-time notification badge indicator strictly for new/unseen binned items (`unseenBinCount > 0`) rendered on the profile pill trigger, which automatically clears once the recycle bin is opened and remains cleared across reloads.

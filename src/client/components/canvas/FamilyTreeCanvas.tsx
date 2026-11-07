@@ -47,8 +47,6 @@ export interface FamilyTreeCanvasProps {
   canEdit: boolean;
   canApprove?: boolean;
   isAdminOrOwner?: boolean;
-  editMode?: boolean;
-  onToggleEditMode?: () => void;
   autoAlignSignal: number;
   showRelationships: boolean;
   showBirthOrder?: boolean;
@@ -83,7 +81,6 @@ export function FamilyTreeCanvas({
   canEdit,
   canApprove = false,
   isAdminOrOwner = false,
-  editMode = false,
   autoAlignSignal,
   showRelationships,
   showBirthOrder = true,
@@ -108,8 +105,13 @@ export function FamilyTreeCanvas({
   const { t } = useLocale();
   const isDark = theme === 'dark';
   const [minimapOpen, setMinimapOpen] = useState(true);
-  const isInteractive = Boolean(editMode);
-  const isReadOnly = !isInteractive;
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.innerWidth >= 1024 &&
+        !window.matchMedia('(pointer: coarse)').matches &&
+        !('ontouchstart' in window || navigator.maxTouchPoints > 0)
+      : true,
+  );
   const isTouchDevice =
     typeof window !== 'undefined' &&
     ('ontouchstart' in window || navigator.maxTouchPoints > 0);
@@ -131,6 +133,27 @@ export function FamilyTreeCanvas({
   const lastLineageIdRef = useRef<string | null>(null);
 
   nodesRef.current = nodes;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const pointerQuery = window.matchMedia('(pointer: coarse)');
+    const computeIsDesktop = () =>
+      window.innerWidth >= 1024 &&
+      !pointerQuery.matches &&
+      !('ontouchstart' in window || navigator.maxTouchPoints > 0);
+
+    const update = () => setIsDesktop(computeIsDesktop());
+
+    update();
+    window.addEventListener('resize', update);
+    pointerQuery.addEventListener?.('change', update);
+
+    return () => {
+      window.removeEventListener('resize', update);
+      pointerQuery.removeEventListener?.('change', update);
+    };
+  }, []);
 
   const buildNodes = useCallback(
     (positions: Record<string, { x: number; y: number }>): PersonNode[] => {
@@ -156,7 +179,9 @@ export function FamilyTreeCanvas({
           isProposedNew: person.isProposedNew,
           isProposedRejected: person.isProposedRejected,
           hasRejectedUpdate: person.hasRejectedUpdate,
-          isReadOnly,
+          isDesktop,
+          connectPickMode,
+          onPickPerson,
           pendingProposal: person.pendingProposal,
           birthOrder: birthOrderMap.get(person.id),
           showBirthOrder,
@@ -165,7 +190,7 @@ export function FamilyTreeCanvas({
           onOpenPerson,
           onDismissProposal,
         },
-        draggable: isInteractive,
+        draggable: isDesktop,
       }));
     },
     [
@@ -174,8 +199,9 @@ export function FamilyTreeCanvas({
       proposals,
       canEdit,
       canApprove,
-      isInteractive,
-      isReadOnly,
+      isDesktop,
+      connectPickMode,
+      onPickPerson,
       nameDisplayMode,
       showBirthOrder,
       onUpdateBirthOrder,
@@ -475,7 +501,7 @@ export function FamilyTreeCanvas({
 
     const hasNewNodes = persons.some((p) => !livePositionsRef.current[p.id]);
     const activePositions: Record<string, { x: number; y: number }> = {};
-    if (isReadOnly) {
+    if (!isDesktop) {
       for (const person of persons) {
         activePositions[person.id] = autoAligned[person.id] ?? { x: 0, y: 0 };
       }
@@ -496,7 +522,7 @@ export function FamilyTreeCanvas({
     livePositionsRef.current = activePositions;
     setNodes(buildNodes(activePositions));
     setEdges(buildEdges(activePositions));
-  }, [buildNodes, buildEdges, persons, relationships, currentLineageId, setNodes, setEdges, isReadOnly]);
+  }, [buildNodes, buildEdges, persons, relationships, currentLineageId, setNodes, setEdges, isDesktop]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -808,7 +834,6 @@ export function FamilyTreeCanvas({
           onPositionChange?.(node.id, node.position.x, node.position.y);
         }}
         onNodeClick={(event, node) => {
-          if (isReadOnly) return;
           const target = event.target as HTMLElement | null;
           if (target?.closest?.('[data-no-open="true"]')) {
             return;
@@ -847,9 +872,9 @@ export function FamilyTreeCanvas({
         selectNodesOnDrag={false}
         autoPanOnNodeDrag={true}
         autoPanOnConnect={true}
-        nodesDraggable={isInteractive}
-        nodesConnectable={isInteractive}
-        elementsSelectable={isInteractive}
+        nodesDraggable={isDesktop}
+        nodesConnectable={isDesktop}
+        elementsSelectable={true}
         connectionLineStyle={{
           stroke: isDark ? '#ffffff' : '#000000',
           strokeWidth: 2.75,
@@ -868,7 +893,7 @@ export function FamilyTreeCanvas({
           showInteractive={false}
           className="!rounded-xl !border !border-ink/10 !bg-white/95 !shadow-lg dark:!border-zinc-700 dark:!bg-zinc-900/95 [&>.react-flow__controls-button]:!border-ink/10 [&>.react-flow__controls-button]:!bg-white/95 [&>.react-flow__controls-button]:!text-ink/75 [&>.react-flow__controls-button]:hover:!bg-black/5 dark:[&>.react-flow__controls-button]:!border-zinc-800 dark:[&>.react-flow__controls-button]:!bg-zinc-900 dark:[&>.react-flow__controls-button]:!text-zinc-200 dark:[&>.react-flow__controls-button]:hover:!bg-zinc-800 dark:[&>.react-flow__controls-button_svg]:!fill-zinc-200"
         />
-        {isInteractive && onAddIndependent && (
+        {onAddIndependent && (
           <Panel position="top-left" className="!m-3">
             <button
               type="button"

@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { Plus, UserRound, X } from 'lucide-react';
 import type { Person, Proposal, RelationKind } from '../../lib/types';
@@ -18,7 +18,9 @@ export interface PersonNodeData extends Record<string, unknown> {
   isProposedNew?: boolean;
   isProposedRejected?: boolean;
   hasRejectedUpdate?: boolean;
-  isReadOnly?: boolean;
+  isDesktop?: boolean;
+  connectPickMode?: boolean;
+  onPickPerson?: (personId: string) => void;
   pendingProposal?: Proposal;
   birthOrder?: PersonBirthOrderInfo;
   showBirthOrder?: boolean;
@@ -95,7 +97,9 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
     isProposedNew,
     isProposedRejected: dataIsProposedRejected,
     hasRejectedUpdate: dataHasRejectedUpdate,
-    isReadOnly = false,
+    isDesktop = true,
+    connectPickMode = false,
+    onPickPerson,
     pendingProposal,
     birthOrder,
     showBirthOrder,
@@ -193,12 +197,65 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
     onAddRelation(person.id, option.relation, option.gender);
   };
 
+  const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+  const didDragRef = useRef(false);
+
+  const openDetails = () => {
+    if (connectPickMode) {
+      onPickPerson?.(person.id);
+      return;
+    }
+    onOpenPerson(person);
+  };
+
+  const handleCardPointerDown = (event: React.PointerEvent) => {
+    if (event.button !== 0 && event.pointerType === 'mouse') return;
+    didDragRef.current = false;
+    pointerStartRef.current = { x: event.clientX, y: event.clientY };
+  };
+
+  const handleCardPointerMove = (event: React.PointerEvent) => {
+    const start = pointerStartRef.current;
+    if (!start) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 7) {
+      didDragRef.current = true;
+    }
+  };
+
+  const handleCardPointerUp = (event: React.PointerEvent) => {
+    const start = pointerStartRef.current;
+    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 7) {
+      didDragRef.current = true;
+    }
+    pointerStartRef.current = null;
+  };
+
+  const handleCardPointerCancel = () => {
+    pointerStartRef.current = null;
+    didDragRef.current = true;
+  };
+
+  const handleCardClick = (event: React.MouseEvent) => {
+    if (didDragRef.current) {
+      event.preventDefault();
+      event.stopPropagation();
+      didDragRef.current = false;
+      return;
+    }
+    event.stopPropagation();
+    openDetails();
+  };
+
+  const handleCardKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      openDetails();
+    }
+  };
+
   return (
     <div
-      className={cn(
-        'group relative w-[236px]',
-        isReadOnly && 'pointer-events-none select-none',
-      )}
+      className={cn('group relative w-[236px]')}
       onMouseLeave={() => setOpenMenu(null)}
     >
       {(['top', 'bottom', 'left', 'right'] as Side[]).map((side) => {
@@ -218,20 +275,20 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
               type="target"
               position={pos}
               style={handleStyle()}
-              isConnectable={!isReadOnly}
+              isConnectable={Boolean(isDesktop)}
             />
             <Handle
               id={`${side}-source`}
               type="source"
               position={pos}
               style={handleStyle()}
-              isConnectable={!isReadOnly}
+              isConnectable={Boolean(isDesktop)}
             />
           </div>
         );
       })}
 
-      {!isReadOnly && !isProposedNew && (
+      {!isProposedNew && (
         <>
           {(['top', 'bottom', 'left', 'right'] as Side[]).map((side) => (
             <button
@@ -266,8 +323,11 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
               className={cn(
                 'nodrag nopan absolute z-30 flex h-6 w-6 items-center justify-center rounded-full border border-ink/15 bg-parchment text-ink shadow-md transition dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 touch-manipulation',
                 'after:absolute after:-inset-2.5 after:content-[\'\']',
-                'opacity-90 lg:opacity-85 lg:hover:opacity-100 group-hover:opacity-100 focus:opacity-100',
-                (selected || openMenu === side) && '!opacity-100 scale-105',
+                isDesktop
+                  ? 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus:opacity-100 focus:pointer-events-auto transition-opacity duration-150'
+                  : 'opacity-90 hover:opacity-100',
+                '[@media(hover:none)]:opacity-90 [@media(hover:none)]:pointer-events-auto',
+                (selected || openMenu === side) && '!opacity-100 !pointer-events-auto scale-105',
                 SIDE_BUTTON[side],
               )}
             >
@@ -339,7 +399,12 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
 
       <button
         type="button"
-        onClick={() => onOpenPerson(person)}
+        onPointerDown={handleCardPointerDown}
+        onPointerMove={handleCardPointerMove}
+        onPointerUp={handleCardPointerUp}
+        onPointerCancel={handleCardPointerCancel}
+        onClick={handleCardClick}
+        onKeyDown={handleCardKeyDown}
         className={cn(
           'relative flex w-full flex-col overflow-hidden rounded-2xl border bg-white text-left transition-colors dark:bg-zinc-900',
           'shadow-sm sm:shadow-[0_10px_30px_-18px_rgba(27,26,23,0.55)] hover:shadow-md sm:hover:shadow-[0_18px_40px_-20px_rgba(27,26,23,0.6)] dark:shadow-black/40',
