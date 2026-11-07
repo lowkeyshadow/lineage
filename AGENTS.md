@@ -98,8 +98,9 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
 - **Zero Edit Toggle Button**: The artificial Edit/Done toggle button has been removed from the navbar and canvas. Canvas interaction is seamless and unified across all roles.
 - **Mobile & Tablet Interaction Contract**:
   - Cards are **not draggable** on mobile and tablet (`nodesDraggable={false}`, `draggable={false}`). They strictly remain in their clean, auto-aligned positions.
-  - Touching and dragging anywhere on the screen (including on top of cards) scrolls/pans the canvas with fluid inertia momentum.
-  - Strict Drag vs Tap Differentiation: Card clicks track pointer displacement. Any movement exceeding 7px is classified as canvas pan/scroll and will NEVER open the person inspector drawer. Only clean taps open the detail drawer.
+  - **Naturally Light Inertia Scrolling**: Touching and dragging anywhere on the screen (including on top of cards) scrolls/pans the canvas with fluid 1:1 finger tracking and butter-smooth inertia momentum (1.75x fling release velocity and 0.984 exponential glide).
+  - **Native Two-Finger Pinch-to-Zoom**: Pinching with two fingers on mobile and tablet scales the canvas fluidly between 0.02x and 2.5x centered around the fingers' midpoint with real-time viewport transform. When one finger lifts, the gesture transitions seamlessly back to single-finger panning without jumps or hitches.
+  - **Strict Drag vs Tap Differentiation**: Card clicks track pointer displacement. Any movement exceeding 7px or active canvas drag is classified as pan/zoom and will NEVER open the person inspector drawer. Only clean taps open the detail drawer.
   - Directional `+` handles are **permanently visible** on mobile and tablet (`opacity-90 hover:opacity-100`) because touch screens lack hover capability.
 - **Desktop PC Interaction Contract**:
   - Cards are **draggable** on PC (`nodesDraggable={true}`, `draggable={true}`) allowing users to arrange custom positions.
