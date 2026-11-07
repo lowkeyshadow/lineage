@@ -110,6 +110,9 @@ export function FamilyTreeCanvas({
   const [minimapOpen, setMinimapOpen] = useState(true);
   const isInteractive = Boolean(editMode);
   const isReadOnly = !isInteractive;
+  const isTouchDevice =
+    typeof window !== 'undefined' &&
+    ('ontouchstart' in window || navigator.maxTouchPoints > 0);
   const [pendingConnection, setPendingConnection] = useState<{
     source: string;
     target: string;
@@ -122,6 +125,7 @@ export function FamilyTreeCanvas({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const isDraggingNodeRef = useRef(false);
   const momentumRafRef = useRef<number | null>(null);
+  const rafEdgeUpdateRef = useRef<number | null>(null);
   const lastLayoutSignal = useRef(0);
   const currentLineageId = persons[0]?.lineageId ?? null;
   const lastLineageIdRef = useRef<string | null>(null);
@@ -498,10 +502,10 @@ export function FamilyTreeCanvas({
     const container = containerRef.current;
     if (!container) return;
 
-    const SAMPLE_WINDOW_MS = 60;
-    const MIN_SPEED = 0.05;
-    const MAX_SPEED = 4.2;
-    const STOP_SPEED = 0.015;
+    const SAMPLE_WINDOW_MS = 140;
+    const MIN_SPEED = 0.12;
+    const MAX_SPEED = 7.5;
+    const STOP_SPEED = 0.035;
 
     let isPinching = false;
     let samples: { t: number; x: number; y: number }[] = [];
@@ -564,16 +568,26 @@ export function FamilyTreeCanvas({
         return;
       }
 
-      const first = samples[0];
       const last = samples[samples.length - 1];
+      // If the finger paused before releasing, do not fling.
+      if (now - last.t > 80) {
+        samples = [];
+        return;
+      }
+
+      // Use a reference sample from 90-130ms ago for a stable release velocity.
+      const first =
+        samples.find(
+          (sample) => sample.t >= last.t - 130 && sample.t <= last.t - 90,
+        ) ?? samples[0];
       const dt = last.t - first.t;
       if (dt <= 0) {
         samples = [];
         return;
       }
 
-      let vx = ((last.x - first.x) / dt) * 1.35;
-      let vy = ((last.y - first.y) / dt) * 1.35;
+      let vx = ((last.x - first.x) / dt) * 1.75;
+      let vy = ((last.y - first.y) / dt) * 1.75;
       const speed = Math.hypot(vx, vy);
       samples = [];
 
@@ -598,7 +612,7 @@ export function FamilyTreeCanvas({
             zoom: viewport.zoom,
           });
         }
-        const friction = Math.pow(0.962, frameDt / 16);
+        const friction = Math.pow(0.984, frameDt / 16);
         vx *= friction;
         vy *= friction;
         if (Math.hypot(vx, vy) < STOP_SPEED) {
@@ -631,6 +645,10 @@ export function FamilyTreeCanvas({
 
     return () => {
       cancelMomentum();
+      if (rafEdgeUpdateRef.current) {
+        cancelAnimationFrame(rafEdgeUpdateRef.current);
+        rafEdgeUpdateRef.current = null;
+      }
       container.removeEventListener('touchstart', handleTouchStart);
       container.removeEventListener('touchmove', handleTouchMove);
       container.removeEventListener('touchend', handleTouchEnd);
@@ -769,10 +787,19 @@ export function FamilyTreeCanvas({
             x: node.position.x,
             y: node.position.y,
           };
-          setEdges(buildEdges(livePositionsRef.current));
+          if (!rafEdgeUpdateRef.current) {
+            rafEdgeUpdateRef.current = requestAnimationFrame(() => {
+              rafEdgeUpdateRef.current = null;
+              setEdges(buildEdges(livePositionsRef.current));
+            });
+          }
         }}
         onNodeDragStop={(_event, node) => {
           isDraggingNodeRef.current = false;
+          if (rafEdgeUpdateRef.current) {
+            cancelAnimationFrame(rafEdgeUpdateRef.current);
+            rafEdgeUpdateRef.current = null;
+          }
           livePositionsRef.current[node.id] = {
             x: node.position.x,
             y: node.position.y,
@@ -816,7 +843,7 @@ export function FamilyTreeCanvas({
         zoomOnScroll={true}
         zoomOnDoubleClick={false}
         preventScrolling={true}
-        nodeDragThreshold={4}
+        nodeDragThreshold={isTouchDevice ? 14 : 4}
         selectNodesOnDrag={false}
         autoPanOnNodeDrag={true}
         autoPanOnConnect={true}

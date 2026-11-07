@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { memo, type CSSProperties } from 'react';
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -47,7 +47,7 @@ const DARK_STYLES: Record<FamilyEdgeData['kind'], CSSProperties> = {
   guardian: { stroke: '#9fb4c0', strokeWidth: 2.5, strokeDasharray: '1 4' },
 };
 
-export function FamilyEdge({
+export const FamilyEdge = memo(function FamilyEdge({
   id,
   sourceX,
   sourceY,
@@ -240,4 +240,4 @@ export function FamilyEdge({
       )}
     </>
   );
-}
+});

@@ -150,15 +150,32 @@ body {
 .react-flow__viewport {
   will-change: transform;
   transform-origin: 0 0;
+  transform: translateZ(0);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
 
 .react-flow__pane {
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .react-flow__node {
+  transform: translateZ(0);
+  contain: layout style;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+}
+
+.react-flow__edges {
+  contain: strict;
+}
+
+.overflow-y-auto,
+.overflow-x-auto,
+.overflow-auto {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
