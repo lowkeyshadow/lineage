@@ -19,6 +19,7 @@ export interface PersonNodeData extends Record<string, unknown> {
   isProposedRejected?: boolean;
   hasRejectedUpdate?: boolean;
   isDesktop?: boolean;
+  isCanvasDragging?: () => boolean;
   connectPickMode?: boolean;
   onPickPerson?: (personId: string) => void;
   pendingProposal?: Proposal;
@@ -98,6 +99,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
     isProposedRejected: dataIsProposedRejected,
     hasRejectedUpdate: dataHasRejectedUpdate,
     isDesktop = true,
+    isCanvasDragging,
     connectPickMode = false,
     onPickPerson,
     pendingProposal,
@@ -236,7 +238,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
   };
 
   const handleCardClick = (event: React.MouseEvent) => {
-    if (didDragRef.current) {
+    if (didDragRef.current || (isCanvasDragging && isCanvasDragging())) {
       event.preventDefault();
       event.stopPropagation();
       didDragRef.current = false;
@@ -397,8 +399,9 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
           </button>
         )}
 
-      <button
-        type="button"
+      <div
+        role="button"
+        tabIndex={0}
         onPointerDown={handleCardPointerDown}
         onPointerMove={handleCardPointerMove}
         onPointerUp={handleCardPointerUp}
@@ -406,7 +409,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
         onClick={handleCardClick}
         onKeyDown={handleCardKeyDown}
         className={cn(
-          'relative flex w-full flex-col overflow-hidden rounded-2xl border bg-white text-left transition-colors dark:bg-zinc-900',
+          'relative flex w-full flex-col overflow-hidden rounded-2xl border bg-white text-left transition-colors dark:bg-zinc-900 cursor-pointer select-none touch-none',
           'shadow-sm sm:shadow-[0_10px_30px_-18px_rgba(27,26,23,0.55)] hover:shadow-md sm:hover:shadow-[0_18px_40px_-20px_rgba(27,26,23,0.6)] dark:shadow-black/40',
           (isProposedRejected || hasRejectedUpdate) &&
             'border-rose-500 ring-2 ring-rose-400/50 shadow-rose-500/30 bg-rose-50/40 dark:bg-rose-950/30',
@@ -505,7 +508,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
         </div>
           </>
         )}
-      </button>
+      </div>
     </div>
   );
 }

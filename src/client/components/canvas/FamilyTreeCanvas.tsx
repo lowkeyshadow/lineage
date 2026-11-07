@@ -126,6 +126,7 @@ export function FamilyTreeCanvas({
   const livePositionsRef = useRef<Record<string, { x: number; y: number }>>({});
   const containerRef = useRef<HTMLDivElement | null>(null);
   const isDraggingNodeRef = useRef(false);
+  const isDraggingCanvasRef = useRef(false);
   const momentumRafRef = useRef<number | null>(null);
   const rafEdgeUpdateRef = useRef<number | null>(null);
   const lastLayoutSignal = useRef(0);
@@ -180,6 +181,7 @@ export function FamilyTreeCanvas({
           isProposedRejected: person.isProposedRejected,
           hasRejectedUpdate: person.hasRejectedUpdate,
           isDesktop,
+          isCanvasDragging: () => isDraggingCanvasRef.current,
           connectPickMode,
           onPickPerson,
           pendingProposal: person.pendingProposal,
@@ -534,6 +536,9 @@ export function FamilyTreeCanvas({
     const STOP_SPEED = 0.035;
 
     let isPinching = false;
+    let isPanning = false;
+    let lastTouch: { x: number; y: number } | null = null;
+    let touchStart: { x: number; y: number } | null = null;
     let samples: { t: number; x: number; y: number }[] = [];
 
     const cancelMomentum = () => {
@@ -552,26 +557,59 @@ export function FamilyTreeCanvas({
       cancelMomentum();
       if (event.touches.length > 1) {
         isPinching = true;
+        isPanning = false;
+        lastTouch = null;
+        touchStart = null;
         samples = [];
         return;
       }
       isPinching = false;
       const touch = event.touches[0];
       if (!touch) return;
+      const now = performance.now();
+      touchStart = { x: touch.clientX, y: touch.clientY };
+      lastTouch = { x: touch.clientX, y: touch.clientY };
+      isPanning = false;
       samples = [
-        { t: performance.now(), x: touch.clientX, y: touch.clientY },
+        { t: now, x: touch.clientX, y: touch.clientY },
       ];
     };
 
     const handleTouchMove = (event: TouchEvent) => {
-      if (isPinching) return;
-      if (event.touches.length !== 1) {
-        isPinching = true;
-        samples = [];
-        return;
-      }
+      if (isPinching || event.touches.length !== 1 || !lastTouch) return;
       const touch = event.touches[0];
       if (!touch) return;
+
+      const dx = touch.clientX - lastTouch.x;
+      const dy = touch.clientY - lastTouch.y;
+      lastTouch = { x: touch.clientX, y: touch.clientY };
+
+      if (touchStart) {
+        const totalDist = Math.hypot(
+          touch.clientX - touchStart.x,
+          touch.clientY - touchStart.y,
+        );
+        if (totalDist > 4) {
+          isPanning = true;
+          isDraggingCanvasRef.current = true;
+        }
+      }
+
+      if (isPanning) {
+        if (event.cancelable) {
+          event.preventDefault();
+        }
+        const instance = flowRef.current;
+        if (instance) {
+          const viewport = instance.getViewport();
+          instance.setViewport({
+            x: viewport.x + dx,
+            y: viewport.y + dy,
+            zoom: viewport.zoom,
+          });
+        }
+      }
+
       const now = performance.now();
       samples.push({ t: now, x: touch.clientX, y: touch.clientY });
       pruneSamples(now);
@@ -580,9 +618,26 @@ export function FamilyTreeCanvas({
     const handleTouchEnd = (event: TouchEvent) => {
       if (isPinching) {
         if (event.touches.length < 2) isPinching = false;
+        lastTouch = null;
+        touchStart = null;
         return;
       }
-      if (isDraggingNodeRef.current || samples.length < 2) {
+
+      const wasPanning = isPanning;
+      lastTouch = null;
+      touchStart = null;
+      isPanning = false;
+
+      if (wasPanning) {
+        isDraggingCanvasRef.current = true;
+        window.setTimeout(() => {
+          isDraggingCanvasRef.current = false;
+        }, 140);
+      } else {
+        isDraggingCanvasRef.current = false;
+      }
+
+      if (isDraggingNodeRef.current || samples.length < 2 || !wasPanning) {
         samples = [];
         return;
       }
@@ -654,19 +709,29 @@ export function FamilyTreeCanvas({
       cancelMomentum();
       samples = [];
       isPinching = false;
+      isPanning = false;
+      lastTouch = null;
+      touchStart = null;
+      window.setTimeout(() => {
+        isDraggingCanvasRef.current = false;
+      }, 100);
     };
 
     container.addEventListener('touchstart', handleTouchStart, {
-      passive: true,
+      capture: true,
+      passive: false,
     });
     container.addEventListener('touchmove', handleTouchMove, {
-      passive: true,
+      capture: true,
+      passive: false,
     });
     container.addEventListener('touchend', handleTouchEnd, {
-      passive: true,
+      capture: true,
+      passive: false,
     });
     container.addEventListener('touchcancel', handleTouchCancel, {
-      passive: true,
+      capture: true,
+      passive: false,
     });
 
     return () => {
@@ -675,10 +740,10 @@ export function FamilyTreeCanvas({
         cancelAnimationFrame(rafEdgeUpdateRef.current);
         rafEdgeUpdateRef.current = null;
       }
-      container.removeEventListener('touchstart', handleTouchStart);
-      container.removeEventListener('touchmove', handleTouchMove);
-      container.removeEventListener('touchend', handleTouchEnd);
-      container.removeEventListener('touchcancel', handleTouchCancel);
+      container.removeEventListener('touchstart', handleTouchStart, { capture: true } as EventListenerOptions);
+      container.removeEventListener('touchmove', handleTouchMove, { capture: true } as EventListenerOptions);
+      container.removeEventListener('touchend', handleTouchEnd, { capture: true } as EventListenerOptions);
+      container.removeEventListener('touchcancel', handleTouchCancel, { capture: true } as EventListenerOptions);
     };
   }, []);
 
@@ -834,6 +899,9 @@ export function FamilyTreeCanvas({
           onPositionChange?.(node.id, node.position.x, node.position.y);
         }}
         onNodeClick={(event, node) => {
+          if (isDraggingCanvasRef.current) {
+            return;
+          }
           const target = event.target as HTMLElement | null;
           if (target?.closest?.('[data-no-open="true"]')) {
             return;
@@ -860,21 +928,21 @@ export function FamilyTreeCanvas({
         fitViewOptions={{ padding: 0.22, minZoom: 0.02, maxZoom: 1.2 }}
         minZoom={0.02}
         maxZoom={2.5}
-        panOnDrag={true}
-        panOnScroll={true}
+        panOnDrag={isDesktop}
+        panOnScroll={isDesktop}
         panOnScrollMode={PanOnScrollMode.Free}
         panOnScrollSpeed={1.25}
         zoomOnPinch={true}
-        zoomOnScroll={true}
+        zoomOnScroll={isDesktop}
         zoomOnDoubleClick={false}
         preventScrolling={true}
         nodeDragThreshold={isTouchDevice ? 14 : 4}
         selectNodesOnDrag={false}
-        autoPanOnNodeDrag={true}
-        autoPanOnConnect={true}
+        autoPanOnNodeDrag={isDesktop}
+        autoPanOnConnect={isDesktop}
         nodesDraggable={isDesktop}
         nodesConnectable={isDesktop}
-        elementsSelectable={true}
+        elementsSelectable={isDesktop}
         connectionLineStyle={{
           stroke: isDark ? '#ffffff' : '#000000',
           strokeWidth: 2.75,
