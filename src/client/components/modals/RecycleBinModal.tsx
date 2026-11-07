@@ -155,7 +155,7 @@ export function RecycleBinModal({
                 key={item.id}
                 className="flex items-center gap-3 rounded-2xl border border-ink/10 bg-parchment/60 p-3 dark:border-zinc-800 dark:bg-zinc-950/40"
               >
-                <div className="h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-[#e7ddca] to-[#c4b395] dark:from-zinc-800 dark:to-zinc-700">
+                <div className="h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-zinc-800 to-zinc-700 dark:from-zinc-800 dark:to-zinc-700">
                   {photo ? (
                     <img
                       src={photo}

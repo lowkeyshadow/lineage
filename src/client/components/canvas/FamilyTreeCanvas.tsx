@@ -851,18 +851,18 @@ export function FamilyTreeCanvas({
         nodesConnectable={isInteractive}
         elementsSelectable={isInteractive}
         connectionLineStyle={{
-          stroke: isDark ? '#ffffff' : '#8b6f47',
+          stroke: isDark ? '#ffffff' : '#000000',
           strokeWidth: 2.75,
         }}
         proOptions={{ hideAttribution: true }}
         style={{ width: '100%', height: '100%', touchAction: 'none' }}
-        className="bg-[#f6f1e7] dark:bg-[#090909]"
+        className="bg-white dark:bg-[#090909]"
       >
         <Background
           variant={BackgroundVariant.Dots}
           gap={26}
           size={1.2}
-          color={isDark ? 'rgba(255, 255, 255, 0.22)' : '#e4e4e7'}
+          color={isDark ? 'rgba(255, 255, 255, 0.22)' : '#e5e7eb'}
         />
         <Controls
           showInteractive={false}
@@ -925,12 +925,12 @@ export function FamilyTreeCanvas({
                     maskColor={
                       isDark
                         ? 'rgba(9, 9, 11, 0.65)'
-                        : 'rgba(246, 241, 231, 0.6)'
+                        : 'rgba(255, 255, 255, 0.7)'
                     }
                     maskStrokeColor={
                       isDark
                         ? 'rgba(255, 255, 255, 0.28)'
-                        : 'rgba(27, 26, 23, 0.2)'
+                        : 'rgba(0, 0, 0, 0.25)'
                     }
                     maskStrokeWidth={1}
                     onNodeClick={(_event, node) =>

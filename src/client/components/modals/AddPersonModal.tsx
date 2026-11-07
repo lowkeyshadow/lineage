@@ -230,7 +230,7 @@ export function AddPersonModal({
       >
         <div className="grid gap-6 sm:grid-cols-[150px_1fr]">
           <div className="space-y-3">
-            <div className="relative mx-auto aspect-[3/4] w-[136px] overflow-hidden rounded-2xl border border-ink/10 bg-gradient-to-br from-[#e7ddca] to-[#c4b395] shadow-inner dark:border-zinc-700 dark:from-zinc-800 dark:to-zinc-700">
+            <div className="relative mx-auto aspect-[3/4] w-[136px] overflow-hidden rounded-2xl border border-ink/10 bg-gradient-to-br from-zinc-800 to-zinc-700 shadow-inner dark:border-zinc-700 dark:from-zinc-800 dark:to-zinc-700">
               {photoPreview ? (
                 <img
                   src={photoPreview}
@@ -238,7 +238,7 @@ export function AddPersonModal({
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <div className="flex h-full w-full items-center justify-center font-display text-3xl text-ink/35 dark:text-zinc-500">
+                <div className="flex h-full w-full items-center justify-center font-display text-3xl text-zinc-400 dark:text-zinc-500">
                   {draft.name ? initials(draft.name) : <Camera className="h-7 w-7" />}
                 </div>
               )}

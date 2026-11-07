@@ -57,11 +57,11 @@ function Photo({
       <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-ink/40 dark:text-zinc-500">
         {label}
       </p>
-      <div className="aspect-[3/4] w-full overflow-hidden rounded-lg border border-ink/10 bg-gradient-to-br from-[#e7ddca] to-[#c4b395] dark:border-zinc-700 dark:from-zinc-800 dark:to-zinc-700">
+      <div className="aspect-[3/4] w-full overflow-hidden rounded-lg border border-ink/10 bg-gradient-to-br from-zinc-800 to-zinc-700 dark:border-zinc-700 dark:from-zinc-800 dark:to-zinc-700">
         {src ? (
           <img src={src} alt={name} className="h-full w-full object-cover" />
         ) : (
-          <div className="flex h-full w-full items-center justify-center font-display text-lg text-ink/35 dark:text-zinc-500">
+          <div className="flex h-full w-full items-center justify-center font-display text-lg text-zinc-400 dark:text-zinc-500">
             {initials(name)}
           </div>
         )}
@@ -174,7 +174,7 @@ function PersonDiff({
       ) : (
         existing && (
           <div className="flex items-center gap-2">
-            <div className="aspect-[3/4] w-12 overflow-hidden rounded-md bg-gradient-to-br from-[#e7ddca] to-[#c4b395] dark:from-zinc-700 dark:to-zinc-600">
+            <div className="aspect-[3/4] w-12 overflow-hidden rounded-md bg-gradient-to-br from-zinc-800 to-zinc-700 dark:from-zinc-700 dark:to-zinc-600">
               {oldPhoto ? (
                 <img src={oldPhoto} alt="" className="h-full w-full object-cover" />
               ) : (

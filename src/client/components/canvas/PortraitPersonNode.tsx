@@ -385,7 +385,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
           </>
         ) : (
           <>
-        <div className="relative m-2.5 mb-0 aspect-[3/4] overflow-hidden rounded-xl bg-gradient-to-br from-[#e7ddca] via-[#d9cbb4] to-[#c4b395] dark:from-zinc-800 dark:via-zinc-800 dark:to-zinc-700">
+        <div className="relative m-2.5 mb-0 aspect-[3/4] overflow-hidden rounded-xl bg-gradient-to-br from-zinc-800 via-zinc-800 to-zinc-700">
           {image ? (
             <img
               src={image}
@@ -396,7 +396,7 @@ export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center">
-              <span className="font-display text-4xl tracking-wide text-ink/40 dark:text-zinc-500">
+              <span className="font-display text-4xl tracking-wide text-zinc-400 dark:text-zinc-500">
                 {initials(displayName)}
               </span>
             </div>

@@ -34,10 +34,10 @@ export interface FamilyEdgeData extends Record<string, unknown> {
 export type FamilyEdgeType = Edge<FamilyEdgeData, 'family'>;
 
 const STYLES: Record<FamilyEdgeData['kind'], CSSProperties> = {
-  parent: { stroke: '#8b6f47', strokeWidth: 2.75 },
-  spouse: { stroke: '#b06a6a', strokeWidth: 2.5, strokeDasharray: '6 4' },
-  sibling: { stroke: '#6b7f8b', strokeWidth: 2.5, strokeDasharray: '2 5' },
-  guardian: { stroke: '#6b7f8b', strokeWidth: 2.5, strokeDasharray: '1 4' },
+  parent: { stroke: '#000000', strokeWidth: 2.75 },
+  spouse: { stroke: '#000000', strokeWidth: 2.5, strokeDasharray: '6 4' },
+  sibling: { stroke: '#000000', strokeWidth: 2.5, strokeDasharray: '2 5' },
+  guardian: { stroke: '#000000', strokeWidth: 2.5, strokeDasharray: '1 4' },
 };
 
 const DARK_STYLES: Record<FamilyEdgeData['kind'], CSSProperties> = {

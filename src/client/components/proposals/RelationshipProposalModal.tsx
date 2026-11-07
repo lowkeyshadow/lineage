@@ -184,7 +184,7 @@ export function RelationshipProposalModal({
         onClick={() => onSelectPerson?.(person)}
         className="flex flex-1 cursor-pointer flex-col items-center rounded-2xl border border-ink/10 bg-white p-3 text-center shadow-sm transition hover:border-sepia/60 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-950/60"
       >
-        <div className="relative mb-2 aspect-[3/4] w-20 overflow-hidden rounded-xl border border-ink/10 bg-gradient-to-br from-[#e7ddca] via-[#d9cbb4] to-[#c4b395] dark:border-zinc-700 dark:from-zinc-800 dark:to-zinc-700">
+        <div className="relative mb-2 aspect-[3/4] w-20 overflow-hidden rounded-xl border border-ink/10 bg-gradient-to-br from-zinc-800 via-zinc-800 to-zinc-700 dark:border-zinc-700 dark:from-zinc-800 dark:to-zinc-700">
           {image ? (
             <img
               src={image}

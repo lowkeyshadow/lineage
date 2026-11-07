@@ -969,7 +969,7 @@ export function PersonInspectorDrawer({
               <div className="space-y-3">
                 <div
                   className={cn(
-                    "relative mx-auto aspect-[3/4] w-full max-w-[180px] overflow-hidden rounded-2xl border border-ink/10 bg-gradient-to-br from-[#e7ddca] to-[#c4b395] shadow-inner dark:border-zinc-700 dark:from-zinc-800 dark:to-zinc-700",
+                    "relative mx-auto aspect-[3/4] w-full max-w-[180px] overflow-hidden rounded-2xl border border-ink/10 bg-gradient-to-br from-zinc-800 to-zinc-700 shadow-inner dark:border-zinc-700 dark:from-zinc-800 dark:to-zinc-700",
                     photoPreview && !uploading && "cursor-zoom-in group",
                   )}
                   onClick={() => {
@@ -992,7 +992,7 @@ export function PersonInspectorDrawer({
                       className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center font-display text-3xl text-ink/35 dark:text-zinc-500">
+                    <div className="flex h-full w-full items-center justify-center font-display text-3xl text-zinc-400 dark:text-zinc-500">
                       {draft.name ? initials(draft.name) : <Camera className="h-7 w-7" />}
                     </div>
                   )}
@@ -1743,11 +1743,11 @@ function PhotoThumb({
       <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-ink/40 dark:text-zinc-500">
         {label}
       </p>
-      <div className="aspect-[3/4] w-full overflow-hidden rounded-lg border border-ink/10 bg-gradient-to-br from-[#e7ddca] to-[#c4b395] dark:border-zinc-700 dark:from-zinc-800 dark:to-zinc-700">
+      <div className="aspect-[3/4] w-full overflow-hidden rounded-lg border border-ink/10 bg-gradient-to-br from-zinc-800 to-zinc-700 dark:border-zinc-700 dark:from-zinc-800 dark:to-zinc-700">
         {src ? (
           <img src={src} alt={name} className="h-full w-full object-cover" />
         ) : (
-          <div className="flex h-full w-full items-center justify-center font-display text-lg text-ink/35 dark:text-zinc-500">
+          <div className="flex h-full w-full items-center justify-center font-display text-lg text-zinc-400 dark:text-zinc-500">
             {initials(name)}
           </div>
         )}

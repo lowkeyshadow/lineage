@@ -238,7 +238,7 @@ export function MyProposalsModal({
                     className="rounded-2xl border border-ink/10 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950/40"
                   >
                     <div className="flex items-start gap-3">
-                      <div className="h-14 w-11 shrink-0 overflow-hidden rounded-lg border border-ink/10 bg-gradient-to-br from-[#e7ddca] to-[#c4b395] dark:border-zinc-700 dark:from-zinc-800 dark:to-zinc-700">
+                      <div className="h-14 w-11 shrink-0 overflow-hidden rounded-lg border border-ink/10 bg-gradient-to-br from-zinc-800 to-zinc-700 dark:border-zinc-700 dark:from-zinc-800 dark:to-zinc-700">
                         {image ? (
                           <img
                             src={image}
