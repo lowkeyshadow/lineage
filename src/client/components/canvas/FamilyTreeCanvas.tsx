@@ -534,9 +534,13 @@ export function FamilyTreeCanvas({
     const MIN_SPEED = 0.12;
     const MAX_SPEED = 7.5;
     const STOP_SPEED = 0.035;
+    const MIN_ZOOM = 0.02;
+    const MAX_ZOOM = 2.5;
 
     let isPinching = false;
     let isPanning = false;
+    let lastPinchDist: number | null = null;
+    let lastPinchCenter: { x: number; y: number } | null = null;
     let lastTouch: { x: number; y: number } | null = null;
     let touchStart: { x: number; y: number } | null = null;
     let samples: { t: number; x: number; y: number }[] = [];
@@ -555,15 +559,22 @@ export function FamilyTreeCanvas({
 
     const handleTouchStart = (event: TouchEvent) => {
       cancelMomentum();
-      if (event.touches.length > 1) {
+      if (event.touches.length >= 2) {
+        cancelMomentum();
         isPinching = true;
         isPanning = false;
         lastTouch = null;
         touchStart = null;
         samples = [];
+        const t0 = event.touches[0];
+        const t1 = event.touches[1];
+        lastPinchDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+        lastPinchCenter = { x: (t0.clientX + t1.clientX) / 2, y: (t0.clientY + t1.clientY) / 2 };
         return;
       }
       isPinching = false;
+      lastPinchDist = null;
+      lastPinchCenter = null;
       const touch = event.touches[0];
       if (!touch) return;
       const now = performance.now();
@@ -576,6 +587,40 @@ export function FamilyTreeCanvas({
     };
 
     const handleTouchMove = (event: TouchEvent) => {
+      if (event.touches.length >= 2) {
+        if (event.cancelable) event.preventDefault();
+        isDraggingCanvasRef.current = true;
+        isPanning = false;
+        isPinching = true;
+        const t0 = event.touches[0];
+        const t1 = event.touches[1];
+        const currentDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+        const currentCenter = { x: (t0.clientX + t1.clientX) / 2, y: (t0.clientY + t1.clientY) / 2 };
+        if (lastPinchDist && lastPinchDist > 5 && currentDist > 5 && lastPinchCenter) {
+          const instance = flowRef.current;
+          if (instance) {
+            const rawScale = currentDist / lastPinchDist;
+            const scaleMultiplier = Math.max(0.4, Math.min(2.5, rawScale));
+            const viewport = instance.getViewport();
+            const currentZoom = viewport.zoom;
+            const targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, currentZoom * scaleMultiplier));
+            const rect = container.getBoundingClientRect();
+            const prevCenterX = lastPinchCenter.x - rect.left;
+            const prevCenterY = lastPinchCenter.y - rect.top;
+            const currCenterX = currentCenter.x - rect.left;
+            const currCenterY = currentCenter.y - rect.top;
+            const canvasPointX = (prevCenterX - viewport.x) / currentZoom;
+            const canvasPointY = (prevCenterY - viewport.y) / currentZoom;
+            const nextX = currCenterX - canvasPointX * targetZoom;
+            const nextY = currCenterY - canvasPointY * targetZoom;
+            instance.setViewport({ x: nextX, y: nextY, zoom: targetZoom });
+          }
+        }
+        lastPinchDist = currentDist;
+        lastPinchCenter = currentCenter;
+        return;
+      }
+
       if (isPinching || event.touches.length !== 1 || !lastTouch) return;
       const touch = event.touches[0];
       if (!touch) return;
@@ -616,10 +661,33 @@ export function FamilyTreeCanvas({
     };
 
     const handleTouchEnd = (event: TouchEvent) => {
+      if (event.touches.length >= 2) {
+        const t0 = event.touches[0];
+        const t1 = event.touches[1];
+        lastPinchDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+        lastPinchCenter = { x: (t0.clientX + t1.clientX) / 2, y: (t0.clientY + t1.clientY) / 2 };
+        return;
+      }
+      if (event.touches.length === 1) {
+        isPinching = false;
+        lastPinchDist = null;
+        lastPinchCenter = null;
+        const remaining = event.touches[0];
+        if (remaining) {
+          lastTouch = { x: remaining.clientX, y: remaining.clientY };
+          touchStart = { x: remaining.clientX, y: remaining.clientY };
+          samples = [{ t: performance.now(), x: remaining.clientX, y: remaining.clientY }];
+        }
+        return;
+      }
       if (isPinching) {
-        if (event.touches.length < 2) isPinching = false;
-        lastTouch = null;
-        touchStart = null;
+        isDraggingCanvasRef.current = true;
+        window.setTimeout(() => {
+          isDraggingCanvasRef.current = false;
+        }, 140);
+        isPinching = false;
+        lastPinchDist = null;
+        lastPinchCenter = null;
         return;
       }
 
@@ -708,6 +776,8 @@ export function FamilyTreeCanvas({
     const handleTouchCancel = () => {
       cancelMomentum();
       samples = [];
+      lastPinchDist = null;
+      lastPinchCenter = null;
       isPinching = false;
       isPanning = false;
       lastTouch = null;
@@ -734,6 +804,14 @@ export function FamilyTreeCanvas({
       passive: false,
     });
 
+    const handleGesturePrevent = (e: Event) => {
+      if (e.cancelable) e.preventDefault();
+    };
+    const gestureTarget = container as EventTarget;
+    gestureTarget.addEventListener('gesturestart', handleGesturePrevent, { passive: false });
+    gestureTarget.addEventListener('gesturechange', handleGesturePrevent, { passive: false });
+    gestureTarget.addEventListener('gestureend', handleGesturePrevent, { passive: false });
+
     return () => {
       cancelMomentum();
       if (rafEdgeUpdateRef.current) {
@@ -744,6 +822,9 @@ export function FamilyTreeCanvas({
       container.removeEventListener('touchmove', handleTouchMove, { capture: true } as EventListenerOptions);
       container.removeEventListener('touchend', handleTouchEnd, { capture: true } as EventListenerOptions);
       container.removeEventListener('touchcancel', handleTouchCancel, { capture: true } as EventListenerOptions);
+      gestureTarget.removeEventListener('gesturestart', handleGesturePrevent, false);
+      gestureTarget.removeEventListener('gesturechange', handleGesturePrevent, false);
+      gestureTarget.removeEventListener('gestureend', handleGesturePrevent, false);
     };
   }, []);
 
