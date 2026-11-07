@@ -1,4 +1,4 @@
-import { memo, useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { Plus, UserRound, X } from 'lucide-react';
 import type { Person, Proposal, RelationKind } from '../../lib/types';
@@ -80,7 +80,7 @@ function handleStyle(): CSSProperties {
   };
 }
 
-export const PortraitPersonNode = memo(function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
+export function PortraitPersonNode({ data, selected }: NodeProps<PersonNode>) {
   const [openMenu, setOpenMenu] = useState<Side | null>(null);
   const { isHindi, t } = useLocale();
   const {
@@ -443,4 +443,4 @@ export const PortraitPersonNode = memo(function PortraitPersonNode({ data, selec
       </button>
     </div>
   );
-});
+}
