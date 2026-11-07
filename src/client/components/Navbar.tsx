@@ -368,7 +368,7 @@ export function Navbar({
   );
 
   return (
-    <header className="relative z-30 flex items-center justify-between gap-2 border-b border-ink/10 bg-parchment/90 px-3 py-2 backdrop-blur-md dark:border-zinc-800 dark:bg-[#0c0c0e]/90 sm:px-4">
+    <header className="relative z-30 flex items-center justify-between gap-2 border-b border-ink/10 bg-white/95 px-3 py-2 backdrop-blur-md dark:border-zinc-800 dark:bg-[#0c0c0e]/90 sm:px-4">
       {/* Brand & Contextual Navigation */}
       <div className="flex shrink-0 items-center gap-2 lg:min-w-0 lg:shrink">
         <button
@@ -945,7 +945,7 @@ export function Navbar({
               aria-hidden
             />
             {/* Slide-over Aside */}
-            <aside className="fixed inset-y-0 left-0 z-[101] flex h-[100dvh] w-[85%] max-w-xs sm:max-w-sm flex-col border-r border-ink/10 bg-[#f6f1e7] shadow-2xl dark:border-zinc-800 dark:bg-[#0c0c0e]">
+            <aside className="fixed inset-y-0 left-0 z-[101] flex h-[100dvh] w-[85%] max-w-xs sm:max-w-sm flex-col border-r border-ink/10 bg-white shadow-2xl dark:border-zinc-800 dark:bg-[#0c0c0e]">
               <div className="flex items-center justify-between border-b border-ink/10 px-4 py-3 dark:border-zinc-800">
                 <div className="flex items-center gap-2.5">
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-ink/5 bg-ink/5 text-ink dark:border-zinc-700/60 dark:bg-zinc-800 dark:text-zinc-100">

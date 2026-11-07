@@ -3692,7 +3692,7 @@ export function App() {
   ).length;
 
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-parchment text-ink dark:bg-[#090909] dark:text-zinc-100">
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-white text-ink dark:bg-[#090909] dark:text-zinc-100">
       <Navbar
         user={user}
         authChecking={authChecking}
