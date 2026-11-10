@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Background,
   BackgroundVariant,
-  Controls,
   MiniMap,
   Panel,
   PanOnScrollMode,
@@ -14,7 +13,7 @@ import {
   type NodeTypes,
   type ReactFlowInstance,
 } from '@xyflow/react';
-import { ChevronDown, ChevronUp, Compass, Maximize2, Plus } from 'lucide-react';
+import { ChevronDown, ChevronUp, Compass, Maximize2, Plus, Wand2 } from 'lucide-react';
 import type {
   Person,
   Proposal,
@@ -828,19 +827,22 @@ export function FamilyTreeCanvas({
     };
   }, []);
 
-  useEffect(() => {
-    if (autoAlignSignal === lastLayoutSignal.current) return;
-    lastLayoutSignal.current = autoAlignSignal;
-    if (autoAlignSignal === 0) return;
-
+  const handleAutoAlign = useCallback(() => {
     const currentPersons = nodesRef.current.map((node) => node.data.person);
+    if (currentPersons.length === 0) {
+      flowRef.current?.fitView({
+        padding: isDesktop ? 0.2 : 0.15,
+        maxZoom: 1.15,
+        duration: 450,
+      });
+      return;
+    }
     const layoutPositions = layoutFamilyTree(currentPersons, relationships);
     const actualPositions = resolveOverlappingPositions(
       layoutPositions,
       currentPersons,
       relationships,
     );
-
     livePositionsRef.current = actualPositions;
     setNodes((current) =>
       current.map((node) => ({
@@ -850,11 +852,22 @@ export function FamilyTreeCanvas({
     );
     setEdges(buildEdges(actualPositions));
     onPositionsChange?.(actualPositions);
-
     window.setTimeout(() => {
-      flowRef.current?.fitView({ padding: 0.2, duration: 450 });
+      flowRef.current?.fitView({
+        padding: isDesktop ? 0.2 : 0.15,
+        maxZoom: 1.15,
+        duration: 450,
+      });
     }, 60);
-  }, [autoAlignSignal, relationships, setNodes, setEdges, buildEdges, onPositionsChange]);
+  }, [relationships, setNodes, setEdges, buildEdges, onPositionsChange, isDesktop]);
+
+  useEffect(() => {
+    if (autoAlignSignal === lastLayoutSignal.current) return;
+    lastLayoutSignal.current = autoAlignSignal;
+    if (autoAlignSignal === 0) return;
+
+    handleAutoAlign();
+  }, [autoAlignSignal, handleAutoAlign]);
 
   const connectionPeople = pendingConnection
     ? {
@@ -1038,10 +1051,18 @@ export function FamilyTreeCanvas({
           size={1.2}
           color={isDark ? 'rgba(255, 255, 255, 0.22)' : '#e5e7eb'}
         />
-        <Controls
-          showInteractive={false}
-          className="!rounded-xl !border !border-ink/10 !bg-white/95 !shadow-lg dark:!border-zinc-700 dark:!bg-zinc-900/95 [&>.react-flow__controls-button]:!border-ink/10 [&>.react-flow__controls-button]:!bg-white/95 [&>.react-flow__controls-button]:!text-ink/75 [&>.react-flow__controls-button]:hover:!bg-black/5 dark:[&>.react-flow__controls-button]:!border-zinc-800 dark:[&>.react-flow__controls-button]:!bg-zinc-900 dark:[&>.react-flow__controls-button]:!text-zinc-200 dark:[&>.react-flow__controls-button]:hover:!bg-zinc-800 dark:[&>.react-flow__controls-button_svg]:!fill-zinc-200"
-        />
+        <Panel position="bottom-left" className="!m-3">
+          <button
+            type="button"
+            onClick={handleAutoAlign}
+            title={t('canvas.autoAlign')}
+            aria-label={t('canvas.autoAlign')}
+            className="nodrag nopan inline-flex items-center gap-1.5 rounded-xl border border-ink/10 bg-white/95 px-3 py-2 text-xs font-semibold text-ink shadow-lg backdrop-blur-xl transition hover:bg-white hover:shadow-xl active:scale-95 touch-manipulation dark:border-zinc-700/80 dark:bg-zinc-900/95 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:shadow-2xl"
+          >
+            <Wand2 className="h-4 w-4 text-sepia dark:text-sepia-300" strokeWidth={2} />
+            <span>{t('canvas.autoAlign')}</span>
+          </button>
+        </Panel>
         {onAddIndependent && (
           <Panel position="top-left" className="!m-3">
             <button

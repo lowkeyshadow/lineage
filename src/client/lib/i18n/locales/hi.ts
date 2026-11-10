@@ -51,6 +51,7 @@ export const hi: TranslationDictionary = {
     darkMode: 'डार्क मोड चुनें',
   },
   canvas: {
+    autoAlign: 'स्वतः संरेखण',
     zoomIn: 'बड़ा करें',
     zoomOut: 'छोटा करें',
     fitView: 'पूरा देखें',

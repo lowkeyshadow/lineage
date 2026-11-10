@@ -106,6 +106,9 @@ Lineage runs **100% natively on Cloudflare** with zero third-party backend-as-a-
   - Cards are **draggable** on PC (`nodesDraggable={true}`, `draggable={true}`) allowing users to arrange custom positions.
   - Directional `+` handles are **revealed on hover** (`opacity-0 group-hover:opacity-100 group-focus-within:opacity-100`).
   - Clicking a card opens the person inspector drawer.
+- **Unified On-Canvas Auto-Align Control (Replaces 3-Button Stack)**:
+  - The redundant 3-button zoom/fit stack (`+`, `-`, `[ ]`) has been completely replaced across mobile, tablet, and desktop layouts by a single on-canvas **Auto-align** button anchored at `bottom-left`.
+  - Tapping or clicking this button recomputes the Dagre hierarchical layout and smoothly animates the viewport (`fitView` with 450ms duration, responsive padding, and maxZoom clamp) so the entire lineage tree is brought cleanly in front of the user if they were lost in empty canvas space.
 
 ### Delete Concealment & Recycle Bin (Soft Delete) Architecture
 - **Strict Delete Concealment**: Normal members (`member`) and anonymous visitors (`guest`), as well as admins without the `canDelete` permission, must NEVER see any Delete buttons, Bin triggers, or deleted content. The Delete action and Recycle Bin are completely concealed from their UI and client memory.

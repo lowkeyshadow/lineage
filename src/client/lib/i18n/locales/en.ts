@@ -51,6 +51,7 @@ export const en: TranslationDictionary = {
     darkMode: 'Switch to dark mode',
   },
   canvas: {
+    autoAlign: 'Auto-align',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
     fitView: 'Fit view',

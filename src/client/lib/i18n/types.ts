@@ -51,6 +51,7 @@ export interface TranslationDictionary {
     darkMode: string;
   };
   canvas: {
+    autoAlign: string;
     zoomIn: string;
     zoomOut: string;
     fitView: string;
