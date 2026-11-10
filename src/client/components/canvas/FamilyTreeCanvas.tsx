@@ -1057,10 +1057,9 @@ export function FamilyTreeCanvas({
             onClick={handleAutoAlign}
             title={t('canvas.autoAlign')}
             aria-label={t('canvas.autoAlign')}
-            className="nodrag nopan inline-flex items-center gap-1.5 rounded-xl border border-ink/10 bg-white/95 px-3 py-2 text-xs font-semibold text-ink shadow-lg backdrop-blur-xl transition hover:bg-white hover:shadow-xl active:scale-95 touch-manipulation dark:border-zinc-700/80 dark:bg-zinc-900/95 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:shadow-2xl"
+            className="nodrag nopan flex h-9 w-9 min-h-[36px] min-w-[36px] items-center justify-center rounded-xl border border-ink/10 bg-white/95 text-ink shadow-lg backdrop-blur-xl transition hover:bg-white hover:shadow-xl active:scale-95 touch-manipulation dark:border-zinc-700/80 dark:bg-zinc-900/95 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:shadow-2xl"
           >
             <Wand2 className="h-4 w-4 text-sepia dark:text-sepia-300" strokeWidth={2} />
-            <span>{t('canvas.autoAlign')}</span>
           </button>
         </Panel>
         {onAddIndependent && (
